@@ -42,6 +42,9 @@ test('all launch parameters have the specified values and units', () => {
     OLD_POINTS_PER_NEW_POINT: 10,
     OLD_POINTS_ROUNDING: 'up',
     LEGACY_POINTS_FUNDER: 'chappi_launch_budget',
+    RATE_LIMIT_SIGNED_IN_PER_MINUTE: 120,
+    RATE_LIMIT_ANONYMOUS_PER_MINUTE: 30,
+    RATE_LIMIT_WINDOW_SECONDS: 60,
   };
   for (const [key, value] of Object.entries(expected)) {
     assert.deepEqual(params[key], value, key);

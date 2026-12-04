@@ -12,3 +12,7 @@ T00 audit: the database intentionally repeats the following values from `package
 - `0012_seed_reference.sql`: rewards 50 (`REWARDS_FEE_BPS`), commission 400 (`ONLINE_ORDER_COMMISSION_BPS`), collections 20 (`COLLECTIONS_FEE_BPS`), bills 100 (`BILLS_COMMISSION_BPS`), restock 100 (`RESTOCK_ROUTING_FEE_BPS`), catalogue claim 5000000 (`CATALOGUE_CLAIM_ANNUAL_KOBO`), buyer fee 8000 (`VERIFIED_BUYER_FEE_KOBO`), setup 25000000 (`CAMPAIGN_SETUP_FEE_KOBO`), Pro 500000 (`PRO_PLAN_MONTHLY_KOBO`), sell-out 15000000 (`SELLOUT_REPORT_MONTHLY_CATEGORY_KOBO`), credit referral 100 (`CREDIT_REFERRAL_BPS`), supply margin 600 (`SUPPLY_MIN_MARGIN_BPS`).
 
 Changing any of these needs a new migration.
+
+T02-1: the project owner approved runtime dependencies `rxjs` and `reflect-metadata`, and development-only dependencies `@types/node` and `@types/pg`. NestJS, `pg`, `ioredis` and Vitest were approved for T02.
+
+T02-1: `TRUSTED_PROXY_CIDRS` configures only explicitly trusted edge proxy addresses; forwarded headers are not trusted by default. Gateway rate limits remain fixed by the NFR.
