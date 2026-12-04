@@ -4,11 +4,14 @@ on:
   pull_request:
     paths:
       - 'infra/mtn/**'
+      - '.github/workflows/infra-check.yml'
   push:
     branches:
       - main
     paths:
       - 'infra/mtn/**'
+      - '.github/workflows/infra-check.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read

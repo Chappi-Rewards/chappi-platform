@@ -4,11 +4,14 @@ on:
   pull_request:
     paths:
       - 'apps/api/db/**'
+      - '.github/workflows/db-check.yml'
   push:
     branches:
       - main
     paths:
       - 'apps/api/db/**'
+      - '.github/workflows/db-check.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
