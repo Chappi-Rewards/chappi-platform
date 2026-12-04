@@ -5,6 +5,9 @@ provider "registry.terraform.io/hashicorp/local" {
   version     = "2.9.1"
   constraints = "~> 2.5"
   hashes = [
+    "h1:2mPBju3/AHaofZfLTvCXqsma1/AGC/8uls0kOxE/irw=",
+    "h1:OZGJN0LSSat5QIxZPxDXtVr4XpHb2oG7cVKJhSqBFIE=",
+    "h1:qGLHCuYSus+uHNnoEL4SuJqOs5yrNOcB7gnuHoVqizo=",
     "h1:tX/GU6iR6pP5XMj3zo22mIsZEIW2GUZ9GxfVdo2KjoI=",
     "zh:25606c7a5e308144fb627f6e31611bb52ff72bb9ae2d27af39673ab1a6b3c1bf",
     "zh:2568c4ef4dab31821f6f7040af0d1a2aa2b9455b8d9cc546598b791b8ada34cd",
@@ -26,6 +29,9 @@ provider "registry.terraform.io/jose-henry/mtncloud" {
   version     = "0.7.0"
   constraints = "~> 0.7.0"
   hashes = [
+    "h1:e9OkN8d9C7W5RtoFJLLxljWNB2+QvFbxR6rm9bW6S4A=",
+    "h1:hRN+elrbGBY3xytVbC5f9IKLVz3eqZpBLKvtLtO6jBI=",
+    "h1:nSp73jSrmhhxDNZK3hasnYus/MzUJ83BNHkNdFLYTuI=",
     "h1:oaQkcKhmWyJ1/yrYhOne6XNzsU+mtCSCKIErwQVuipI=",
     "zh:2cde3321cc4e2a44d7fef34a85091906a597041b9e566b2cda27b24f9dbc8cc7",
     "zh:36f07aedee3253918391b3842a7529b8baca36f55c84752805ece656f46ba616",
