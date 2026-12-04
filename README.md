@@ -10,3 +10,7 @@ This workspace contains three parts of the Chappi system:
 The supplied SwiftUI prototype is a design reference, not a second mobile app. The website source already incorporates both supplied website patches. Its Lottie files match the separate animation archive; the app uses the shared success animation for completed actions. Mobile theme colours match the SwiftUI and website design tokens.
 
 These are development foundations, not a production release. See the app and backend READMEs for current limitations and setup.
+
+## Platform layout
+
+The future platform applications live under [apps/](./apps) and shared packages under [packages/](./packages). Their READMEs describe their purposes and planned tasks. The existing database, MTN infrastructure and legacy applications remain in their current locations. Workspace tooling and shared platform parameters are scheduled for T00b-2.
