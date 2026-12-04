@@ -1,0 +1,12 @@
+# Copy to vault.yml, fill in, then: ansible-vault encrypt group_vars/all/vault.yml
+# Generate each with: openssl rand -base64 33
+vault_pg_superuser_password: ""
+vault_pg_replication_password: ""
+vault_pg_rewind_password: ""
+vault_patroni_api_password: ""
+vault_chappi_migrator_password: ""    # runs migrations (owner of the chappi database)
+vault_chappi_app_password: ""         # the API's login, member of chappi_api
+vault_chappi_analyst_password: ""     # read-only login, member of chappi_readonly
+vault_pgbackrest_cipher_pass: ""      # encrypts backups before they leave the server
+vault_mos_access_key: ""              # MTN Object Storage credentials for the backup bucket
+vault_mos_secret_key: ""

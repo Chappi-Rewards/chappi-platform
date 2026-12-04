@@ -1,0 +1,52 @@
+# Non-secret settings. Secrets live in vault.yml (ansible-vault encrypted; see vault.yml.example).
+pg_version: 16
+pg_data_dir: "/var/lib/postgresql/{{ pg_version }}/patroni"
+pg_bin_dir: "/usr/lib/postgresql/{{ pg_version }}/bin"
+db_network_cidr: "10.40.2.0/24"
+app_network_cidr: "10.40.1.0/24"
+mgmt_network_cidr: "10.40.3.0/24"
+# admin_cidrs (who may SSH to the bastion) comes from Terraform, in the generated inventory.
+database_name: chappi
+patroni_scope: "chappi-{{ chappi_env }}"
+
+# Zero data loss across zones: a commit returns only once the other zone has it.
+# AZ1 to AZ2 is 2 to 3 ms, so the cost is small. If the standby is down, the primary keeps
+# accepting writes (strict mode off) rather than stopping Chappi.
+patroni_synchronous_mode: true
+patroni_synchronous_mode_strict: false
+# Keep the primary running if etcd is unreachable but it can still see its standby.
+patroni_failsafe_mode: true
+
+pg_parameters:
+  max_connections: 300
+  shared_buffers: "4GB"           # a quarter of a 16 GB node
+  effective_cache_size: "12GB"
+  work_mem: "16MB"
+  maintenance_work_mem: "512MB"
+  wal_level: replica
+  max_wal_senders: 10
+  max_replication_slots: 10
+  wal_keep_size: "2GB"
+  hot_standby: "on"
+  wal_log_hints: "on"
+  password_encryption: scram-sha-256
+  ssl: "on"
+  ssl_cert_file: /etc/ssl/certs/ssl-cert-snakeoil.pem
+  ssl_key_file: /etc/ssl/private/ssl-cert-snakeoil.key
+  shared_preload_libraries: pg_stat_statements
+  log_min_duration_statement: 500
+  log_checkpoints: "on"
+  log_lock_waits: "on"
+  timezone: UTC
+  archive_mode: "on"
+  archive_command: "pgbackrest --stanza=chappi archive-push %p"
+  archive_timeout: 60             # at most a minute of changes waits for the archive
+
+pgbackrest_retention_full: 4      # four weekly full backups, about a month of point-in-time recovery
+pgbackrest_full_backup_weekday: 0 # Sunday
+pgbackrest_backup_hour: 2         # 02:00 Lagos time
+
+api_domain: "api.chappi.store"
+# Kubernetes worker addresses and the API's NodePort. Fill in after the cluster is built:
+# kubectl get nodes -o wide
+k8s_ingress_upstreams: []         # for example ["10.40.1.21:30080", "10.40.1.22:30080"]

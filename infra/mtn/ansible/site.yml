@@ -1,0 +1,22 @@
+# Configures the Chappi database cluster and edge proxies on MTN Cloud servers made by Terraform.
+# ansible-playbook -i inventory/production.ini site.yml --ask-vault-pass
+- name: Base hardening and host firewall for every server
+  hosts: bastions:postgres:etcd:edge
+  become: true
+  roles: [common, firewall]
+
+- name: etcd consensus (pg-1, pg-2 and the witness)
+  hosts: etcd
+  become: true
+  serial: 3
+  roles: [etcd]
+
+- name: PostgreSQL 16 with PostGIS, Patroni failover and pgBackRest backups
+  hosts: postgres
+  become: true
+  roles: [postgres, pgbackrest, patroni]
+
+- name: Edge proxies (HTTPS into the API)
+  hosts: edge
+  become: true
+  roles: [edge]

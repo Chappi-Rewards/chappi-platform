@@ -1,0 +1,35 @@
+# Applies database migrations before each release. The pipeline runs this Job, waits for it to
+# complete, and only then rolls out the new API. A failed migration stops the release.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-migrate
+  namespace: chappi
+  labels: { app: db-migrate }
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: { app: db-migrate }
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: migrate
+          image: chappi/api # same image as the API, so migrations ship with the code they serve
+          command: ["node", "apps/api/db/tools/migrate.mjs"]
+          env:
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: chappi-migrator, key: DATABASE_URL } }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

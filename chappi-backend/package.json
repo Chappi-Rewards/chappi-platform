@@ -1,0 +1,18 @@
+{
+  "name": "chappi-backend",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "migrate": "node src/migrate.js",
+    "create-merchant": "node src/create-merchant.js",
+    "manage-merchant": "node src/manage-merchant.js",
+    "upsert-product": "node src/upsert-product.js",
+    "review-catalogue": "node src/review-catalogue.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "pg": "^8.13.3"
+  }
+}

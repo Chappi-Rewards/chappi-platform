@@ -1,0 +1,76 @@
+# Managed by Ansible. One Patroni per database node; etcd decides who is primary.
+scope: {{ patroni_scope }}
+name: {{ inventory_hostname }}
+
+restapi:
+  listen: 0.0.0.0:{{ patroni_api_port | default(8008) }}
+  connect_address: {{ ansible_host }}:{{ patroni_api_port | default(8008) }}
+  authentication:
+    username: patroni
+    password: {{ vault_patroni_api_password }}
+
+etcd3:
+  hosts:
+{% for h in groups['etcd'] %}
+    - {{ hostvars[h].ansible_host }}:{{ etcd_client_port | default(2379) }}
+{% endfor %}
+
+bootstrap:
+  dcs:
+    ttl: 30
+    loop_wait: 10
+    retry_timeout: 10
+    maximum_lag_on_failover: 1048576
+    synchronous_mode: {{ patroni_synchronous_mode | lower }}
+    synchronous_mode_strict: {{ patroni_synchronous_mode_strict | lower }}
+    failsafe_mode: {{ patroni_failsafe_mode | lower }}
+    postgresql:
+      use_pg_rewind: true
+      use_slots: true
+      parameters:
+{% for k, v in pg_parameters.items() %}
+        {{ k }}: {{ v | string | to_json }}
+{% endfor %}
+  initdb:
+    - encoding: UTF8
+    - data-checksums
+    - locale: C.UTF-8
+
+postgresql:
+  listen: 0.0.0.0:{{ pg_port | default(5432) }}
+  connect_address: {{ ansible_host }}:{{ pg_port | default(5432) }}
+  data_dir: {{ pg_data_dir }}
+  bin_dir: {{ pg_bin_dir }}
+  pgpass: {{ patroni_pgpass | default('/var/lib/postgresql/.pgpass_patroni') }}
+  authentication:
+    superuser:
+      username: postgres
+      password: {{ vault_pg_superuser_password }}
+    replication:
+      username: replicator
+      password: {{ vault_pg_replication_password }}
+    rewind:
+      username: rewinder
+      password: {{ vault_pg_rewind_password }}
+  pg_hba:
+    - local all postgres peer
+    - host all all 127.0.0.1/32 scram-sha-256
+    - hostssl replication replicator {{ db_network_cidr }} scram-sha-256
+    - hostssl all rewinder,postgres {{ db_network_cidr }} scram-sha-256
+    - hostssl all all {{ app_network_cidr }} scram-sha-256
+    - host replication replicator 127.0.0.1/32 scram-sha-256
+  create_replica_methods:
+    - pgbackrest
+    - basebackup
+  pgbackrest:
+    command: pgbackrest --stanza=chappi --delta restore
+    keep_data: true
+    no_params: true
+  basebackup:
+    - checkpoint: fast
+
+tags:
+  nofailover: false
+  noloadbalance: false
+  clonefrom: false
+  nosync: false

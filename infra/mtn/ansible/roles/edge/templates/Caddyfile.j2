@@ -1,0 +1,20 @@
+# Managed by Ansible. Both edge proxies (AZ1 and AZ2) serve the same name; DNS lists both.
+{{ api_domain }} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+	request_body {
+		max_size 5MB
+	}
+	reverse_proxy {% for u in k8s_ingress_upstreams %}{{ u }} {% endfor %}{
+		lb_policy least_conn
+		health_uri /healthz
+		health_interval 5s
+		fail_duration 10s
+		header_up X-Real-IP {remote_host}
+	}
+}

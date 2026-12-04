@@ -1,0 +1,28 @@
+# MTN Cloud security groups do not currently enforce their rules (provider docs, 0.7.0:
+# "creating security groups is currently broken on MTN Cloud"). Terraform still creates them,
+# but this host firewall is what actually decides who may connect. Inbound is denied unless
+# a rule below allows it; outbound is open (package updates, MOS backups, time).
+- name: The bastion knows who may reach it
+  ansible.builtin.assert:
+    that: admin_cidrs is defined and admin_cidrs | length > 0
+    fail_msg: "admin_cidrs is empty: the bastion would refuse every SSH connection. Set it in Terraform and rerun apply."
+  when: "'bastions' in group_names"
+
+- name: nftables installed
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+
+- name: Firewall rules for this server's role
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    mode: "0600"
+    validate: "nft -c -f %s"
+  notify: Reload firewall
+
+- name: Firewall on at boot
+  ansible.builtin.service:
+    name: nftables
+    state: started
+    enabled: true

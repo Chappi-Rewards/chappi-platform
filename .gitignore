@@ -1,0 +1,16 @@
+node_modules/
+.expo/
+dist/
+*.tsbuildinfo
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+backend.hcl
+infra/mtn/ansible/group_vars/all/vault.yml
+infra/mtn/ansible/inventory/*.ini
+!infra/mtn/ansible/inventory/example.ini
+.env
+.env.*
+!.env.example

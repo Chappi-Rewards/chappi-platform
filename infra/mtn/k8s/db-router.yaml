@@ -1,0 +1,117 @@
+# Routes the API to whichever PostgreSQL node Patroni says is primary (port 5432), and read-only
+# reports to replicas (port 5433). On failover, the health checks move traffic within seconds.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-router
+  namespace: chappi
+data:
+  haproxy.cfg: |
+    global
+      maxconn 2000
+    defaults
+      mode tcp
+      timeout connect 5s
+      timeout client 30m
+      timeout server 30m
+      default-server inter 2s fall 3 rise 2 on-marked-down shutdown-sessions
+    frontend stats
+      mode http
+      bind :8404
+      http-request return status 200 content-type text/plain string ok if { path /healthz }
+    listen primary
+      bind :5432
+      option httpchk GET /primary
+      http-check expect status 200
+      server pg-1 "${PG1_IP}":5432 check port 8008
+      server pg-2 "${PG2_IP}":5432 check port 8008
+    listen replicas
+      bind :5433
+      balance leastconn
+      option httpchk GET /replica
+      http-check expect status 200
+      server pg-1 "${PG1_IP}":5432 check port 8008
+      server pg-2 "${PG2_IP}":5432 check port 8008
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-nodes
+  namespace: chappi
+data:
+  # Private addresses of the database nodes (terraform output postgres_nodes).
+  PG1_IP: "10.40.2.10"
+  PG2_IP: "10.40.2.11"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db-router
+  namespace: chappi
+  labels: { app: db-router }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: db-router }
+  template:
+    metadata:
+      labels: { app: db-router }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 99   # the haproxy user in the official image
+        runAsGroup: 99
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: db-router }
+      containers:
+        - name: haproxy
+          image: haproxy:3.0-alpine
+          envFrom:
+            - configMapRef: { name: db-nodes }
+          ports:
+            - { name: primary, containerPort: 5432 }
+            - { name: replicas, containerPort: 5433 }
+            - { name: health, containerPort: 8404 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: health }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: health }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: config, mountPath: /usr/local/etc/haproxy, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: db-router }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-primary
+  namespace: chappi
+spec:
+  selector: { app: db-router }
+  ports:
+    - { name: postgres, port: 5432, targetPort: primary }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-replicas
+  namespace: chappi
+spec:
+  selector: { app: db-router }
+  ports:
+    - { name: postgres, port: 5432, targetPort: replicas }

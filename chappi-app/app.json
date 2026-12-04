@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Chappi",
+    "slug": "chappi",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#205FF8",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "africa.chappi.app"
+    },
+    "android": {
+      "package": "africa.chappi.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#2864F5"
+      }
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#205FF8",
+          "image": "./assets/chappi-splash-logo.png",
+          "imageWidth": 200
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Chappi uses your camera to verify purchases and scan store QR codes."
+        }
+      ]
+    ]
+  }
+}

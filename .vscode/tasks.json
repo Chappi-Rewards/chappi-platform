@@ -1,0 +1,12 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Chappi Expo preview",
+			"type": "shell",
+			"command": "Set-Location 'chappi-app'; $env:EXPO_PUBLIC_API_URL='http://192.168.0.148:3000'; npx.cmd expo start --lan",
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}

@@ -1,0 +1,18 @@
+- name: Caddy (HTTPS with automatic certificates)
+  ansible.builtin.apt:
+    name: caddy
+    state: present
+
+- name: Caddy configuration
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: /etc/caddy/Caddyfile
+    mode: "0644"
+    validate: caddy validate --adapter caddyfile --config %s
+  notify: Reload caddy
+
+- name: Caddy runs
+  ansible.builtin.service:
+    name: caddy
+    state: started
+    enabled: true

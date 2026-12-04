@@ -1,0 +1,15 @@
+# Renders the production Patroni template for each local node.
+- hosts: postgres
+  gather_facts: false
+  vars:
+    db_network_cidr: 127.0.0.0/8
+    app_network_cidr: 127.0.0.0/8
+  tasks:
+    - name: Smaller memory settings for a laptop, everything else as production
+      ansible.builtin.set_fact:
+        pg_parameters: "{{ pg_parameters | combine({'shared_buffers': '128MB', 'effective_cache_size': '512MB', 'max_connections': 100, 'archive_command': 'pgbackrest --config=/tmp/chappi-ha/pgbackrest.conf --stanza=chappi archive-push %p'}) }}"
+    - name: Render patroni.yml
+      ansible.builtin.template:
+        src: ../../ansible/roles/patroni/templates/patroni.yml.j2
+        dest: "/tmp/chappi-ha/{{ inventory_hostname }}.yml"
+        mode: "0644"

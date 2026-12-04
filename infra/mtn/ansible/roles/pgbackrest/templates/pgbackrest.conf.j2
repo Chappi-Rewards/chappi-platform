@@ -1,0 +1,23 @@
+# Managed by Ansible.
+[global]
+repo1-type=s3
+repo1-s3-endpoint={{ pgbackrest_endpoint | regex_replace('^https?://', '') | regex_replace('/.*$', '') }}
+repo1-s3-bucket={{ pgbackrest_bucket }}
+repo1-s3-region=us-east-1
+repo1-s3-uri-style=path
+repo1-s3-key={{ vault_mos_access_key }}
+repo1-s3-key-secret={{ vault_mos_secret_key }}
+repo1-path=/{{ patroni_scope }}
+repo1-retention-full={{ pgbackrest_retention_full }}
+repo1-cipher-type=aes-256-cbc
+repo1-cipher-pass={{ vault_pgbackrest_cipher_pass }}
+archive-async=y
+spool-path=/var/spool/pgbackrest
+process-max=2
+start-fast=y
+compress-type=zst
+log-level-file=info
+
+[chappi]
+pg1-path={{ pg_data_dir }}
+pg1-port=5432

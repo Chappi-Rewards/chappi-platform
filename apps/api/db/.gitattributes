@@ -1,0 +1,5 @@
+# Keep line endings identical on every OS, so migration checksums never change.
+* text=auto eol=lf
+*.sql text eol=lf
+*.sh  text eol=lf
+*.mjs text eol=lf

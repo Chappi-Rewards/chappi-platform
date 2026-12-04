@@ -1,0 +1,30 @@
+- name: Packages every server needs
+  ansible.builtin.apt:
+    name: [chrony, unattended-upgrades, ssl-cert, curl, jq, python3-psycopg2]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Security updates install themselves
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+
+- name: Time stays exact (ledger timestamps and TLS depend on it)
+  ansible.builtin.service:
+    name: chrony
+    state: started
+    enabled: true
+
+- name: SSH keys only, no root login
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "^#?{{ item.key }} "
+    line: "{{ item.key }} {{ item.value }}"
+  loop:
+    - { key: PasswordAuthentication, value: "no" }
+    - { key: PermitRootLogin, value: "no" }
+  notify: Reload ssh

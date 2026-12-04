@@ -1,0 +1,36 @@
+- name: PostgreSQL 16, PostGIS and contrib
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ pg_version }}"
+      - "postgresql-{{ pg_version }}-postgis-3"
+      - "postgresql-contrib"
+    state: present
+
+# Patroni runs PostgreSQL itself. The package's default cluster must not start.
+- name: Stop and disable the packaged cluster
+  ansible.builtin.service:
+    name: postgresql
+    state: stopped
+    enabled: false
+
+- name: Remove the packaged default cluster (Patroni builds its own)
+  ansible.builtin.command: "pg_dropcluster {{ pg_version }} main --stop"
+  args:
+    removes: "/etc/postgresql/{{ pg_version }}/main"
+
+- name: Data disk mounted for the database
+  ansible.posix.mount:
+    path: "/var/lib/postgresql"
+    src: "{{ pg_data_device | default('/dev/vdb1') }}"
+    fstype: ext4
+    opts: defaults,noatime
+    state: mounted
+  when: pg_data_device is defined
+
+- name: Data directory belongs to postgres
+  ansible.builtin.file:
+    path: "{{ pg_data_dir }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0700"

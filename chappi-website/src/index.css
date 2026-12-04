@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply font-ui text-ink bg-white antialiased; }
+  :focus-visible { outline: 3px solid #0F2E9E; outline-offset: 3px; border-radius: 6px; }
+}
+
+@layer components {
+  .stack { @apply font-display font-extrabold tracking-stack; line-height: 0.9; }
+  .pill { @apply inline-flex items-center justify-center whitespace-nowrap rounded-pill font-ui font-black leading-none; }
+  .btn { @apply inline-flex min-h-[56px] items-center justify-center gap-2 rounded-md px-8 font-ui text-[17px] font-black leading-none transition-transform duration-200 ease-out; }
+  .btn:hover { transform: translateY(-2px); }
+  .btn-primary { @apply btn bg-yellow text-blue-deep; }
+  .btn-blue { @apply btn bg-blue text-white; }
+  .btn-outline { @apply btn bg-white text-blue; box-shadow: inset 0 0 0 2px #205FF8; }
+}
+
+/* The settle. Same choreography as chappi-settle-*.json and SettleView.swift:
+   swirl turns a quarter (-90deg to 0) over 1600ms and fades in over 400ms;
+   pills start at 500ms, 120ms apart, and settle over 700ms with a gentle overshoot. */
+@keyframes swirl-in {
+  from { transform: rotate(-90deg); opacity: 0; }
+  25% { opacity: 1; }
+  to { transform: rotate(0deg); opacity: 1; }
+}
+@keyframes pill-settle {
+  from { transform: translateY(-160px) rotate(0deg) scale(1.12); opacity: 0; }
+  23% { opacity: 1; }
+  to { transform: translateY(0) rotate(var(--tilt)) scale(1); opacity: 1; }
+}
+.settle-swirl { transform-origin: var(--cx) var(--cy); animation: swirl-in 1600ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.settle-pill {
+  position: absolute; translate: -50% -50%; transform: rotate(var(--tilt));
+  animation: pill-settle 700ms cubic-bezier(0.34, 1.45, 0.4, 1) both; animation-delay: var(--delay);
+}
+.settle-pill > span { transition: transform 300ms cubic-bezier(0.34, 1.45, 0.4, 1), box-shadow 300ms ease-out; }
+.settle-pill:hover > span { transform: translateY(-6px); }
+
+.reveal { opacity: 0; transform: translateY(24px); transition: opacity 700ms cubic-bezier(0.22,1,0.36,1), transform 700ms cubic-bezier(0.22,1,0.36,1); }
+.reveal.in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .settle-swirl, .settle-pill { animation: none; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .btn:hover, .settle-pill:hover > span { transform: none; }
+}

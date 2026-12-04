@@ -1,0 +1,35 @@
+- name: Install pgBackRest
+  ansible.builtin.apt:
+    name: pgbackrest
+    state: present
+
+- name: pgBackRest configuration (encrypted backups in MTN Object Storage)
+  ansible.builtin.template:
+    src: pgbackrest.conf.j2
+    dest: /etc/pgbackrest.conf
+    owner: postgres
+    group: postgres
+    mode: "0600"
+
+- name: Spool and log directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0750"
+  loop: [/var/spool/pgbackrest, /var/log/pgbackrest]
+
+- name: Backup script (runs only on the current primary)
+  ansible.builtin.template:
+    src: chappi-backup.sh.j2
+    dest: /usr/local/bin/chappi-backup
+    mode: "0755"
+
+- name: Nightly backup, full on Sundays, differential otherwise
+  ansible.builtin.cron:
+    name: chappi pgbackrest
+    user: postgres
+    hour: "{{ pgbackrest_backup_hour }}"
+    minute: "0"
+    job: /usr/local/bin/chappi-backup >> /var/log/pgbackrest/cron.log 2>&1

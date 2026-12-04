@@ -1,0 +1,14 @@
+{
+  "name": "chappi-brand-hub",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": { "dev": "vite", "build": "tsc -b && vite build", "lint": "eslint ." },
+  "dependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" },
+  "devDependencies": {
+    "@vitejs/plugin-react": "latest",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "~6.0.3",
+    "vite": "latest"
+  }
+}

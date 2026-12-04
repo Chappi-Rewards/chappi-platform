@@ -1,0 +1,6 @@
+# Runs the production bootstrap tasks (logins, database, extensions) against the local primary.
+- hosts: postgres
+  gather_facts: false
+  tasks:
+    - ansible.builtin.include_tasks: ../../ansible/roles/patroni/tasks/bootstrap_db.yml
+      when: inventory_hostname == groups['postgres'][0]

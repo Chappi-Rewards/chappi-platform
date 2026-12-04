@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Runs on both database nodes; only the current primary takes the backup.
+set -euo pipefail
+if ! curl -fsS -o /dev/null http://127.0.0.1:8008/primary; then
+  echo "$(date -Is) not the primary, skipping"; exit 0
+fi
+type=diff
+[[ "$(date +%w)" == "{{ pgbackrest_full_backup_weekday }}" ]] && type=full
+pgbackrest --stanza=chappi stanza-create >/dev/null 2>&1 || true
+pgbackrest --stanza=chappi --type="$type" backup
+pgbackrest --stanza=chappi check
+echo "$(date -Is) $type backup done"

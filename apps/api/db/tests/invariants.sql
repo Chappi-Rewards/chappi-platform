@@ -1,0 +1,422 @@
+-- Invariant tests. Each block proves one rule the database must enforce.
+-- Run with tests/run.sh against a freshly migrated database. Everything rolls back.
+\set ON_ERROR_STOP 1
+begin;
+
+create schema test_helpers;
+create function test_helpers.expect_error(stmt text, expected_state text, label text) returns void
+language plpgsql as $$
+begin
+  begin
+    execute stmt;
+  exception when others then
+    if sqlstate = expected_state then
+      raise notice 'PASS  %', label;
+      return;
+    end if;
+    raise exception 'FAIL  % : expected % got % (%)', label, expected_state, sqlstate, sqlerrm;
+  end;
+  raise exception 'FAIL  % : statement succeeded but should have failed', label;
+end $$;
+create function test_helpers.ok(cond boolean, label text) returns void
+language plpgsql as $$
+begin
+  if not cond then raise exception 'FAIL  %', label; end if;
+  raise notice 'PASS  %', label;
+end $$;
+
+-- ------------------------------------------------------------ fixtures
+create temp table fx as
+select platform.uuid_v7() as shopper, platform.uuid_v7() as owner, platform.uuid_v7() as store,
+       platform.uuid_v7() as product, platform.uuid_v7() as brand, platform.uuid_v7() as sale;
+
+insert into offers.stores (id, owner_user_id, name, shop_type, location)
+  select store, owner, 'Mama Tee Provisions', 'provisions',
+         extensions.st_setsrid(extensions.st_makepoint(3.3792, 6.5244), 4326)::extensions.geography from fx;
+insert into offers.offers (store_id, product_id, price_kobo, stock_qty)
+  select store, product, 150000, 10 from fx;
+
+-- ------------------------------------------------------------- ledger
+do $$
+declare a_shop uuid; a_merch uuid; a_rev uuid; t uuid; s uuid := (select shopper from fx); st uuid := (select store from fx);
+begin
+  insert into ledger.accounts (owner_type, owner_id, purpose, normal_side) values ('shopper', s, 'points_merchant_funded', 'credit') returning id into a_shop;
+  insert into ledger.accounts (owner_type, owner_id, purpose, normal_side) values ('merchant', st, 'merchant_payable', 'credit') returning id into a_merch;
+  select id into a_rev from ledger.accounts where purpose = 'revenue' and revenue_line = 'rewards_fee';
+
+  -- balanced: merchant funds N15 of points and pays N7.50 fee
+  insert into ledger.transactions (kind, idempotency_key, occurred_at) values ('sale_rewards', 'k-balanced', now()) returning id into t;
+  insert into ledger.entries (transaction_id, account_id, amount_kobo) values
+    (t, a_merch, 2250), (t, a_shop, -1500), (t, a_rev, -750);
+  set constraints all immediate;
+  perform test_helpers.ok((select balance_kobo from ledger.balances where account_id = a_shop) = -1500,
+    'ledger: running balance kept by trigger');
+  set constraints all deferred;
+end $$;
+
+-- unbalanced transaction is refused at commit (forced immediate here)
+do $$
+declare t uuid; a uuid := (select id from ledger.accounts where purpose = 'cap_rebate');
+begin
+  begin
+    insert into ledger.transactions (kind, idempotency_key, occurred_at) values ('adjustment', 'k-unbalanced', now()) returning id into t;
+    insert into ledger.entries (transaction_id, account_id, amount_kobo) values (t, a, 100);
+    set constraints all immediate;
+    raise exception 'FAIL  ledger: unbalanced transaction accepted';
+  exception when check_violation then
+    raise notice 'PASS  ledger: unbalanced transaction refused';
+  end;
+end $$;
+set constraints all deferred;
+
+do $$ begin
+  begin
+    update ledger.entries set amount_kobo = 1;
+    raise exception 'FAIL  ledger: entry edited';
+  exception when restrict_violation then raise notice 'PASS  ledger: entries are append-only';
+  end;
+  begin
+    delete from ledger.transactions;
+    raise exception 'FAIL  ledger: transaction deleted';
+  exception when restrict_violation then raise notice 'PASS  ledger: transactions are append-only';
+  end;
+end $$;
+
+select test_helpers.expect_error(
+  $$insert into ledger.transactions (kind, idempotency_key, occurred_at) values ('fee', 'k-balanced', now())$$,
+  '23505', 'ledger: idempotency key posts once');
+
+do $$
+declare orig uuid := (select id from ledger.transactions where idempotency_key = 'k-balanced'); r uuid;
+begin
+  insert into ledger.transactions (kind, idempotency_key, occurred_at, reverses_id) values ('reversal', 'k-rev-1', now(), orig) returning id into r;
+  insert into ledger.entries (transaction_id, account_id, amount_kobo)
+    select r, account_id, -amount_kobo from ledger.entries where transaction_id = orig;
+  set constraints all immediate;
+  perform test_helpers.ok(true, 'ledger: a reversal that mirrors its original is accepted');
+  set constraints all deferred;
+  perform test_helpers.expect_error(
+    format($f$insert into ledger.transactions (kind, idempotency_key, occurred_at, reverses_id) values ('reversal', 'k-rev-2', now(), %L)$f$, orig),
+    '23505', 'ledger: a transaction is reversed at most once');
+end $$;
+
+select test_helpers.expect_error(
+  $$insert into ledger.fee_schedules (line, version, rate_bps, valid_from) values ('rewards_fee', 2, 60, '2026-06-01')$$,
+  '23P01', 'ledger: fee schedule versions cannot overlap in time');
+
+-- merchant fee cap: 2.5% of Chappi sales
+select test_helpers.expect_error(
+  format($f$insert into ledger.merchant_fee_months (store_id, month, chappi_sales_kobo, fees_charged_kobo) values (%L, '2026-12-01', 100000000, 2500001)$f$, (select store from fx)),
+  '23514', 'ledger: merchant fees above 2.5% of Chappi sales are refused');
+insert into ledger.merchant_fee_months (store_id, month, chappi_sales_kobo, fees_charged_kobo)
+  select store, '2026-11-01', 100000000, 2500000 from fx;
+select test_helpers.ok(true, 'ledger: fees at exactly 2.5% are allowed');
+
+-- ------------------------------------------------------ verification
+insert into verification.sales (id, store_id, cashier_user_id, channel, total_kobo, created_on_device_at)
+  select sale, store, owner, 'in_store', 300000, now() from fx;
+insert into verification.sale_lines (sale_id, line_no, product_id, gtin, quantity, unit_price_kobo)
+  select sale, 1, product, '6151100045678', 2, 150000 from fx;
+
+select test_helpers.expect_error(
+  format($f$insert into verification.sales (id, store_id, cashier_user_id, channel, total_kobo, created_on_device_at) values (%L, %L, %L, 'in_store', 300000, now())$f$,
+         (select sale from fx), (select store from fx), (select owner from fx)),
+  '23505', 'verification: an offline sale resent with the same id is recorded once');
+
+select test_helpers.expect_error(
+  format($f$insert into verification.sale_qr (sale_id, token_hash, expires_at) values (%L, '\x01', now() + interval '20 minutes')$f$, (select sale from fx)),
+  '23514', 'verification: a sale QR cannot live longer than 15 minutes');
+
+insert into verification.sale_qr (sale_id, token_hash, expires_at)
+  select sale, '\x02', now() + interval '15 minutes' from fx;
+
+do $$
+declare n int;
+begin
+  update verification.sale_qr set claimed_by_user_id = (select shopper from fx), claimed_at = now()
+   where sale_id = (select sale from fx) and claimed_at is null;
+  get diagnostics n = row_count;
+  perform test_helpers.ok(n = 1, 'verification: first QR claim succeeds');
+  begin
+    update verification.sale_qr set claimed_by_user_id = (select owner from fx), claimed_at = now()
+     where sale_id = (select sale from fx);
+    raise exception 'FAIL  verification: QR claimed twice';
+  exception when restrict_violation then raise notice 'PASS  verification: a claimed QR cannot be claimed again';
+  end;
+end $$;
+
+select test_helpers.expect_error(
+  format($f$update verification.sales set status = 'verified', method = 'sale_qr', customer_user_id = %L, verified_at = now(), total_kobo = 999 where id = %L$f$,
+         (select shopper from fx), (select sale from fx)),
+  '23514', 'verification: sale total must equal its lines');
+
+update verification.sales set status = 'verified', method = 'sale_qr', customer_user_id = (select shopper from fx), verified_at = now()
+ where id = (select sale from fx);
+select test_helpers.ok(true, 'verification: sale verified when total matches lines');
+
+select test_helpers.expect_error(
+  format($f$insert into verification.sale_lines (sale_id, line_no, product_id, quantity, unit_price_kobo) values (%L, 2, %L, 1, 100)$f$,
+         (select sale from fx), (select product from fx)),
+  '23001', 'verification: lines are frozen after verification');
+
+select test_helpers.expect_error(
+  format($f$update verification.sales set status = 'open' where id = %L$f$, (select sale from fx)),
+  '23514', 'verification: a verified sale cannot go back to open');
+
+-- ------------------------------------------------------------- offers
+insert into offers.stock_movements (offer_id, delta, reason, occurred_at)
+  select o.id, -3, 'sale', now() from offers.offers o join fx on o.store_id = fx.store;
+select test_helpers.ok((select stock_qty from offers.offers o join fx on o.store_id = fx.store) = 7,
+  'offers: stock changes through movements');
+select test_helpers.expect_error(
+  format($f$insert into offers.stock_movements (offer_id, delta, reason, occurred_at) select id, -50, 'sale', now() from offers.offers where store_id = %L$f$, (select store from fx)),
+  '23514', 'offers: stock can never go below zero');
+select test_helpers.expect_error(
+  format($f$update offers.stores set points_rate_bps = 600 where id = %L$f$, (select store from fx)),
+  '23514', 'offers: merchant points rate stays between 0.5% and 5%');
+select test_helpers.expect_error(
+  format($f$insert into offers.store_shifts (store_id, opened_by) values (%L, %L)$f$, (select store from fx), (select owner from fx)),
+  '23514', 'offers: shifts are for Chappi Stores only');
+
+-- ---------------------------------------------------------- campaigns
+select test_helpers.expect_error(
+  format($f$insert into campaigns.campaigns (brand_id, name, type, status, starts_at, ends_at, budget_kobo, shopper_points_per_unit, merchant_bonus_kobo_per_unit, created_by)
+           values (%L, 'Milk push', 'points_on_purchase', 'live', now(), now() + interval '28 days', 1000000000, 55, 2500, %L)$f$,
+         (select brand from fx), (select owner from fx)),
+  '23514', 'campaigns: cannot go live without an FCCPC certificate');
+
+select test_helpers.expect_error(
+  format($f$insert into campaigns.campaigns (brand_id, name, type, starts_at, ends_at, budget_kobo, shopper_points_per_unit, merchant_bonus_kobo_per_unit, created_by)
+           values (%L, 'Thin', 'points_on_purchase', now(), now() + interval '28 days', 1000000000, 20, 1000, %L)$f$,
+         (select brand from fx), (select owner from fx)),
+  '23514', 'campaigns: rewards below N120 per expected buyer-day are refused');
+
+with c as (
+  insert into campaigns.campaigns (brand_id, name, type, starts_at, ends_at, budget_kobo,
+                                   shopper_points_per_unit, merchant_bonus_kobo_per_unit, created_by)
+  select brand, 'Milk push', 'points_on_purchase', now(), now() + interval '28 days', 1000000000, 55, 2500, owner from fx
+  returning id
+)
+insert into campaigns.buyer_days (campaign_id, customer_user_id, business_date, first_sale_id, units, fee_kobo)
+select c.id, fx.shopper, platform.lagos_date(now()), fx.sale, 2, 8000 from c, fx;
+
+select test_helpers.expect_error(
+  format($f$insert into campaigns.buyer_days (campaign_id, customer_user_id, business_date, first_sale_id, units, fee_kobo)
+           select campaign_id, customer_user_id, business_date, %L, 1, 8000 from campaigns.buyer_days$f$, platform.uuid_v7()),
+  '23505', 'campaigns: the N80 buyer fee is charged once per shopper per campaign per day');
+
+-- ------------------------------------------------------------- orders
+select test_helpers.expect_error(
+  format($f$insert into orders.orders (customer_user_id, store_id, source, fulfilment, subtotal_kobo, handover_code_hash, accept_by)
+           values (%L, %L, 'basket', 'pickup', 300000, '\x03', now() + interval '30 minutes')$f$, (select shopper from fx), (select store from fx)),
+  '23514', 'orders: the acceptance window is exactly 10 minutes');
+
+-- ------------------------------------------------------------- supply
+select test_helpers.expect_error(
+  $$insert into supply.restock_orders (store_id, supplier_id, status, total_kobo, routing_fee_kobo, routing_fee_transaction_id)
+    select gen_random_uuid(), id, 'declined', 100000, 1000, gen_random_uuid() from supply.suppliers limit 1$$,
+  '23514', 'supply: no routing fee on an order that was not delivered');
+select test_helpers.expect_error(
+  $$insert into supply.category_supply_status (category_id, city_area_id, status, active_stores, supplier_credit_days, gross_margin_bps, credit_partner_live, months_meeting)
+    values (gen_random_uuid(), gen_random_uuid(), 'on', 250, 30, 700, true, 3)$$,
+  '23514', 'supply: Chappi Retail cannot switch on below 300 active stores');
+
+-- ------------------------------------------------------------ identity
+select test_helpers.expect_error(
+  $$insert into identity.users (status) values ('active')$$,
+  '23514', 'identity: a user needs a phone or a web login');
+do $$ begin
+  insert into identity.users (id, phone_hash, phone_enc) values ((select shopper from fx), '\x0a', '\x0b');
+  insert into identity.consents (user_id, purpose, granted, policy_version, source)
+    values ((select shopper from fx), 'privacy', true, '2026-12', 'shopper_app');
+  begin
+    update identity.consents set granted = false;
+    raise exception 'FAIL  identity: consent history edited';
+  exception when restrict_violation then raise notice 'PASS  identity: consent history cannot be edited';
+  end;
+end $$;
+select test_helpers.expect_error(
+  format($f$insert into identity.memberships (user_id, org_type, org_id, role) values (%L, 'store', %L, 'brand_admin')$f$,
+         (select shopper from fx), (select store from fx)),
+  '23514', 'identity: roles must match the organisation type');
+
+-- ------------------------------------------------------------- grants
+do $$ begin
+  set local role svc_catalogue;
+  begin
+    perform 1 from ledger.entries limit 1;
+    raise exception 'FAIL  grants: catalogue read the ledger';
+  exception when insufficient_privilege then raise notice 'PASS  grants: a service cannot read another service''s schema';
+  end;
+  reset role;
+  set local role svc_ledger;
+  begin
+    update ledger.entries set amount_kobo = 1;
+    raise exception 'FAIL  grants: ledger role could update entries';
+  exception when insufficient_privilege then raise notice 'PASS  grants: the ledger role itself cannot update entries';
+  end;
+  reset role;
+  set local role chappi_readonly;
+  begin
+    perform 1 from identity.users limit 1;
+    raise exception 'FAIL  grants: readonly saw identity';
+  exception when insufficient_privilege then raise notice 'PASS  grants: analysts cannot read identity data';
+  end;
+  reset role;
+end $$;
+
+-- ----------------------------------------------------------- payments
+select test_helpers.expect_error(
+  format($f$insert into payments.shop_accounts (store_id, partner, partner_ref, account_number, bank_name) values (%L, 'monnify', 'x1', '0123456789', 'Moniepoint')$f$, (select store from fx)),
+  '23514', 'payments: shop accounts are held only at the SeaBaas bank partners');
+insert into payments.shop_accounts (store_id, partner, partner_ref, account_number, bank_name)
+  select store, 'sterling', 'st-1', '0123456789', 'Sterling Bank' from fx;
+select test_helpers.ok(true, 'payments: a Sterling Bank shop account is accepted');
+
+-- --------------------------------------------- ledger hardening (0014)
+do $$ begin
+  begin
+    insert into ledger.transactions (kind, idempotency_key, occurred_at) values ('adjustment', 'k-empty', now());
+    set constraints all immediate;
+    raise exception 'FAIL  ledger: empty transaction accepted';
+  exception when check_violation then raise notice 'PASS  ledger: a transaction with no entries is refused';
+  end;
+end $$;
+set constraints all deferred;
+
+do $$
+declare orig uuid; r uuid; a1 uuid; a2 uuid;
+begin
+  select id into a1 from ledger.accounts where purpose = 'cap_rebate';
+  select id into a2 from ledger.accounts where purpose = 'clearing';
+  insert into ledger.transactions (kind, idempotency_key, occurred_at) values ('adjustment', 'k-orig-2', now()) returning id into orig;
+  insert into ledger.entries (transaction_id, account_id, amount_kobo) values (orig, a1, 500), (orig, a2, -500);
+  set constraints all immediate;
+  set constraints all deferred;
+  begin
+    insert into ledger.transactions (kind, idempotency_key, occurred_at, reverses_id) values ('reversal', 'k-bad-rev', now(), orig) returning id into r;
+    insert into ledger.entries (transaction_id, account_id, amount_kobo) values (r, a1, -300), (r, a2, 300);
+    set constraints all immediate;
+    raise exception 'FAIL  ledger: partial reversal accepted';
+  exception when check_violation then raise notice 'PASS  ledger: a reversal that does not exactly undo its original is refused';
+  end;
+end $$;
+set constraints all deferred;
+
+-- Points: issue 50 brand-funded points, spend, overspend, mismatch, expire.
+do $$
+declare
+  shopper uuid := (select shopper from fx); brand uuid := (select brand from fx); store uuid := (select store from fx);
+  wallet uuid; pts uuid; merch uuid; t uuid; t2 uuid; spent bigint;
+begin
+  insert into ledger.accounts (owner_type, owner_id, purpose, normal_side) values ('brand', brand, 'brand_wallet', 'credit') returning id into wallet;
+  insert into ledger.accounts (owner_type, owner_id, purpose, normal_side) values ('shopper', shopper, 'points_brand_funded', 'credit') returning id into pts;
+  select id into merch from ledger.accounts where owner_type = 'merchant' and owner_id = store and purpose = 'merchant_payable';
+
+  insert into ledger.transactions (kind, idempotency_key, occurred_at) values ('campaign_reward', 'k-issue-50', now()) returning id into t;
+  insert into ledger.entries (transaction_id, account_id, amount_kobo) values (t, wallet, 5000), (t, pts, -5000);
+  insert into ledger.point_lots (shopper_user_id, account_id, funder_type, funder_id, source_transaction_id, points_initial, points_remaining, earned_at, expires_at)
+    values (shopper, pts, 'brand', brand, t, 50, 50, now(), now() + interval '12 months');
+  set constraints all immediate;
+  perform test_helpers.ok(true, 'points: a lot matching its ledger credit is accepted');
+  set constraints all deferred;
+
+  begin
+    insert into ledger.transactions (kind, idempotency_key, occurred_at) values ('campaign_reward', 'k-issue-bad', now()) returning id into t2;
+    insert into ledger.entries (transaction_id, account_id, amount_kobo) values (t2, wallet, 5000), (t2, pts, -5000);
+    insert into ledger.point_lots (shopper_user_id, account_id, funder_type, funder_id, source_transaction_id, points_initial, points_remaining, earned_at, expires_at)
+      values (shopper, pts, 'brand', brand, t2, 60, 60, now(), now() + interval '12 months');
+    set constraints all immediate;
+    raise exception 'FAIL  points: lot larger than its credit accepted';
+  exception when check_violation then raise notice 'PASS  points: a lot that does not match its ledger credit is refused';
+  end;
+  set constraints all deferred;
+
+  begin
+    update ledger.point_lots set points_remaining = 0 where source_transaction_id = t;
+    raise exception 'FAIL  points: lot balance edited directly';
+  exception when restrict_violation then raise notice 'PASS  points: a lot balance cannot be edited directly';
+  end;
+
+  -- spend 30
+  insert into ledger.transactions (kind, idempotency_key, occurred_at) values ('redemption', 'k-spend-30', now()) returning id into t2;
+  select sum(points) into spent from ledger.spend_points(shopper, 30, t2);
+  insert into ledger.entries (transaction_id, account_id, amount_kobo) values (t2, pts, 3000), (t2, merch, -3000);
+  set constraints all immediate;
+  perform test_helpers.ok(spent = 30 and (select points_remaining from ledger.point_lots where source_transaction_id = t) = 20,
+    'points: spending 30 of 50 leaves 20, matched to the ledger');
+  set constraints all deferred;
+
+  begin
+    insert into ledger.transactions (kind, idempotency_key, occurred_at) values ('redemption', 'k-spend-25', now()) returning id into t2;
+    perform ledger.spend_points(shopper, 25, t2);
+    raise exception 'FAIL  points: overspend accepted';
+  exception when check_violation then raise notice 'PASS  points: spending more than the balance is refused';
+  end;
+
+  begin
+    insert into ledger.transactions (kind, idempotency_key, occurred_at) values ('redemption', 'k-spend-mis', now()) returning id into t2;
+    perform ledger.spend_points(shopper, 10, t2);
+    insert into ledger.entries (transaction_id, account_id, amount_kobo) values (t2, pts, 500), (t2, merch, -500);
+    set constraints all immediate;
+    raise exception 'FAIL  points: consumption mismatch accepted';
+  exception when check_violation then raise notice 'PASS  points: points spent must match the ledger debit';
+  end;
+  set constraints all deferred;
+
+  -- an already-expired lot of 15 points goes back to the brand wallet
+  insert into ledger.transactions (kind, idempotency_key, occurred_at) values ('campaign_reward', 'k-issue-old', now() - interval '13 months') returning id into t2;
+  insert into ledger.entries (transaction_id, account_id, amount_kobo) values (t2, wallet, 1500), (t2, pts, -1500);
+  insert into ledger.point_lots (shopper_user_id, account_id, funder_type, funder_id, source_transaction_id, points_initial, points_remaining, earned_at, expires_at)
+    values (shopper, pts, 'brand', brand, t2, 15, 15, now() - interval '13 months', now() - interval '1 month');
+  set constraints all immediate;
+  set constraints all deferred;
+  perform test_helpers.ok(ledger.expire_points() = 1, 'points: the expiry run finds the expired lot');
+  set constraints all immediate;
+  perform test_helpers.ok(
+    (select balance_kobo from ledger.balances where account_id = wallet) = 5000
+    and (select points_remaining from ledger.point_lots where source_transaction_id = t2) = 0,
+    'points: expired brand points return to the brand wallet');
+  perform test_helpers.ok(ledger.expire_points() = 0, 'points: the expiry run is safe to repeat');
+  set constraints all deferred;
+end $$;
+
+-- Settlement matching
+do $$
+declare f uuid; n int;
+begin
+  insert into payments.collections (store_id, partner, partner_ref, amount_kobo, received_at) values
+    ((select store from fx), 'sterling', 'A', 100000, now()),
+    ((select store from fx), 'sterling', 'C', 50000, now()),
+    ((select store from fx), 'sterling', 'D', 70000, now());
+  insert into payments.settlement_files (partner, business_date, file_url)
+    values ('sterling', platform.lagos_date(now()), 's3://x') returning id into f;
+  insert into payments.settlement_lines (file_id, partner_ref, kind, amount_kobo) values
+    (f, 'A', 'collection', 100000),   -- matches
+    (f, 'B', 'collection', 20000),    -- not in Chappi's records
+    (f, 'D', 'collection', 75000);    -- wrong amount; C is missing from the file
+  n := payments.match_settlement(f);
+  perform test_helpers.ok(n = 3, 'payments: settlement matching finds all three planted breaks');
+  perform test_helpers.ok(payments.match_settlement(f) = 0, 'payments: settlement matching is safe to repeat');
+end $$;
+
+-- ---------------------------------------------------------------- ids
+select test_helpers.ok(
+  (select bool_and(substr(u::text, 15, 1) = '7' and substr(u::text, 20, 1) in ('8', '9', 'a', 'b'))
+     from (select platform.uuid_v7() u from generate_series(1, 1000)) x),
+  'ids: uuid_v7 carries version 7 and the RFC variant');
+select test_helpers.ok(
+  (select bool_and(a < b) from (select platform.uuid_v7() a, (pg_sleep(0.002) is not null) s) x1,
+                                lateral (select platform.uuid_v7() b) x2),
+  'ids: uuid_v7 sorts by creation time');
+
+-- -------------------------------------------------------------- outbox
+select test_helpers.ok(
+  (select count(*) from information_schema.tables where table_name = 'outbox') = 12,
+  'every publishing schema has an outbox');
+select test_helpers.ok(
+  (select count(*) from ledger.fee_schedules) = 12 and
+  (select count(*) from ledger.accounts where purpose = 'revenue') = 13,
+  'seed: fee schedules and one revenue account per line');
+
+rollback;

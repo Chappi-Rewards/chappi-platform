@@ -1,0 +1,8 @@
+environment      = "production"
+project          = "chappi-prod"
+external_network = "public-network-02"
+admin_cidrs      = ["<office-or-vpn-ip>/32"]
+zone2_instance_ids = {
+  "pg-2"   = "<id of chappi-production-pg-2, made in the console in AZ 2>"
+  "edge-2" = "<id of chappi-production-edge-2, made in the console in AZ 2>"
+}

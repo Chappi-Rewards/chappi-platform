@@ -1,0 +1,11 @@
+# Terraform state in MTN Object Storage (S3-compatible). Copy to backend.hcl, fill in, never commit.
+bucket                      = "chappi-tfstate-<suffix>"
+key                         = "mtn/prod/terraform.tfstate"
+region                      = "us-east-1"            # ignored by MOS, required by the backend
+endpoints                   = { s3 = "https://<mos-endpoint>" }
+use_path_style              = true
+skip_credentials_validation = true
+skip_region_validation      = true
+skip_requesting_account_id  = true
+skip_metadata_api_check     = true
+# access_key / secret_key: from MOS, set as AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY

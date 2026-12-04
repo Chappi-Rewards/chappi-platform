@@ -1,0 +1,32 @@
+- name: Install Patroni
+  ansible.builtin.apt:
+    name: [patroni]
+    state: present
+
+- name: Patroni configuration
+  ansible.builtin.template:
+    src: patroni.yml.j2
+    dest: /etc/patroni/config.yml
+    owner: postgres
+    group: postgres
+    mode: "0600"
+  notify: Reload patroni
+
+- name: Patroni runs PostgreSQL
+  ansible.builtin.service:
+    name: patroni
+    state: started
+    enabled: true
+
+- name: Wait until this node reports healthy
+  ansible.builtin.uri:
+    url: "http://{{ ansible_host }}:{{ patroni_api_port | default(8008) }}/health"
+    status_code: 200
+  register: health
+  retries: 30
+  delay: 5
+  until: health.status == 200
+
+- name: Database, extensions and logins (on the primary only)
+  ansible.builtin.include_tasks: bootstrap_db.yml
+  when: inventory_hostname == groups['postgres'][0]

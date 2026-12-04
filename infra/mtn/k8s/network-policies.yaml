@@ -1,0 +1,59 @@
+# Nothing talks to anything in the namespace unless allowed below.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: chappi
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# The API takes traffic from the edge proxies (app network) through its NodePort.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-from-edge
+  namespace: chappi
+spec:
+  podSelector:
+    matchLabels: { app: api }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock: { cidr: 10.40.1.0/24 }
+      ports:
+        - { port: 8080, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-router-from-api-and-migrate
+  namespace: chappi
+spec:
+  podSelector:
+    matchLabels: { app: db-router }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: api } }
+        - podSelector: { matchLabels: { app: db-migrate } }
+      ports:
+        - { port: 5432, protocol: TCP }
+        - { port: 5433, protocol: TCP }
+    - ports:
+        - { port: 8404, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-from-api
+  namespace: chappi
+spec:
+  podSelector:
+    matchLabels: { app: redis }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: api } }
+      ports:
+        - { port: 6379, protocol: TCP }

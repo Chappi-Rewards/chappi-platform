@@ -1,0 +1,13 @@
+{
+  "name": "chappi-db-tools",
+  "private": true,
+  "type": "module",
+  "description": "Cross-platform migration and test runners for the Chappi database (Windows, macOS, Linux).",
+  "scripts": {
+    "migrate": "node migrate.mjs",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}

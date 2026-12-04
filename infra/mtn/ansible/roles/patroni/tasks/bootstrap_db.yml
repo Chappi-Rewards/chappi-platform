@@ -1,0 +1,64 @@
+# Runs once against the primary. Safe to repeat. The NOLOGIN group roles have the same names the
+# migrations use (0001 creates them only if missing), so logins can be granted before migrating.
+- name: Find the primary
+  ansible.builtin.uri:
+    url: "http://{{ hostvars[item].ansible_host }}:{{ hostvars[item].patroni_api_port | default(8008) }}/primary"
+    status_code: [200, 503]
+  loop: "{{ groups['postgres'] }}"
+  register: primary_probe
+
+- name: Remember the primary's address
+  vars:
+    primary_name: "{{ (primary_probe.results | selectattr('status', 'equalto', 200) | first).item }}"
+  ansible.builtin.set_fact:
+    primary_host: "{{ hostvars[primary_name].ansible_host }}"
+    primary_port: "{{ hostvars[primary_name].pg_port | default(5432) }}"
+
+- name: Logins and group roles
+  community.postgresql.postgresql_query:
+    login_host: "{{ primary_host }}"
+    login_port: "{{ primary_port }}"
+    login_user: postgres
+    login_password: "{{ vault_pg_superuser_password }}"
+    login_db: postgres
+    query: |
+      do $$ begin
+        if not exists (select 1 from pg_roles where rolname = 'chappi_migrator') then
+          create role chappi_migrator login createrole password '{{ vault_chappi_migrator_password }}';
+        end if;
+        if not exists (select 1 from pg_roles where rolname = 'chappi_api') then create role chappi_api nologin; end if;
+        if not exists (select 1 from pg_roles where rolname = 'chappi_readonly') then create role chappi_readonly nologin; end if;
+        if not exists (select 1 from pg_roles where rolname = 'chappi_app') then
+          create role chappi_app login password '{{ vault_chappi_app_password }}' in role chappi_api;
+        end if;
+        if not exists (select 1 from pg_roles where rolname = 'chappi_analyst') then
+          create role chappi_analyst login password '{{ vault_chappi_analyst_password }}' in role chappi_readonly;
+        end if;
+      end $$;
+  no_log: true
+
+- name: The chappi database, owned by the migrator
+  community.postgresql.postgresql_db:
+    login_host: "{{ primary_host }}"
+    login_port: "{{ primary_port }}"
+    login_user: postgres
+    login_password: "{{ vault_pg_superuser_password }}"
+    name: "{{ database_name }}"
+    owner: chappi_migrator
+    encoding: UTF8
+
+# PostGIS needs a superuser to install; the migrations then find it already present.
+- name: Extensions, installed by the superuser
+  community.postgresql.postgresql_query:
+    login_host: "{{ primary_host }}"
+    login_port: "{{ primary_port }}"
+    login_user: postgres
+    login_password: "{{ vault_pg_superuser_password }}"
+    login_db: "{{ database_name }}"
+    query: |
+      create schema if not exists extensions authorization chappi_migrator;
+      create extension if not exists pgcrypto   with schema extensions;
+      create extension if not exists citext     with schema extensions;
+      create extension if not exists btree_gist with schema extensions;
+      create extension if not exists postgis    with schema extensions;
+      create extension if not exists pg_stat_statements;

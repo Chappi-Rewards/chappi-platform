@@ -1,0 +1,17 @@
+- name: Install etcd
+  ansible.builtin.apt:
+    name: [etcd-server, etcd-client]
+    state: present
+
+- name: etcd configuration
+  ansible.builtin.template:
+    src: etcd.env.j2
+    dest: /etc/default/etcd
+    mode: "0644"
+  notify: Restart etcd
+
+- name: etcd runs
+  ansible.builtin.service:
+    name: etcd
+    state: started
+    enabled: true
