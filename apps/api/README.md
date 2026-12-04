@@ -29,6 +29,15 @@ IDs and effects commit together. Delivery is at least once, with transactional d
 `resolveDeadLetter` replays or discards a failed delivery; until then later events for that
 aggregate and subscriber remain blocked. T02-3 must wire actual subscriber implementations.
 
+The API starts a relay worker for each outbox schema at boot and waits for in-flight deliveries
+on shutdown. No business subscribers are registered yet; T02-3 must supply their implementations
+to `RelayLifecycle`. `GET /health` reports liveness, while `GET /ready` returns 503 until
+PostgreSQL, Redis and every relay worker are running. Readiness is checked on each request.
+Logs are JSON with a `traceId` field (null outside a trace). OpenTelemetry instruments HTTP,
+PostgreSQL and Redis; configure the SDK's standard OTLP environment variables for an exporter.
+The publisher persists W3C trace context alongside each traced event in the same transaction,
+so asynchronous relay deliveries continue the originating trace.
+
 `pnpm test` runs unit tests without services. CI sets `API_INTEGRATION_TESTS=1`, applies the
 unchanged database baseline and runs integration tests against PostgreSQL and Redis. The
 database package remains in `db/`.

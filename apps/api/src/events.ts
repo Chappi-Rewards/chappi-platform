@@ -1,15 +1,18 @@
 import { randomUUID } from 'node:crypto';
+import { context, propagation, ROOT_CONTEXT, SpanStatusCode, trace } from '@opentelemetry/api';
 import type { Pool, PoolClient } from 'pg';
 import { RELAY_MAX_ATTEMPTS } from '../../../packages/config/params.js';
+import { log } from './logging.js';
 import { retryDelayMilliseconds } from './retry-policy.js';
 
-const schemas = new Set([
+export const schemas = [
   'identity', 'catalogue', 'offers', 'verification', 'ledger', 'campaigns',
   'payments', 'orders', 'supply', 'bills', 'risk', 'credit',
-]);
+] as const;
+const schemaSet = new Set<string>(schemas);
 
 function outbox(schema: string): string {
-  if (!schemas.has(schema)) throw new Error(`Unknown outbox schema: ${schema}`);
+  if (!schemaSet.has(schema)) throw new Error(`Unknown outbox schema: ${schema}`);
   return `"${schema}".outbox`;
 }
 
@@ -24,7 +27,7 @@ async function transaction<T>(pool: Pool, action: (client: PoolClient) => Promis
     try {
       await client.query('ROLLBACK');
     } catch (rollbackError) {
-      console.error('Event transaction rollback failed', rollbackError);
+      log('error', 'Event transaction rollback failed', { error: String(rollbackError) });
     }
     throw error;
   } finally {
@@ -88,6 +91,15 @@ export async function publishEvent(client: PoolClient, event: EventInput): Promi
      VALUES ($1,$2,$3,$4,$5::jsonb,clock_timestamp())`,
     [id, event.aggregateType, event.aggregateId, event.eventType, JSON.stringify(event.payload)],
   );
+  const carrier: Record<string, string> = {};
+  propagation.inject(context.active(), carrier);
+  if (carrier.traceparent) {
+    await client.query(
+      `INSERT INTO platform.event_trace_context (source_schema,event_id,traceparent,tracestate)
+       VALUES ($1,$2,$3,$4)`,
+      [event.schema, id, carrier.traceparent, carrier.tracestate ?? null],
+    );
+  }
   await client.query(
     `INSERT INTO platform.event_deliveries (source_schema, event_id, subscriber)
      SELECT source_schema, $2, subscriber FROM platform.event_subscribers WHERE source_schema = $1`,
@@ -154,9 +166,10 @@ export async function relayOnce(pool: Pool, schema: string, subscribers: Subscri
       [schema],
     );
     if (!lock.rows[0].locked) return false;
-    const result = await client.query<EventRecord & { subscriber: string; attempts: number }>(
-      `SELECT e.id,e.aggregate_type,e.aggregate_id,e.event_type,e.payload,d.subscriber,d.attempts
+    const result = await client.query<EventRecord & { subscriber: string; attempts: number; traceparent: string | null; tracestate: string | null }>(
+      `SELECT e.id,e.aggregate_type,e.aggregate_id,e.event_type,e.payload,d.subscriber,d.attempts,t.traceparent,t.tracestate
        FROM platform.event_deliveries d JOIN ${table} e ON e.id=d.event_id
+       LEFT JOIN platform.event_trace_context t ON t.source_schema=d.source_schema AND t.event_id=d.event_id
        WHERE d.source_schema=$1 AND d.subscriber=ANY($2::text[]) AND d.status='pending'
          AND d.next_attempt_at <= now()
          AND NOT EXISTS (
@@ -172,44 +185,54 @@ export async function relayOnce(pool: Pool, schema: string, subscribers: Subscri
     if (!event) return false;
     const subscriber = subscribers.find((item) => item.name === event.subscriber);
     if (!subscriber) throw new Error('Subscriber implementation disappeared');
-    await client.query('SAVEPOINT consume_event');
-    try {
-      const inserted = await client.query(
-        `INSERT INTO platform.processed_events (source_schema,event_id,subscriber)
-         VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING event_id`,
-        [schema, event.id, subscriber.name],
-      );
-      if (inserted.rowCount === 1) await subscriber.handle(event, client);
-      await client.query('RELEASE SAVEPOINT consume_event');
-      await client.query(
-        `UPDATE platform.event_deliveries SET status='delivered',last_error=NULL
-         WHERE source_schema=$1 AND event_id=$2 AND subscriber=$3`,
-        [schema, event.id, subscriber.name],
-      );
-    } catch (error) {
-      await client.query('ROLLBACK TO SAVEPOINT consume_event');
-      const message = error instanceof Error ? error.message : String(error);
-      const attempts = event.attempts + 1;
-      const dead = attempts >= RELAY_MAX_ATTEMPTS;
-      const delay = dead ? 0 : retryDelayMilliseconds(attempts);
-      await client.query(
-        `UPDATE platform.event_deliveries SET status=$4,attempts=$5,last_error=$6,
-         next_attempt_at=clock_timestamp()+($7 * interval '1 millisecond')
-         WHERE source_schema=$1 AND event_id=$2 AND subscriber=$3`,
-        [schema, event.id, subscriber.name, dead ? 'dead' : 'pending', attempts, message, delay],
-      );
-      if (dead) {
-        await client.query(
-          `INSERT INTO platform.dead_letters (source_schema,event_id,subscriber,last_error)
-           VALUES ($1,$2,$3,$4) ON CONFLICT (source_schema,event_id,subscriber)
-           DO UPDATE SET last_error=EXCLUDED.last_error,failed_at=clock_timestamp()`,
-          [schema, event.id, subscriber.name, message],
-        );
-        console.error('Outbox dead letter', { eventId: event.id, subscriber: subscriber.name, error: message });
+    const carrier: Record<string, string> = {};
+    if (event.traceparent) carrier.traceparent = event.traceparent;
+    if (event.tracestate) carrier.tracestate = event.tracestate;
+    const parent = propagation.extract(ROOT_CONTEXT, carrier);
+    return trace.getTracer('chappi.events').startActiveSpan('outbox.delivery', {}, parent, async (span) => {
+      try {
+        await client.query('SAVEPOINT consume_event');
+        try {
+          const inserted = await client.query(
+            `INSERT INTO platform.processed_events (source_schema,event_id,subscriber)
+             VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING event_id`,
+            [schema, event.id, subscriber.name],
+          );
+          if (inserted.rowCount === 1) await subscriber.handle(event, client);
+          await client.query('RELEASE SAVEPOINT consume_event');
+          await client.query(
+            `UPDATE platform.event_deliveries SET status='delivered',last_error=NULL
+             WHERE source_schema=$1 AND event_id=$2 AND subscriber=$3`,
+            [schema, event.id, subscriber.name],
+          );
+        } catch (error) {
+          span.setStatus({ code: SpanStatusCode.ERROR, message: String(error) });
+          await client.query('ROLLBACK TO SAVEPOINT consume_event');
+          const message = error instanceof Error ? error.message : String(error);
+          const attempts = event.attempts + 1;
+          const dead = attempts >= RELAY_MAX_ATTEMPTS;
+          const delay = dead ? 0 : retryDelayMilliseconds(attempts);
+          await client.query(
+            `UPDATE platform.event_deliveries SET status=$4,attempts=$5,last_error=$6,
+             next_attempt_at=clock_timestamp()+($7 * interval '1 millisecond')
+             WHERE source_schema=$1 AND event_id=$2 AND subscriber=$3`,
+            [schema, event.id, subscriber.name, dead ? 'dead' : 'pending', attempts, message, delay],
+          );
+          if (dead) {
+            await client.query(
+              `INSERT INTO platform.dead_letters (source_schema,event_id,subscriber,last_error)
+               VALUES ($1,$2,$3,$4) ON CONFLICT (source_schema,event_id,subscriber)
+               DO UPDATE SET last_error=EXCLUDED.last_error,failed_at=clock_timestamp()`,
+              [schema, event.id, subscriber.name, message],
+            );
+            log('error', 'Outbox dead letter', { eventId: event.id, subscriber: subscriber.name, lastError: message });
+          }
+        }
+        return true;
+      } finally {
+        span.end();
       }
-
-    }
-    return true;
+    });
   });
 }
 

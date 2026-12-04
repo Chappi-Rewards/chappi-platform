@@ -16,7 +16,7 @@ chappi-db/
 
 ## Bringing it into the repository
 
-Migrations are applied by file name and checksum. Do not alter applied migrations; add a new numbered file instead. The current migration sequence runs from 0001 through 0015.
+Migrations are applied by file name and checksum. Do not alter applied migrations; add a new numbered file instead. The current migration sequence runs from 0001 through 0016.
 
 This schema is the target, not a drop-in for the current app's backend. The current backend uses bigint IDs and its own tables. T02A maps every existing table to a module here, and T10A moves balances across: old points convert at 10 to 1, rounded up per shopper to a whole point, posted as opening entries funded from the launch budget. The current app's conversion, which keeps fractions such as 10.15 points, must change to round up (10.15 becomes 11) before T10A runs.
 
@@ -74,7 +74,7 @@ The server needs PostgreSQL 16 or later with PostGIS. On Windows, add PostGIS th
 | `reference` | Shared, read-only | areas (states to neighbourhoods, with PostGIS boundaries), public_holidays |
 | `audit` | Shared, insert-only | audit_log |
 | `gateway` | API gateway | idempotency_keys |
-| `platform` | Helpers and event delivery | uuid_v7, set_updated_at, forbid_change, lagos_date, create_outbox, schema_migrations, event_subscribers, event_sequences, event_deliveries, dead_letters, processed_events |
+| `platform` | Helpers and event delivery | uuid_v7, set_updated_at, forbid_change, lagos_date, create_outbox, schema_migrations, event_subscribers, event_sequences, event_deliveries, dead_letters, processed_events, event_trace_context |
 
 ## Rules the database itself enforces
 

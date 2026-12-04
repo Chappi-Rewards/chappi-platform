@@ -1,8 +1,8 @@
 # Handoff
 
 ## What changed
-- T02-2a adds transactional publisher, delivery relay, retry policy and dead-letter operations.
-- Migration 0015 keeps the existing outboxes unchanged and adds subscriber and delivery state.
+- T02-2b starts relay workers with the API, drains them at shutdown, and adds readiness, JSON logs and tracing.
+- Migration 0016 persists trace context alongside events; existing outboxes and migrations are unchanged.
 
 ## Decisions
 - T01 is split into CI and MTN environments/CD; T02 onward may start after T01-1. See DECISIONS.md.
@@ -23,8 +23,8 @@
 - T01-2: prove end-to-end traces on staging before the T10 gate; staging does not yet exist.
 - Actual merge blocking remains unverified; required status checks are in BACKLOG.md pending GitHub Team.
 - T03 must replace fail-closed authentication. Write handlers use the gateway transaction.
-- T02-3 must wire actual subscriber implementations and run the relay; handlers must use the supplied transaction.
+- T02-3 must wire actual subscriber implementations into the running relay; handlers must use the supplied transaction.
 - Legacy applications remain in place until T02A and are outside the current workspace checks.
 
 ## Next task
-- Review T02-2a; after merge start T02-2b. Require three green checks and coverage; tag only after T02-3 merges.
+- Review T02-2b; after merge start T02-3. Require three green checks and coverage; tag only after T02-3 merges.
