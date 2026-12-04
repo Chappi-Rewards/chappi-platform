@@ -33,7 +33,10 @@ export function configureGateway(
   pool: Pool,
   redis: Redis,
   authenticator: Authenticator = new PendingAuthenticator(),
+  proxyCidrs?: string,
 ): IdempotencyInterceptor {
+  const express: { set(name: string, value: string[]): void } = app.getHttpAdapter().getInstance();
+  express.set('trust proxy', trustedProxyCidrs(proxyCidrs));
   const interceptor = new IdempotencyInterceptor(pool);
   app.useGlobalGuards(new GatewayGuard(app.get(Reflector), redis, authenticator));
   app.useGlobalInterceptors(interceptor);

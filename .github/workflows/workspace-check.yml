@@ -69,5 +69,8 @@ jobs:
       - name: Tests
         run: pnpm test
 
+      - name: API line coverage
+        run: pnpm test:coverage
+
       - name: Boundary check
         run: pnpm boundaries

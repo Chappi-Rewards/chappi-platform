@@ -13,6 +13,6 @@ T00 audit: the database intentionally repeats the following values from `package
 
 Changing any of these needs a new migration.
 
-T02-1: the project owner approved runtime dependencies `rxjs` and `reflect-metadata`, and development-only dependencies `@types/node` and `@types/pg`. NestJS, `pg`, `ioredis` and Vitest were approved for T02.
+T02-1: the project owner approved runtime dependencies `rxjs` and `reflect-metadata`, and development-only dependencies `@types/node`, `@types/pg` and `@vitest/coverage-v8`. NestJS, `pg`, `ioredis` and Vitest were approved for T02.
 
 T02-1: `TRUSTED_PROXY_CIDRS` configures only explicitly trusted edge proxy addresses; forwarded headers are not trusted by default. Gateway rate limits remain fixed by the NFR.

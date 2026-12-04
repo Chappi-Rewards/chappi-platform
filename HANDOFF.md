@@ -23,7 +23,7 @@
 - T01-2: prove end-to-end traces on staging before the T10 gate; staging does not yet exist.
 - Actual merge blocking remains unverified; required status checks are in BACKLOG.md pending GitHub Team.
 - T02-1 has no business endpoints; T03 must replace the fail-closed authentication stub. All write handlers must use the gateway transaction.
-- Local integration tests are skipped without services; CI runs them against PostgreSQL and Redis.
+- Local integration tests are skipped without services; CI runs them with a 75% API line coverage gate.
 - Legacy applications remain in place until T02A and are outside the current workspace checks.
 
 ## Next task
