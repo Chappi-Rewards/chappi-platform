@@ -148,19 +148,35 @@ describe.skipIf(!enabled)('event delivery integration', () => {
   it('50 concurrent transactions on different aggregates do not wait on one lock', async () => {
     const blocker = await pool.connect();
     const blockedAggregate = randomUUID();
+    const clients = await Promise.all(Array.from({ length: 50 }, () => pool.connect()));
     aggregates.push(blockedAggregate);
     try {
       await blocker.query('BEGIN');
       const blockerId = await publishEvent(blocker, {
         schema, aggregateType: 'test', aggregateId: blockedAggregate, eventType: 'test.ok', payload: {},
       });
-      const all = Promise.all(Array.from({ length: 50 }, () => send(randomUUID())));
+      const all = Promise.all(clients.map(async (client) => {
+        const aggregateId = randomUUID();
+        await client.query('BEGIN');
+        const id = await publishEvent(client, {
+          schema, aggregateType: 'test', aggregateId, eventType: 'test.ok', payload: {},
+        });
+        return { id, aggregateId };
+      }));
       const outcome = await Promise.race([all.then(() => 'complete'), new Promise<string>((resolve) => setTimeout(() => resolve('blocked'), 5000))]);
       expect(outcome).toBe('complete');
+      const published = await all;
+      await Promise.all(clients.map((client) => client.query('COMMIT')));
+      ids.push(...published.map((event) => event.id));
+      aggregates.push(...published.map((event) => event.aggregateId));
       await blocker.query('ROLLBACK');
       expect((await pool.query('SELECT id FROM identity.outbox WHERE id=$1', [blockerId])).rowCount).toBe(0);
       await drain();
     } finally {
+      await Promise.all(clients.map(async (client) => {
+        await client.query('ROLLBACK');
+        client.release();
+      }));
       blocker.release();
     }
   }, 30000);
