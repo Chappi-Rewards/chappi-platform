@@ -71,6 +71,9 @@ export const BRAND_REVENUE_MAX_BPS = 4000;
 export const REVENUE_DIVERSIFICATION_START_MONTH = 12;
 
 // docs/spec/nfr.md: availability, latency, recovery and capacity targets.
+export const RATE_LIMIT_SIGNED_IN_PER_MINUTE = 120;
+export const RATE_LIMIT_ANONYMOUS_PER_MINUTE = 30;
+export const RATE_LIMIT_WINDOW_SECONDS = 60;
 export const CRITICAL_SERVICES_MONTHLY_AVAILABILITY_BPS = 9990;
 export const OTHER_SERVICES_MONTHLY_AVAILABILITY_BPS = 9950;
 export const LATENCY_TARGET_PERCENTILE = 95;

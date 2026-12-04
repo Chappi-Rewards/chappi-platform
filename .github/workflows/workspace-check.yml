@@ -9,8 +9,32 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     env:
       TURBO_TELEMETRY_DISABLED: '1'
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/chappi_workspace
+      REDIS_URL: redis://localhost:6379
+      API_INTEGRATION_TESTS: '1'
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
@@ -26,6 +50,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Apply database baseline
+        run: |
+          PGPASSWORD=postgres createdb --host=localhost --username=postgres --maintenance-db=postgres --template=template0 chappi_workspace
+          bash apps/api/db/migrate.sh
+
       - name: Lint
         run: pnpm lint
 
@@ -34,6 +68,9 @@ jobs:
 
       - name: Tests
         run: pnpm test
+
+      - name: API line coverage
+        run: pnpm test:coverage
 
       - name: Boundary check
         run: pnpm boundaries
