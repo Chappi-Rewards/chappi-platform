@@ -1,4 +1,5 @@
 # Chappi on MTN Cloud
+<!-- Infrastructure checks run on changes in this directory. -->
 
 Everything Chappi runs, in Lagos, on MTN Cloud (region Nigeria South). All personal and financial data stays in Nigeria, which meets the CBN rule that payment transaction data be stored and processed in Nigeria from 1 January 2027. This folder becomes `infra/mtn/` in the platform repository.
 
