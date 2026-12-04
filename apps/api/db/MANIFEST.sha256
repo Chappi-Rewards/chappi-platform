@@ -1,4 +1,5 @@
 f7ce78425e0072bc250db257de73234ae0f1cadb9b7653240b01e7e700a9de6e  ./.gitattributes
+# Database changes trigger the database checks workflow.
 2fb2511eda23ad18f3df109c5c96936116071b0d5fa83e48f7f8b84797d497a5  ./README.md
 8a444e138045b56f6506aa6257116f02382031135573fb7e1cf89e467ee68e61  ./migrate.sh
 a9a74ac7708847c8bfe8a45cab5a7d214e4fa1121ab12679a111e1520caa1b9d  ./migrations/0001_foundation.sql

@@ -1,0 +1,41 @@
+name: Database checks
+
+on:
+  pull_request:
+    paths:
+      - 'apps/api/db/**'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install PostgreSQL client 16
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16
+
+      - name: Run database tests
+        working-directory: apps/api/db
+        env:
+          ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: |
+          chmod +x migrate.sh tests/run.sh tests/concurrency.sh
+          ./tests/run.sh
