@@ -19,6 +19,16 @@ and write their outbox events on that same client. Responses must be JSON serial
 The transaction, including the saved response, commits before the response is sent.
 Do not perform irreversible external side effects inside a write handler.
 
+For events, `publishEvent` must use the same READ COMMITTED transaction as the business write.
+It serializes only the same schema and aggregate; all producers must use it to preserve ordering.
+Register each stable subscriber name with `registerSubscriber`; new registrations only receive
+subsequent committed events. `replayHistory` explicitly opts into history from a start time.
+Use `runRelay` with the schema's subscriber implementations and an abort signal. A subscriber
+must do its database changes through the supplied client, without external side effects; processed
+IDs and effects commit together. Delivery is at least once, with transactional deduplication.
+`resolveDeadLetter` replays or discards a failed delivery; until then later events for that
+aggregate and subscriber remain blocked. T02-3 must wire actual subscriber implementations.
+
 `pnpm test` runs unit tests without services. CI sets `API_INTEGRATION_TESTS=1`, applies the
 unchanged database baseline and runs integration tests against PostgreSQL and Redis. The
 database package remains in `db/`.

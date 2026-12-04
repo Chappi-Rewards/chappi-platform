@@ -1,13 +1,13 @@
 # Chappi platform database
 
-PostgreSQL 16 with PostGIS. One schema per service, 94 tables, every money and verification rule from the operating model enforced inside the database as well as in the application. This folder becomes `apps/api/db/` in the platform repository.
+PostgreSQL 16 with PostGIS. One schema per service, with money and verification rules enforced inside the database as well as in the application.
 
 ```
 chappi-db/
   migrations/        numbered SQL files, applied once each, in order
   migrate.sh         applies new migrations; refuses if an applied file was changed
   tests/
-    invariants.sql   53 checks that the database enforces the model's rules
+    invariants.sql   checks that the database enforces the model's rules
     concurrency.sh   20 simultaneous point spends against one balance
     run.sh           fresh database, all migrations, all checks, then drops it
   tools/            Node.js runners for any OS: migrate.mjs, test.mjs
@@ -16,7 +16,7 @@ chappi-db/
 
 ## Bringing it into the repository
 
-Unzip the whole folder into `apps/api/db/` and commit it as it is. Do not attach or copy files one at a time: migrations are applied by file name and checksum, so a renamed or swapped file breaks the history. After unzipping, check that `migrations/` holds 0001 to 0014 and that `tests/run.sh` passes.
+Migrations are applied by file name and checksum. Do not alter applied migrations; add a new numbered file instead. The current migration sequence runs from 0001 through 0015.
 
 This schema is the target, not a drop-in for the current app's backend. The current backend uses bigint IDs and its own tables. T02A maps every existing table to a module here, and T10A moves balances across: old points convert at 10 to 1, rounded up per shopper to a whole point, posted as opening entries funded from the launch budget. The current app's conversion, which keeps fractions such as 10.15 points, must change to round up (10.15 becomes 11) before T10A runs.
 
@@ -32,7 +32,7 @@ ADMIN_URL=postgres://admin:pass@host:5432/postgres node test.mjs
 
 On Windows PowerShell, set the variables with `$env:ADMIN_URL='postgres://...'` before `node test.mjs`.
 
-`node test.mjs` builds a throwaway database, applies every migration twice (the second run must apply nothing), runs all 53 invariant checks and the simultaneous-spend test, prints PASS or FAIL for each, then drops the database. It exits non-zero if anything fails. The `.sh` scripts do the same on macOS and Linux.
+`node test.mjs` builds a throwaway database, applies every migration twice (the second run must apply nothing), runs the invariant checks and the simultaneous-spend test, prints PASS or FAIL for each, then drops the database. It exits non-zero if anything fails. The `.sh` scripts do the same on macOS and Linux.
 
 The server needs PostgreSQL 16 or later with PostGIS. On Windows, add PostGIS through Stack Builder, which comes with the PostgreSQL installer. pgcrypto, citext and btree_gist ship with PostgreSQL itself.
 
@@ -74,7 +74,7 @@ The server needs PostgreSQL 16 or later with PostGIS. On Windows, add PostGIS th
 | `reference` | Shared, read-only | areas (states to neighbourhoods, with PostGIS boundaries), public_holidays |
 | `audit` | Shared, insert-only | audit_log |
 | `gateway` | API gateway | idempotency_keys |
-| `platform` | Helpers | uuid_v7, set_updated_at, forbid_change, lagos_date, create_outbox, schema_migrations |
+| `platform` | Helpers and event delivery | uuid_v7, set_updated_at, forbid_change, lagos_date, create_outbox, schema_migrations, event_subscribers, event_sequences, event_deliveries, dead_letters, processed_events |
 
 ## Rules the database itself enforces
 

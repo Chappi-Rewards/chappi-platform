@@ -9,10 +9,10 @@
     "lint": "turbo run lint:workspace",
     "lint:workspace": "eslint \"apps/**/*.{js,mjs,cjs,ts,tsx}\" \"packages/**/*.{js,mjs,cjs,ts,tsx}\" \"tests/*.{mjs,ts}\" --no-error-on-unmatched-pattern && prettier --check \"packages/**/*.{js,mjs,cjs,ts,tsx}\"",
     "typecheck": "turbo run typecheck:workspace",
-    "typecheck:workspace": "tsc --noEmit && tsc --noEmit --experimentalDecorators --target ES2022 --module NodeNext --moduleResolution NodeNext --skipLibCheck --strict tests/gateway.test.ts tests/gateway.integration.test.ts",
+    "typecheck:workspace": "tsc --noEmit && tsc --noEmit --experimentalDecorators --target ES2022 --module NodeNext --moduleResolution NodeNext --skipLibCheck --strict tests/gateway.test.ts tests/gateway.integration.test.ts tests/retry-policy.test.ts tests/events.integration.test.ts",
     "boundaries": "depcruise --config .dependency-cruiser.cjs apps packages",
-    "test": "node --test tests/*.test.mjs && vitest run tests/gateway.test.ts tests/gateway.integration.test.ts",
-    "test:coverage": "vitest run tests/gateway.test.ts tests/gateway.integration.test.ts --coverage --reporter=verbose",
+    "test": "node --test tests/*.test.mjs && vitest run tests/gateway.test.ts tests/gateway.integration.test.ts tests/retry-policy.test.ts tests/events.integration.test.ts",
+    "test:coverage": "vitest run tests/gateway.test.ts tests/gateway.integration.test.ts tests/retry-policy.test.ts tests/events.integration.test.ts --coverage --reporter=verbose",
     "build:api": "tsc --noEmit false --outDir dist",
     "start:api": "node dist/apps/api/src/main.js"
   },

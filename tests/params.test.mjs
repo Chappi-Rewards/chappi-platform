@@ -45,6 +45,11 @@ test('all launch parameters have the specified values and units', () => {
     RATE_LIMIT_SIGNED_IN_PER_MINUTE: 120,
     RATE_LIMIT_ANONYMOUS_PER_MINUTE: 30,
     RATE_LIMIT_WINDOW_SECONDS: 60,
+    RELAY_MAX_ATTEMPTS: 10,
+    RELAY_FIRST_RETRY_SECONDS: 5,
+    RELAY_RETRY_MULTIPLIER: 2,
+    RELAY_MAX_RETRY_DELAY_SECONDS: 600,
+    RELAY_RETRY_JITTER_BPS: 2000,
   };
   for (const [key, value] of Object.entries(expected)) {
     assert.deepEqual(params[key], value, key);
