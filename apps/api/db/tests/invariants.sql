@@ -411,6 +411,22 @@ select test_helpers.ok(
   'ids: uuid_v7 sorts by creation time');
 
 -- -------------------------------------------------------------- outbox
+insert into platform.event_subscribers (source_schema, subscriber)
+  values ('identity', 'invariant-test');
+insert into platform.event_deliveries (source_schema, event_id, subscriber)
+  values ('identity', '00000000-0000-7000-8000-000000000001', 'invariant-test');
+select test_helpers.expect_error(
+  $$insert into platform.event_deliveries (source_schema, event_id, subscriber) values ('identity', '00000000-0000-7000-8000-000000000001', 'invariant-test')$$,
+  '23505', 'delivery: source, event and subscriber are unique');
+select test_helpers.expect_error(
+  $$insert into platform.event_deliveries (source_schema, event_id, subscriber, status) values ('identity', '00000000-0000-7000-8000-000000000002', 'invariant-test', 'invalid')$$,
+  '23514', 'delivery: invalid status is refused');
+select test_helpers.expect_error(
+  $$insert into platform.event_deliveries (source_schema, event_id, subscriber, attempts) values ('identity', '00000000-0000-7000-8000-000000000002', 'invariant-test', -1)$$,
+  '23514', 'delivery: negative attempts are refused');
+select test_helpers.expect_error(
+  $$insert into platform.dead_letters (source_schema, event_id, subscriber, last_error) values ('identity', '00000000-0000-7000-8000-000000000002', 'invariant-test', 'error')$$,
+  '23503', 'delivery: dead letter requires a delivery');
 select test_helpers.ok(
   (select count(*) from information_schema.tables where table_name = 'outbox') = 12,
   'every publishing schema has an outbox');
