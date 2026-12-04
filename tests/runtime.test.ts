@@ -1,0 +1,65 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => {
+  const routes = new Map<string, (req: unknown, res: unknown) => void>();
+  const pool = { query: vi.fn().mockResolvedValue({ rows: [] }), end: vi.fn().mockResolvedValue(undefined) };
+  const redis = {
+    status: 'ready', on: vi.fn(), connect: vi.fn().mockResolvedValue(undefined),
+    ping: vi.fn().mockResolvedValue('PONG'), quit: vi.fn().mockResolvedValue(undefined),
+  };
+  const app = {
+    getHttpAdapter: () => ({ getInstance: () => ({ get: (path: string, handler: (req: unknown, res: unknown) => void) => routes.set(path, handler) }) }),
+    listen: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(undefined),
+  };
+  return { routes, pool, redis, app };
+});
+
+vi.mock('pg', () => ({ Pool: class { constructor() { return mocks.pool; } } }));
+vi.mock('ioredis', () => ({ default: class { constructor() { return mocks.redis; } } }));
+vi.mock('@nestjs/core', () => ({ NestFactory: { create: vi.fn().mockResolvedValue(mocks.app) } }));
+vi.mock('../apps/api/src/app.js', () => ({ AppModule: class {}, configureGateway: vi.fn() }));
+
+import { startApi } from '../apps/api/src/runtime.js';
+
+describe('API startup', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete process.env.DATABASE_URL;
+    delete process.env.REDIS_URL;
+  });
+
+  it('starts health and readiness endpoints and drains the relay before closing dependencies', async () => {
+    process.env.DATABASE_URL = 'postgres://test';
+    process.env.REDIS_URL = 'redis://test';
+    let shutdown: (() => void) | undefined;
+    vi.spyOn(process, 'once').mockImplementation((event, listener) => {
+      if (event === 'SIGTERM' && typeof listener === 'function') shutdown = listener as () => void;
+      return process;
+    });
+    const sdk = { shutdown: vi.fn().mockResolvedValue(undefined) };
+    await startApi(sdk);
+    const responses: { status?: number; body?: unknown } = {};
+    const response = {
+      status(code: number) {
+        responses.status = code;
+        return { json(body: unknown) { responses.body = body; } };
+      },
+    };
+    mocks.routes.get('/health')?.(null, response);
+    expect(responses).toEqual({ status: 200, body: { status: 'ok' } });
+    mocks.routes.get('/ready')?.(null, response);
+    await vi.waitFor(() => expect(responses.body).toEqual({ ready: true }));
+    expect(responses.status).toBe(200);
+    expect(shutdown).toBeDefined();
+    shutdown?.();
+    await vi.waitFor(() => expect(sdk.shutdown).toHaveBeenCalledOnce());
+    expect(mocks.app.close).toHaveBeenCalledOnce();
+    expect(mocks.pool.end).toHaveBeenCalledOnce();
+    expect(mocks.redis.quit).toHaveBeenCalledOnce();
+  });
+
+  it('rejects startup when required connection settings are missing', async () => {
+    await expect(startApi({ shutdown: async () => undefined })).rejects.toThrow('DATABASE_URL and REDIS_URL are required');
+  });
+});

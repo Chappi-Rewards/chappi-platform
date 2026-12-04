@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { from, lastValueFrom, Observable } from 'rxjs';
 import type { GatewayRequest, GatewayResponse } from './gateway.js';
+import { log } from './logging.js';
 
 const writes = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const transactions = new AsyncLocalStorage<PoolClient>();
@@ -96,7 +97,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
       try {
         await client.query('ROLLBACK');
       } catch (rollbackError) {
-        console.error('Idempotency transaction rollback failed', rollbackError);
+        log('error', 'Idempotency transaction rollback failed', { error: String(rollbackError) });
       }
       throw error;
     } finally {

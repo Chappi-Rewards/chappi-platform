@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { RELAY_MAX_ATTEMPTS } from '../packages/config/params.js';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   publishEvent, registerSubscriber, relayOnce, replayHistory, resolveDeadLetter,
   type Subscriber,
@@ -9,6 +10,7 @@ import {
 const enabled = process.env.API_INTEGRATION_TESTS === '1';
 
 describe.skipIf(!enabled)('event delivery integration', () => {
+  afterEach(() => vi.restoreAllMocks());
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 70 });
   const suffix = randomUUID().replaceAll('-', '');
   const schema = 'identity';
@@ -182,6 +184,7 @@ describe.skipIf(!enabled)('event delivery integration', () => {
   }, 30000);
 
   it('dead letters block only the affected aggregate and support replay and discard', async () => {
+    const errors = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     const aggregate = randomUUID();
     failing = true;
     const failed = await send(aggregate, 'test.fail');
@@ -189,15 +192,26 @@ describe.skipIf(!enabled)('event delivery integration', () => {
     const other = await send(randomUUID());
     await drain([subscribers[1]]);
     expect(results).toContain(`${names[1]}:${later}`);
-    for (let i = 0; i < 100; i++) {
-      const state = await pool.query(`SELECT status FROM platform.event_deliveries WHERE source_schema=$1 AND event_id=$2 AND subscriber=$3`, [schema, failed, names[0]]);
-      if (state.rows[0].status === 'dead') break;
-      await relayOnce(pool, schema, [subscribers[0]]);
+    for (let attempt = 1; attempt <= RELAY_MAX_ATTEMPTS; attempt++) {
+      for (let deliveries = 0; deliveries < 100; deliveries++) {
+        await relayOnce(pool, schema, [subscribers[0]]);
+        const state = await pool.query(`SELECT status,attempts FROM platform.event_deliveries WHERE source_schema=$1 AND event_id=$2 AND subscriber=$3`, [schema, failed, names[0]]);
+        if (state.rows[0].attempts === attempt) {
+          expect(state.rows[0].status).toBe(attempt === RELAY_MAX_ATTEMPTS ? 'dead' : 'pending');
+          const dead = await pool.query('SELECT 1 FROM platform.dead_letters WHERE source_schema=$1 AND event_id=$2 AND subscriber=$3', [schema, failed, names[0]]);
+          expect(dead.rowCount).toBe(attempt === RELAY_MAX_ATTEMPTS ? 1 : 0);
+          break;
+        }
+        if (deliveries === 99) throw new Error(`Attempt ${attempt} did not run`);
+      }
       await pool.query(`UPDATE platform.event_deliveries SET next_attempt_at=now() WHERE source_schema=$1 AND event_id=$2 AND subscriber=$3 AND status='pending'`, [schema, failed, names[0]]);
     }
     await drain([subscribers[0]]);
     expect((await pool.query('SELECT last_error FROM platform.dead_letters WHERE source_schema=$1 AND event_id=$2 AND subscriber=$3', [schema, failed, names[0]])).rows).toEqual([{ last_error: 'injected failure' }]);
     expect((await pool.query('SELECT attempts FROM platform.event_deliveries WHERE source_schema=$1 AND event_id=$2 AND subscriber=$3', [schema, failed, names[0]])).rows[0].attempts).toBe(10);
+    expect(errors.mock.calls.map(([line]) => JSON.parse(String(line)))).toContainEqual(
+      expect.objectContaining({ level: 'error', eventId: failed, subscriber: names[0], lastError: 'injected failure', traceId: null }),
+    );
     expect(results).toContain(`${names[0]}:${other}`);
     expect(results).not.toContain(`${names[0]}:${later}`);
     failing = false;

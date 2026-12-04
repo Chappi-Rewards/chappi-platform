@@ -427,6 +427,17 @@ select test_helpers.expect_error(
 select test_helpers.expect_error(
   $$insert into platform.dead_letters (source_schema, event_id, subscriber, last_error) values ('identity', '00000000-0000-7000-8000-000000000002', 'invariant-test', 'error')$$,
   '23503', 'delivery: dead letter requires a delivery');
+insert into platform.event_trace_context (source_schema, event_id, traceparent)
+  values ('identity', '00000000-0000-7000-8000-000000000001', 'trace');
+select test_helpers.expect_error(
+  $$insert into platform.event_trace_context (source_schema, event_id, traceparent) values ('identity', '00000000-0000-7000-8000-000000000001', 'trace')$$,
+  '23505', 'trace context: source and event are unique');
+select test_helpers.expect_error(
+  $$insert into platform.event_trace_context (source_schema, event_id, traceparent) values ('identity', '00000000-0000-7000-8000-000000000002', '')$$,
+  '23514', 'trace context: empty traceparent is refused');
+select test_helpers.expect_error(
+  $$insert into platform.event_trace_context (source_schema, event_id, traceparent) values ('', '00000000-0000-7000-8000-000000000002', 'trace')$$,
+  '23514', 'trace context: empty schema is refused');
 select test_helpers.ok(
   (select count(*) from information_schema.tables where table_name = 'outbox') = 12,
   'every publishing schema has an outbox');
