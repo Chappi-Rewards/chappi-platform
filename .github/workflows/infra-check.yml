@@ -4,6 +4,14 @@ on:
   pull_request:
     paths:
       - 'infra/mtn/**'
+      - '.github/workflows/infra-check.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'infra/mtn/**'
+      - '.github/workflows/infra-check.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,10 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.10.5
 

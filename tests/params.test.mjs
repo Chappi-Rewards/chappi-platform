@@ -29,14 +29,18 @@ test('all launch parameters have the specified values and units', () => {
     CHAPPI_STORE_LEASE_MAX_YEARS: 3,
     CHAPPI_STORE_FITOUT_PAYBACK_MONTHS: 12,
     VERIFIED_BUYER_FEE_KOBO: 8000,
+    MIN_REWARD_PER_BUYER_DAY_KOBO: 12000,
     MERCHANT_POINTS_DEFAULT_BPS: 100,
     MERCHANT_POINTS_MIN_BPS: 50,
     MERCHANT_POINTS_MAX_BPS: 500,
     SALE_QR_SINGLE_USE: true,
     SALE_QR_EXPIRY_MINUTES: 15,
     TRANSACTION_PIN_DIGITS: 4,
+    TRANSACTION_PIN_MAX_ATTEMPTS: 5,
+    TRANSACTION_PIN_LOCK_MINUTES: 30,
     POINT_SPENDING_APPROVAL_METHODS: ['pin', 'fingerprint'],
     OLD_POINTS_PER_NEW_POINT: 10,
+    OLD_POINTS_ROUNDING: 'up',
     LEGACY_POINTS_FUNDER: 'chappi_launch_budget',
   };
   for (const [key, value] of Object.entries(expected)) {

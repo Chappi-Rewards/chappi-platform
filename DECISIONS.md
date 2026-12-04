@@ -1,3 +1,14 @@
 T00b-2: typescript, eslint, typescript-eslint, prettier added; approved as the tools named by T00's lint, formatting and TypeScript settings.
 
 T01 split into T01-1 (CI) and T01-2 (MTN environments and CD). Tasks from T02 may proceed after T01-1. Acceptance checks that need staging are listed as open in HANDOFF.md and must pass on staging before the T10 gate.
+
+T00 audit: the database intentionally repeats the following values from `packages/config/params.ts`:
+
+- `0004_offers.sql`: `points_rate_bps` minimum 50 (`MERCHANT_POINTS_MIN_BPS`), maximum 500 (`MERCHANT_POINTS_MAX_BPS`), default 100 (`MERCHANT_POINTS_DEFAULT_BPS`).
+- `0006_ledger.sql`: `cap_bps` default 250 (`MERCHANT_MONTHLY_FEE_CAP_BPS`).
+- `0005_verification.sql`: sale QR 15 minutes (`SALE_QR_EXPIRY_MINUTES`).
+- `0007_campaigns.sql`: `buyer_fee_kobo` default 8000 (`VERIFIED_BUYER_FEE_KOBO`); `min_reward_per_buyer_day_kobo` default 12000 (`MIN_REWARD_PER_BUYER_DAY_KOBO`).
+- `0002_identity.sql`: `failed_attempts` 0 to 5 (`TRANSACTION_PIN_MAX_ATTEMPTS`).
+- `0012_seed_reference.sql`: rewards 50 (`REWARDS_FEE_BPS`), commission 400 (`ONLINE_ORDER_COMMISSION_BPS`), collections 20 (`COLLECTIONS_FEE_BPS`), bills 100 (`BILLS_COMMISSION_BPS`), restock 100 (`RESTOCK_ROUTING_FEE_BPS`), catalogue claim 5000000 (`CATALOGUE_CLAIM_ANNUAL_KOBO`), buyer fee 8000 (`VERIFIED_BUYER_FEE_KOBO`), setup 25000000 (`CAMPAIGN_SETUP_FEE_KOBO`), Pro 500000 (`PRO_PLAN_MONTHLY_KOBO`), sell-out 15000000 (`SELLOUT_REPORT_MONTHLY_CATEGORY_KOBO`), credit referral 100 (`CREDIT_REFERRAL_BPS`), supply margin 600 (`SUPPLY_MIN_MARGIN_BPS`).
+
+Changing any of these needs a new migration.

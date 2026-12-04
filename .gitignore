@@ -3,6 +3,11 @@ node_modules/
 .turbo/
 dist/
 *.tsbuildinfo
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
 .terraform/
 *.tfstate
 *.tfstate.*
