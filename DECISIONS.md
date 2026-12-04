@@ -1,0 +1,1 @@
+T00b-2: typescript, eslint, typescript-eslint, prettier added; approved as the tools named by T00's lint, formatting and TypeScript settings.

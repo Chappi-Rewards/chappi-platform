@@ -13,4 +13,18 @@ These are development foundations, not a production release. See the app and bac
 
 ## Platform layout
 
-The future platform applications live under [apps/](./apps) and shared packages under [packages/](./packages). Their READMEs describe their purposes and planned tasks. The existing database, MTN infrastructure and legacy applications remain in their current locations. Workspace tooling and shared platform parameters are scheduled for T00b-2.
+The future platform applications live under [apps/](./apps) and shared packages under [packages/](./packages). Their READMEs describe their purposes and planned tasks. The existing database, MTN infrastructure and legacy applications remain in their current locations.
+
+## Workspace checks
+
+Use Node.js 22.13 or later in the 22 line, or Node.js 24 or later, with Corepack enabled. The pinned pnpm version is declared in `package.json`.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm typecheck
+pnpm boundaries
+pnpm test
+```
+
+The boundary check permits API modules to import another module only through its root `index.ts` public interface. The tests exercise both allowed and forbidden imports. Platform constants and their units are documented in [packages/config/](./packages/config/README.md).

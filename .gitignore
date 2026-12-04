@@ -1,5 +1,6 @@
 node_modules/
 .expo/
+.turbo/
 dist/
 *.tsbuildinfo
 .terraform/
