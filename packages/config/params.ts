@@ -7,17 +7,25 @@ export const BASIC_PLAN_MONTHLY_KOBO = 0;
 export const CAMPAIGN_MIN_REWARDS_SHARE_BPS = 6000;
 export const CAMPAIGN_SETUP_FEE_KOBO = 25000000;
 export const VERIFIED_BUYER_FEE_KOBO = 8000;
+// docs/spec/params.md and docs/spec/model.md: Brand campaigns.
+export const MIN_REWARD_PER_BUYER_DAY_KOBO = 12000;
 export const MERCHANT_POINTS_DEFAULT_BPS = 100;
 export const MERCHANT_POINTS_MIN_BPS = 50;
 export const MERCHANT_POINTS_MAX_BPS = 500;
 export const POINT_VALUE_KOBO = 100;
 export const POINT_EXPIRY_MONTHS = 12;
 export const OLD_POINTS_PER_NEW_POINT = 10;
+// docs/spec/params.md: points issued before launch.
+export const OLD_POINTS_ROUNDING = 'up';
 export const ORDER_ACCEPTANCE_MINUTES = 10;
 export const CATALOGUE_REVIEW_HOURS = 24;
 export const SALE_QR_EXPIRY_MINUTES = 15;
 export const SALE_QR_SINGLE_USE = true;
 export const TRANSACTION_PIN_DIGITS = 4;
+// docs/spec/params.md: spending points.
+export const TRANSACTION_PIN_MAX_ATTEMPTS = 5;
+// docs/spec/params.md: spending points.
+export const TRANSACTION_PIN_LOCK_MINUTES = 30;
 export const EXPIRED_BRAND_POINTS_DESTINATION = 'brand_campaign_credit';
 export const DELIVERY_FEE_POLICY = 'shopper_at_cost';
 export const CHAPPI_STORE_FEE_POLICY = 'merchant_list_rate';

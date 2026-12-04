@@ -35,3 +35,30 @@ A working shopper app already exists: React Native with Expo, phone sign-in, a p
 - **QR codes issued from merchant credentials outside an app**, replaced by sale QR codes from Chappi for Business only.
 
 **Moving existing balances.** Every existing balance, including check-in points, is converted at 10 old points to 1 point, so its naira value does not change. The converted points are posted to the ledger as opening entries funded from the Chappi launch budget, expire 12 months after conversion, and are announced to each shopper once, in plain words, before the change.
+
+**A new store listing under company accounts.** The current app is listed on Google Play as `com.chappipay.app` under a personal developer account that Chappi does not control, so it cannot be updated from the company. The upgraded shopper app is the same codebase, published as a new app under Chappi Retail Limited's own accounts:
+
+| Item | Setting |
+| --- | --- |
+| App ID, Android and iOS | `store.chappi.app` |
+| Google Play | Organisation developer account for Chappi Retail Limited, verified with its D-U-N-S number |
+| Apple App Store | Apple Developer organisation account, same D-U-N-S number |
+| Builds and signing | Expo (EAS) project in a Chappi organisation on Expo; signing keys created there, with Google Play App Signing holding the Android app signing key |
+| Owners | Company email addresses, at least two owners on every account |
+
+Shoppers move by installing the new app and signing in with the same phone number. Their converted balance is waiting, because balances are held against the phone number in the ledger, not in the app. The conversion message tells each shopper how to get the new app.
+
+If the original developer transfers `com.chappipay.app` to Chappi's Google Play account before the upgraded app is released, it gets one last update that points shoppers to the new app, and is then unpublished. If not, Chappi asks for it to be unpublished. Either way, only one Chappi shopper app stays live.
+
+**Handover from the original developer.** These are needed from the current app's developer. The ones marked as blockers hold up the named task until received.
+
+| Item | Why it is needed | Blocks |
+| --- | --- | --- |
+| Source code of the app and backend, with history | Brought into the monorepo | T02A |
+| Export of the backend database: users, balances, check-ins, QR records | Points conversion and the backend map | T02A, T10A |
+| Backend hosting, the domain chappipay.com and its email | Keeps the current app running until the switch; the listing's support address is on that domain | T10A |
+| Keys and accounts the backend uses (SMS, push, storage) | Moved to company accounts or replaced | T02A |
+| Transfer of `com.chappipay.app` to Chappi's Google Play account, or its removal | One Chappi app on the store | T20 release |
+| The Expo project `chappipay-app` and the keystore passwords | Only if the old listing is transferred and updated once | T20 release |
+
+The keystore file for `com.chappipay.app` is already held by the company. It is kept in the company vault and never added to the repository.
