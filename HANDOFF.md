@@ -3,6 +3,7 @@
 ## What changed
 - Added the pnpm/Turborepo workspace, shared TypeScript, lint and formatting settings, and dependency-cruiser boundary check.
 - Added sourced platform parameters and tests for launch values and module boundaries.
+- A fresh clone passed frozen install, lint, typecheck, boundary validation and all five tests.
 
 ## Decisions
 - Approved development dependencies are recorded in DECISIONS.md.
@@ -14,4 +15,4 @@
 - T05 and later tasks remain blocked by their documented prerequisites.
 
 ## Next task
-- Review and merge T00b-2 after its clean-clone acceptance checks; then continue with T01.
+- Review and merge T00b-2; then continue with T01.
