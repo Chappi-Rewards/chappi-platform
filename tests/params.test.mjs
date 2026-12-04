@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import ts from 'typescript';
+
+const source = await readFile('packages/config/params.ts', 'utf8');
+const javascript = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const params = await import(`data:text/javascript,${encodeURIComponent(javascript)}`);
+
+test('all launch parameters have the specified values and units', () => {
+  const expected = {
+    REWARDS_FEE_BPS: 50,
+    ONLINE_ORDER_COMMISSION_BPS: 400,
+    PRO_PLAN_MONTHLY_KOBO: 500000,
+    BASIC_PLAN_MONTHLY_KOBO: 0,
+    CAMPAIGN_MIN_REWARDS_SHARE_BPS: 6000,
+    CAMPAIGN_SETUP_FEE_KOBO: 25000000,
+    POINT_VALUE_KOBO: 100,
+    POINT_EXPIRY_MONTHS: 12,
+    EXPIRED_BRAND_POINTS_DESTINATION: 'brand_campaign_credit',
+    ORDER_ACCEPTANCE_MINUTES: 10,
+    CATALOGUE_REVIEW_HOURS: 24,
+    DELIVERY_FEE_POLICY: 'shopper_at_cost',
+    SUPPLY_MIN_MARGIN_BPS: 600,
+    CHAPPI_STORE_FEE_POLICY: 'merchant_list_rate',
+    CHAPPI_STORE_SHARE_MAX_BPS: 500,
+    CHAPPI_STORE_LEASE_MAX_YEARS: 3,
+    CHAPPI_STORE_FITOUT_PAYBACK_MONTHS: 12,
+    VERIFIED_BUYER_FEE_KOBO: 8000,
+    MERCHANT_POINTS_DEFAULT_BPS: 100,
+    MERCHANT_POINTS_MIN_BPS: 50,
+    MERCHANT_POINTS_MAX_BPS: 500,
+    SALE_QR_SINGLE_USE: true,
+    SALE_QR_EXPIRY_MINUTES: 15,
+    TRANSACTION_PIN_DIGITS: 4,
+    POINT_SPENDING_APPROVAL_METHODS: ['pin', 'fingerprint'],
+    OLD_POINTS_PER_NEW_POINT: 10,
+    LEGACY_POINTS_FUNDER: 'chappi_launch_budget',
+  };
+  for (const [key, value] of Object.entries(expected)) {
+    assert.deepEqual(params[key], value, key);
+    assert.equal((source.match(new RegExp(`export const ${key}\\b`, 'g')) ?? []).length, 1, key);
+  }
+});
+
+test('all monetary and percentage values are integers', () => {
+  for (const [key, value] of Object.entries(params)) {
+    if (key.endsWith('_KOBO') || key.endsWith('_BPS')) {
+      assert.equal(Number.isSafeInteger(value), true, key);
+    }
+  }
+});
