@@ -1,27 +1,24 @@
 # Handoff
 
 ## What changed
-- T02: Vitest runs test files one at a time (`fileParallelism: false`) to prevent
-  interference between integration tests sharing PostgreSQL, Redis and relay workers.
-- U00-4d: restock routing in the contract and mock, following the restock flow. The store sees
-  the distributors that serve it and their prices, orders at or above each minimum quantity,
-  and pays on delivery or with stock credit; the distributor accepts with a delivery window or
-  declines with a reason; the store confirms what arrived.
-- Delivered stock is added to the store's offers. A short delivery is recorded as disputed, and
-  the routing fee is charged on delivered goods only, so it is never charged on an undelivered
-  order.
-- The mock gains a distributor user, Ibrahim Sani of Northern Star Distribution, chosen by the
-  `mock-distributor` token. A distributor sees only its own orders.
+- U00-4e: the store's money in the contract and mock, following the payouts flow.
+- Wallet: money due at the next payout, held campaign bonuses, today's sales and points, and
+  this month's fees against the 2.5% cap.
+- Payouts: one per working day, each line itemised (order payments, redemptions, transfers,
+  released bonuses in; fees, merchant-funded points and credit repayments out). Today's is built
+  live from the day's activity; the five working days before it and last month are sample history.
+- Monthly statements with fees before and after the cap; the payout account shows only its last
+  four digits.
 
 ## Decisions
-- The event relay and tracing integration tests shared a PostgreSQL database and Redis, and
-  their relay workers read the same outboxes. Running test files in parallel caused timeouts
-  or missed events; serial execution addresses that interference. If a timeout recurs, use a
-  separate database per test file.
-- Stock credit is a payment choice on the order here; the credit offer, limit and repayments
-  come with the wallet and credit slice (U00-4e).
-- Dispute handling after a short delivery (photos, resolution) belongs to the distributor
-  slice (U00-4g).
+- U00-4e covers wallet, payouts and statements; bills, airtime and credit move to U00-4f. Later
+  slices: 4g campaigns, 4h distributor portal, 4i fraud, support, field and ops.
+- A payout carries only money that passes through Chappi: in-store cash and POS payments reach
+  the store directly and appear only in sales figures.
+- Payouts are paid on the next working day, Monday to Friday; public holidays are not modelled.
+
+## Open issues
+- Public holidays for the payout calendar need a source (BACKLOG).
 
 ## Next task
-- Review U00-4d after U00-4c (#23); then U00-4e wallet, payouts, statements, bills and credit.
+- Review U00-4e; then U00-4f bills, airtime and credit.

@@ -1,4 +1,11 @@
-import { MERCHANT_POINTS_DEFAULT_BPS } from '../../../config/params.js';
+import {
+  COLLECTIONS_FEE_BPS,
+  MERCHANT_MONTHLY_FEE_CAP_BPS,
+  MERCHANT_POINTS_DEFAULT_BPS,
+  ONLINE_ORDER_COMMISSION_BPS,
+  POINT_VALUE_KOBO,
+  REWARDS_FEE_BPS,
+} from '../../../config/params.js';
 import type { components } from '../schema.js';
 
 type S = components['schemas'];
@@ -26,6 +33,10 @@ export interface Seed {
   suppliers: (S['Supplier'] & { storeIds: string[] })[];
   supplierOffers: S['SupplierOffer'][];
   restockOrders: S['RestockOrder'][];
+  payoutAccount: S['PayoutAccount'] | null;
+  payoutHistory: (S['Payout'] & { salesKobo: number })[];
+  lastMonth: S['MonthlyStatement'];
+  heldBonuses: { amountKobo: number; releaseOn: string }[];
   phoneCodes: Map<string, string>;
   stores: S['Store'][];
   products: S['Product'][];
@@ -186,6 +197,146 @@ const ALHAJI_MUSA_SHELF: [string, number, number, number][] = [
   ['p-soap', 60000, 9, 9],
 ];
 
+export const lagosDate = (d: Date) =>
+  new Date(d.getTime() + 3_600_000).toISOString().slice(0, 10);
+
+export function nextWorkingDay(date: string): string {
+  let d = new Date(`${date}T12:00:00Z`);
+  do d = new Date(d.getTime() + DAY_MS);
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
+  return d.toISOString().slice(0, 10);
+}
+
+// Paid payouts for the five working days before today: order payments, redemptions and
+// transfers in; fees, merchant-funded points and nothing else out. Amounts in kobo.
+const fee = (kobo: number, bps: number) => Math.floor((kobo * bps) / 10_000);
+
+const PAST_DAYS: [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+][] = [
+  // sales, orderPayments, orders, redemptions, redeemed, collections, transfers, pointsGiven
+  [18_450_000, 1_250_000, 4, 86_000, 3, 2_100_000, 11, 1_845],
+  [15_200_000, 640_000, 2, 42_000, 2, 1_480_000, 8, 1_520],
+  [21_900_000, 1_780_000, 6, 120_500, 4, 2_650_000, 14, 2_190],
+  [12_300_000, 0, 0, 25_000, 1, 980_000, 5, 1_230],
+  [19_750_000, 990_000, 3, 64_000, 2, 1_870_000, 10, 1_975],
+];
+
+function pastPayouts(now: Date): (S['Payout'] & { salesKobo: number })[] {
+  const days: string[] = [];
+  let d = new Date(now.getTime());
+  while (days.length < PAST_DAYS.length) {
+    d = new Date(d.getTime() - DAY_MS);
+    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) days.push(lagosDate(d));
+  }
+  return days.map((forDate, i) => {
+    const [
+      sales,
+      orderPay,
+      orders,
+      redeemed,
+      redemptions,
+      collections,
+      transfers,
+      points,
+    ] = PAST_DAYS[i];
+    const all: S['MoneyLine'][] = [
+      { kind: 'order_payments', amountKobo: orderPay, count: orders },
+      { kind: 'redemptions', amountKobo: redeemed, count: redemptions },
+      { kind: 'collections', amountKobo: collections, count: transfers },
+      {
+        kind: 'rewards_fee',
+        amountKobo: -fee(sales, REWARDS_FEE_BPS),
+        count: transfers + orders + 20,
+      },
+      {
+        kind: 'order_commission',
+        amountKobo: -fee(orderPay, ONLINE_ORDER_COMMISSION_BPS),
+        count: orders,
+      },
+      {
+        kind: 'collections_fee',
+        amountKobo: -fee(collections, COLLECTIONS_FEE_BPS),
+        count: transfers,
+      },
+      {
+        kind: 'points_funded',
+        amountKobo: -points * POINT_VALUE_KOBO,
+        count: points,
+      },
+    ];
+    const lines = all.filter((line) => line.amountKobo !== 0);
+    const payOn = nextWorkingDay(forDate);
+    return {
+      id: `payout-${forDate}`,
+      storeId: 'st-alhaji-musa',
+      forDate,
+      payOn,
+      lines,
+      netKobo: lines.reduce((sum, line) => sum + line.amountKobo, 0),
+      status:
+        payOn <= lagosDate(now) ? ('paid' as const) : ('scheduled' as const),
+      bankReference:
+        payOn <= lagosDate(now)
+          ? `STB${forDate.replaceAll('-', '')}0417`
+          : null,
+      paidAt: payOn <= lagosDate(now) ? `${payOn}T09:00:00.000Z` : null,
+      salesKobo: sales,
+    };
+  });
+}
+
+// Last month in full. Its fees stayed under the cap, so no rebate was due.
+function lastMonthStatement(now: Date): S['MonthlyStatement'] {
+  const first = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1),
+  );
+  const month = first.toISOString().slice(0, 7);
+  const salesKobo = 342_000_000;
+  const [orderPay, redeemed, collections, points] = [
+    21_400_000, 1_540_000, 39_800_000, 34_200,
+  ];
+  const fees = [
+    fee(salesKobo, REWARDS_FEE_BPS),
+    fee(orderPay, ONLINE_ORDER_COMMISSION_BPS),
+    fee(collections, COLLECTIONS_FEE_BPS),
+  ];
+  const lines: S['MoneyLine'][] = [
+    { kind: 'order_payments', amountKobo: orderPay, count: 71 },
+    { kind: 'redemptions', amountKobo: redeemed, count: 52 },
+    { kind: 'collections', amountKobo: collections, count: 236 },
+    { kind: 'rewards_fee', amountKobo: -fees[0], count: 902 },
+    { kind: 'order_commission', amountKobo: -fees[1], count: 71 },
+    { kind: 'collections_fee', amountKobo: -fees[2], count: 236 },
+    {
+      kind: 'points_funded',
+      amountKobo: -points * POINT_VALUE_KOBO,
+      count: points,
+    },
+    { kind: 'credit_repayment', amountKobo: -2_500_000, count: 4 },
+  ];
+  const feesBeforeCapKobo = fees.reduce((a, b) => a + b, 0);
+  const feeCapKobo = fee(salesKobo, MERCHANT_MONTHLY_FEE_CAP_BPS);
+  return {
+    id: `statement-${month}`,
+    storeId: 'st-alhaji-musa',
+    month,
+    lines,
+    salesKobo,
+    feesBeforeCapKobo,
+    feeCapKobo,
+    feesChargedKobo: Math.min(feesBeforeCapKobo, feeCapKobo),
+    netPaidKobo: lines.reduce((sum, line) => sum + line.amountKobo, 0),
+  };
+}
+
 export function seed(now: Date): Seed {
   const product = new Map(SAMPLE_PRODUCTS.map((p) => [p.id, p]));
   const offers = ALHAJI_MUSA_SHELF.map(
@@ -240,6 +391,19 @@ export function seed(now: Date): Seed {
       }),
     ),
     restockOrders: [],
+    payoutAccount: {
+      bankName: 'Sterling Bank',
+      accountNumberLast4: '4417',
+      accountName: 'MUSA ABDULLAHI',
+    },
+    payoutHistory: pastPayouts(now),
+    lastMonth: lastMonthStatement(now),
+    heldBonuses: [
+      {
+        amountKobo: 450000,
+        releaseOn: lagosDate(new Date(now.getTime() + 3 * DAY_MS)),
+      },
+    ],
     phoneCodes: new Map(),
     stores: structuredClone(SAMPLE_STORES),
     products: structuredClone(SAMPLE_PRODUCTS),

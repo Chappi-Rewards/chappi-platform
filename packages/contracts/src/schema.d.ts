@@ -477,6 +477,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stores/{storeId}/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Money due at the next payout, held bonuses, today's figures and this month's fees against the cap */
+        get: operations["getStoreWallet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stores/{storeId}/payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily payouts, newest first; the first is the one being built today */
+        get: operations["listStorePayouts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/payouts/{payoutId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One payout with every line itemised */
+        get: operations["getPayout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stores/{storeId}/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Monthly statements with every fee itemised and the fee cap applied */
+        get: operations["listMonthlyStatements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stores/{storeId}/payout-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The bank account payouts go to; the bank confirms the account name */
+        put: operations["setPayoutAccount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -755,6 +840,83 @@ export interface components {
                 productId: components["schemas"]["Id"];
                 receivedQuantity: number;
             }[];
+        };
+        MoneyLine: {
+            /**
+             * @description Apps show each kind with their own translated label
+             * @enum {string}
+             */
+            kind: "order_payments" | "redemptions" | "collections" | "bonuses_released" | "rewards_fee" | "order_commission" | "collections_fee" | "points_funded" | "credit_repayment" | "cap_rebate";
+            /** @description Positive is paid to the store, negative is taken from it */
+            amountKobo: components["schemas"]["Kobo"];
+            /** @description How many sales, orders or transfers make up the line */
+            count: number;
+        };
+        PayoutAccount: {
+            bankName: string;
+            accountNumberLast4: string;
+            accountName: string;
+        };
+        PayoutAccountInput: {
+            bankCode: string;
+            /** @description NUBAN */
+            accountNumber: string;
+        };
+        StoreWallet: {
+            storeId: components["schemas"]["Id"];
+            /** @description Net of today's payout so far */
+            dueKobo: components["schemas"]["Kobo"];
+            /** @description Campaign bonuses waiting out the hold before they are paid */
+            heldBonusKobo: components["schemas"]["Kobo"];
+            /** Format: date */
+            nextPayoutOn: string;
+            account: components["schemas"]["PayoutAccount"] | null;
+            todaySalesKobo: components["schemas"]["Kobo"];
+            todayVerifiedSales: number;
+            todayPointsGiven: number;
+            /** @description Verified Chappi sales this month */
+            monthSalesKobo: components["schemas"]["Kobo"];
+            /** @description Fees charged this month, never above the cap */
+            monthFeesKobo: components["schemas"]["Kobo"];
+            monthFeeCapKobo: components["schemas"]["Kobo"];
+        };
+        Payout: {
+            id: components["schemas"]["Id"];
+            storeId: components["schemas"]["Id"];
+            /**
+             * Format: date
+             * @description The day's activity it pays for
+             */
+            forDate: string;
+            /** Format: date */
+            payOn: string;
+            lines: components["schemas"]["MoneyLine"][];
+            netKobo: components["schemas"]["Kobo"];
+            /** @enum {string} */
+            status: "building" | "scheduled" | "paid" | "failed";
+            bankReference: string | null;
+            /** Format: date-time */
+            paidAt: string | null;
+        };
+        PayoutPage: {
+            items: components["schemas"]["Payout"][];
+            nextCursor: string | null;
+        };
+        MonthlyStatement: {
+            id: components["schemas"]["Id"];
+            storeId: components["schemas"]["Id"];
+            month: string;
+            lines: components["schemas"]["MoneyLine"][];
+            salesKobo: components["schemas"]["Kobo"];
+            feesBeforeCapKobo: components["schemas"]["Kobo"];
+            /** @description 2.5% of the month's Chappi sales */
+            feeCapKobo: components["schemas"]["Kobo"];
+            /** @description Never more than feeCapKobo; the rest is the cap rebate */
+            feesChargedKobo: components["schemas"]["Kobo"];
+            netPaidKobo: components["schemas"]["Kobo"];
+        };
+        StatementList: {
+            items: components["schemas"]["MonthlyStatement"][];
         };
     };
     responses: {
@@ -1716,6 +1878,142 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getStoreWallet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: components["parameters"]["StoreId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreWallet"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listStorePayouts: {
+        parameters: {
+            query?: {
+                /** @description From the previous page's nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                storeId: components["parameters"]["StoreId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutPage"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payoutId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payout"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listMonthlyStatements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: components["parameters"]["StoreId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setPayoutAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                storeId: components["parameters"]["StoreId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayoutAccountInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutAccount"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

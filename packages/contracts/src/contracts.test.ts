@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   OFFER_CONFIRMATION_EXPIRY_DAYS,
   ONLINE_ORDER_COMMISSION_BPS,
+  MERCHANT_MONTHLY_FEE_CAP_BPS,
   ORDER_ACCEPTANCE_MINUTES,
+  POINT_VALUE_KOBO,
+  REWARDS_FEE_BPS,
   RESTOCK_ROUTING_FEE_BPS,
   SALE_QR_EXPIRY_MINUTES,
   TRANSACTION_PIN_LOCK_MINUTES,
@@ -16,6 +19,7 @@ import {
   SAMPLE_SHOPPER_PIN,
   seed,
 } from './mock/fixtures.js';
+import { capRebate } from './mock/ledger.js';
 import { createMockFetch, handlers, routes } from './mock/router.js';
 
 const root = contract as unknown as {
@@ -211,6 +215,14 @@ const EXAMPLES: Record<
       ],
     },
     setup: acceptedRestock,
+  },
+  getStoreWallet: { path: '/v1/stores/st-alhaji-musa/wallet', setup: makeSale },
+  listStorePayouts: { path: '/v1/stores/st-alhaji-musa/payouts' },
+  getPayout: { path: '/v1/payouts/payout-2026-12-04' },
+  listMonthlyStatements: { path: '/v1/stores/st-alhaji-musa/statements' },
+  setPayoutAccount: {
+    path: '/v1/stores/st-alhaji-musa/payout-account',
+    body: { bankCode: '232', accountNumber: '0123457788' },
   },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
@@ -1270,6 +1282,213 @@ describe('restock routing', () => {
           undefined,
           'k',
           DISTRIBUTOR,
+        )
+      ).status,
+    ).toBe(403);
+  });
+});
+
+describe('wallet, payouts and statements', () => {
+  const wallet = async (mock: Mock) =>
+    (await call(mock, 'get', '/v1/stores/st-alhaji-musa/wallet')).body;
+  const todayPayout = async (mock: Mock) =>
+    (await call(mock, 'get', '/v1/stores/st-alhaji-musa/payouts')).body
+      .items[0];
+  const line = (
+    payout: { lines: { kind: string; amountKobo: number }[] },
+    kind: string,
+  ) => payout.lines.find((l) => l.kind === kind)?.amountKobo;
+
+  it('builds the day payout from verified sales, redemptions and orders, with every fee shown', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    expect(await wallet(mock)).toMatchObject({
+      dueKobo: 0,
+      todaySalesKobo: 0,
+      heldBonusKobo: 450000,
+      nextPayoutOn: '2026-12-07',
+    });
+    await makeSale(mock);
+    await call(
+      mock,
+      'post',
+      '/v1/sale-claims',
+      { token: 'qr-sale-1', payWithPoints: false },
+      'w1',
+      SHOPPER,
+    );
+    const afterSale = await todayPayout(mock);
+    expect(afterSale).toMatchObject({
+      id: 'payout-2026-12-06',
+      status: 'building',
+      payOn: '2026-12-07',
+    });
+    expect(line(afterSale, 'rewards_fee')).toBe(
+      -Math.floor((155000 * REWARDS_FEE_BPS) / 10_000),
+    );
+    expect(line(afterSale, 'points_funded')).toBe(-15 * POINT_VALUE_KOBO);
+    await call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/sales',
+      { ...SALE, clientSaleId: 'phone-sale-0002' },
+      'w2',
+    );
+    const pin = { method: 'pin', pin: SAMPLE_SHOPPER_PIN };
+    await call(
+      mock,
+      'post',
+      '/v1/sale-claims',
+      { token: 'qr-sale-2', payWithPoints: true, approval: pin },
+      'w3',
+      SHOPPER,
+    );
+    await ready(mock);
+    await call(
+      mock,
+      'post',
+      '/v1/orders/order-1/handover',
+      { code: '107919' },
+      'w4',
+    );
+    const full = await todayPayout(mock);
+    expect(line(full, 'redemptions')).toBe(155000);
+    expect(line(full, 'order_payments')).toBe(130000);
+    expect(line(full, 'order_commission')).toBe(-5200);
+    expect(full.netKobo).toBe(
+      full.lines.reduce(
+        (sum: number, l: { amountKobo: number }) => sum + l.amountKobo,
+        0,
+      ),
+    );
+    const w = await wallet(mock);
+    expect(w).toMatchObject({
+      dueKobo: full.netKobo,
+      todayVerifiedSales: 3,
+      todaySalesKobo: 155000 * 2 + 130000,
+    });
+    expect(w.monthFeeCapKobo).toBe(
+      Math.floor((w.monthSalesKobo * MERCHANT_MONTHLY_FEE_CAP_BPS) / 10_000),
+    );
+    expect(w.monthFeesKobo).toBeLessThanOrEqual(w.monthFeeCapKobo);
+  });
+
+  it('never charges more than the monthly fee cap', () => {
+    expect(capRebate(1_000_000, 20_000, 10_000)).toBe(5_000);
+    expect(capRebate(1_000_000, 30_000, 10_000)).toBe(10_000);
+    expect(capRebate(10_000_000, 20_000, 10_000)).toBe(0);
+  });
+
+  it('releases a held campaign bonus once the hold ends', async () => {
+    let now = NOW.getTime();
+    const mock = createMockFetch({ now: () => new Date(now) });
+    now += 3 * 86_400_000;
+    const w = await wallet(mock);
+    expect(w.heldBonusKobo).toBe(0);
+    expect(line(await todayPayout(mock), 'bonuses_released')).toBe(450000);
+  });
+
+  it('lists paid payouts and monthly statements that add up', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const payouts = (
+      await call(mock, 'get', '/v1/stores/st-alhaji-musa/payouts')
+    ).body.items;
+    expect(payouts.map((p: { forDate: string }) => p.forDate)).toEqual([
+      '2026-12-06',
+      '2026-12-04',
+      '2026-12-03',
+      '2026-12-02',
+      '2026-12-01',
+      '2026-11-30',
+    ]);
+    expect(
+      payouts.find((p: { forDate: string }) => p.forDate === '2026-12-03'),
+    ).toMatchObject({ status: 'paid', payOn: '2026-12-04' });
+    expect(
+      (await call(mock, 'get', '/v1/payouts/payout-2026-12-03')).body
+        .bankReference,
+    ).toBe('STB202612030417');
+    expect(
+      (
+        await call(
+          mock,
+          'get',
+          '/v1/payouts/payout-2026-12-03',
+          undefined,
+          'k',
+          SHOPPER,
+        )
+      ).status,
+    ).toBe(404);
+    const statements = (
+      await call(mock, 'get', '/v1/stores/st-alhaji-musa/statements')
+    ).body.items;
+    expect(statements.map((s: { month: string }) => s.month)).toEqual([
+      '2026-12',
+      '2026-11',
+    ]);
+    for (const st of statements) {
+      expect(st.netPaidKobo).toBe(
+        st.lines.reduce(
+          (sum: number, l: { amountKobo: number }) => sum + l.amountKobo,
+          0,
+        ),
+      );
+      expect(st.feesChargedKobo).toBe(
+        Math.min(st.feesBeforeCapKobo, st.feeCapKobo),
+      );
+      expect(st.feeCapKobo).toBe(
+        Math.floor((st.salesKobo * MERCHANT_MONTHLY_FEE_CAP_BPS) / 10_000),
+      );
+    }
+  });
+
+  it('sets the payout account and shows only the last four digits', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const url = '/v1/stores/st-alhaji-musa/payout-account';
+    const set = await call(
+      mock,
+      'put',
+      url,
+      { bankCode: '50515', accountNumber: '0123457788' },
+      'acct-1',
+    );
+    expect(set.body).toEqual({
+      bankName: 'Moniepoint MFB',
+      accountNumberLast4: '7788',
+      accountName: 'MUSA ABDULLAHI',
+    });
+    expect((await wallet(mock)).account.accountNumberLast4).toBe('7788');
+    expect(
+      (
+        await call(
+          mock,
+          'put',
+          url,
+          { bankCode: '999', accountNumber: '0123457788' },
+          'acct-2',
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await call(
+          mock,
+          'put',
+          url,
+          { bankCode: '232', accountNumber: '12345' },
+          'acct-3',
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await call(
+          mock,
+          'put',
+          url,
+          { bankCode: '232', accountNumber: '0123457788' },
+          'acct-4',
+          SHOPPER,
         )
       ).status,
     ).toBe(403);

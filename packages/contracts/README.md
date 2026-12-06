@@ -54,6 +54,11 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   order. Delivered stock is added to the store; a short delivery is `disputed`; the routing fee
   (`RESTOCK_ROUTING_FEE_BPS`) is charged on delivered goods only. A distributor sees only its own
   orders.
+- Ledger and payments: `GET /v1/stores/{storeId}/wallet`, `GET /v1/stores/{storeId}/payouts`,
+  `GET /v1/payouts/{payoutId}`, `GET /v1/stores/{storeId}/statements` and
+  `PUT /v1/stores/{storeId}/payout-account`. Today's payout is built live from the day's verified
+  sales, redemptions, handed-over orders and released bonuses; every line is itemised, and fees
+  stop at `MERCHANT_MONTHLY_FEE_CAP_BPS` of the month's sales, the rest coming back as a cap rebate.
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after
