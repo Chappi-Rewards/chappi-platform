@@ -16,7 +16,12 @@ import {
   samplePayoutRuns,
   type OpsRole,
 } from './ops.js';
-import { SAMPLE_PROFILES, type StoreProfile } from './people.js';
+import {
+  SAMPLE_PROFILES,
+  sampleSubmissions,
+  type StoreProfile,
+  type Submission,
+} from './people.js';
 import type { RewardRecord } from './rewards.js';
 
 type S = components['schemas'];
@@ -64,6 +69,7 @@ export interface Seed {
   audit: S['AuditEntry'][];
   storeProfiles: Record<string, StoreProfile>;
   dataRequests: S['DataRequest'][];
+  submissions: Submission[];
   shopperOpenedAt: string;
   shopperOpeningPoints: number;
   phoneCodes: Map<string, string>;
@@ -447,6 +453,7 @@ export function seed(now: Date, partnerStore = false): Seed {
     audit: [],
     storeProfiles: structuredClone(SAMPLE_PROFILES),
     dataRequests: [],
+    submissions: sampleSubmissions(now),
     shopperOpenedAt: new Date(now.getTime() - 30 * DAY_MS).toISOString(),
     shopperOpeningPoints: 2450,
     heldBonuses: [

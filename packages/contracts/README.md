@@ -101,7 +101,9 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   approves cases and runs; `mock-ops-admin` (Kabiru Danjuma) does all of it and reads the audit log.
 - Ops, people and catalogue: `GET /v1/ops/merchants` and `/{storeId}`, with `/notes` and `/status`
   (suspending a store stops its sales); `GET /v1/ops/shoppers?phone=` and `/{shopperId}/points`;
-  `POST /v1/me/data-requests` from the shopper, `GET /v1/ops/data-requests` and `/{id}/complete`.
+  `POST /v1/me/data-requests` from the shopper, `GET /v1/ops/data-requests` and `/{id}/complete`;
+  `POST /v1/catalogue/submissions` from a store, `GET /v1/ops/catalogue/submissions` and
+  `/{productId}/approve` (live, or merged into a catalogue product) or `/reject`.
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after
