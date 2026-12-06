@@ -59,6 +59,10 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   `PUT /v1/stores/{storeId}/payout-account`. Today's payout is built live from the day's verified
   sales, redemptions, handed-over orders and released bonuses; every line is itemised, and fees
   stop at `MERCHANT_MONTHLY_FEE_CAP_BPS` of the month's sales, the rest coming back as a cap rebate.
+- Bills and airtime: `GET /v1/bills/billers`, `POST` and `GET /v1/bill-purchases`. A shopper pays
+  with points after a PIN or fingerprint approval; a store pays from its next payout, shown as a
+  `bill_purchases` line. A customer number ending in `0000` makes the mock aggregator fail, so
+  apps can show the refund.
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after

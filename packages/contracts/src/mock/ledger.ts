@@ -87,6 +87,11 @@ function today(
   const redeemed = sales.filter((s) => s.redeemedKobo > 0);
   const released = ctx.state.heldBonuses.filter((b) => b.releaseOn <= date);
   const orderTotal = orders.reduce((sum, o) => sum + o.totalKobo, 0);
+  // Bills a store sold from its payout today; refunded purchases cost nothing.
+  const bills = ctx.state.billPurchases
+    .filter((p) => p.owner === storeId && p.purchase.status === 'successful')
+    .map((p) => p.purchase)
+    .filter((p) => lagosDate(new Date(p.createdAt)) === date);
   const lines: S['MoneyLine'][] = [
     { kind: 'order_payments', amountKobo: orderTotal, count: orders.length },
     {
@@ -113,6 +118,11 @@ function today(
       kind: 'points_funded',
       amountKobo: -pointsGiven * POINT_VALUE_KOBO,
       count: pointsGiven,
+    },
+    {
+      kind: 'bill_purchases',
+      amountKobo: -bills.reduce((sum, b) => sum + b.amountKobo, 0),
+      count: bills.length,
     },
   ];
   const history = monthHistory(ctx, storeId);

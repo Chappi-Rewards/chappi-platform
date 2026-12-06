@@ -14,7 +14,8 @@
     { "name": "Ledger", "description": "Points, wallets and statements." },
     {"name": "Orders", "description": "Online orders, collected at the store."},
     {"name": "Supply routing", "description": "Distributors and restock orders."},
-    {"name": "Payments", "description": "Shop accounts, collections and payouts."}
+    {"name": "Payments", "description": "Shop accounts, collections and payouts."},
+    {"name": "Bills and airtime", "description": "Airtime, data and bills through the aggregator."}
   ],
   "paths": {
     "/v1/me": {
@@ -683,6 +684,63 @@
           "404": {"$ref": "#/components/responses/NotFound"}
         }
       }
+    },
+    "/v1/bills/billers": {
+      "get": {
+        "tags": ["Bills and airtime"],
+        "operationId": "listBillers",
+        "summary": "Airtime, data, electricity and TV billers, with their amount limits",
+        "parameters": [{"name": "kind", "in": "query", "required": false, "schema": {"$ref": "#/components/schemas/BillKind"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BillerList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"}
+        }
+      }
+    },
+    "/v1/bill-purchases": {
+      "post": {
+        "tags": ["Bills and airtime"],
+        "operationId": "buyBill",
+        "summary": "A shopper pays with points, or a store pays from its next payout",
+        "description": "If the biller fails, the purchase is refunded at once: points go back to the shopper, or the charge comes off the store's payout.",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewBillPurchase"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "The purchase",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BillPurchase"}}}
+          },
+          "200": {
+            "description": "The purchase already made with this clientPurchaseId",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BillPurchase"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"},
+          "423": {"$ref": "#/components/responses/Locked"}
+        }
+      },
+      "get": {
+        "tags": ["Bills and airtime"],
+        "operationId": "listBillPurchases",
+        "summary": "The caller's bill purchases, newest first",
+        "parameters": [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BillPurchasePage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"}
+        }
+      }
     }
   },
   "components": {
@@ -1150,6 +1208,7 @@
               "collections_fee",
               "points_funded",
               "credit_repayment",
+              "bill_purchases",
               "cap_rebate"
             ],
             "description": "Apps show each kind with their own translated label"
@@ -1265,6 +1324,85 @@
         "type": "object",
         "required": ["items"],
         "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/MonthlyStatement"}}}
+      },
+      "BillKind": {"type": "string", "enum": ["airtime", "data", "electricity", "tv"]},
+      "Biller": {
+        "type": "object",
+        "required": ["id", "name", "kind", "minKobo", "maxKobo", "customerIdFormat"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "kind": {"$ref": "#/components/schemas/BillKind"},
+          "minKobo": {"$ref": "#/components/schemas/Kobo"},
+          "maxKobo": {"$ref": "#/components/schemas/Kobo"},
+          "customerIdFormat": {
+            "type": "string",
+            "enum": ["phone", "meter", "smartcard"],
+            "description": "phone is +234 and 10 digits; meter 11 digits; smartcard 10 digits"
+          }
+        }
+      },
+      "BillerList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Biller"}}}
+      },
+      "NewBillPurchase": {
+        "type": "object",
+        "required": ["clientPurchaseId", "billerId", "customerId", "amountKobo", "payWith"],
+        "properties": {
+          "clientPurchaseId": {"type": "string", "minLength": 8, "maxLength": 64},
+          "billerId": {"$ref": "#/components/schemas/Id"},
+          "customerId": {"type": "string", "description": "Phone number, meter number or smartcard number"},
+          "amountKobo": {"$ref": "#/components/schemas/Kobo", "description": "Whole naira only"},
+          "payWith": {
+            "type": "string",
+            "enum": ["points", "store_payout"],
+            "description": "Shoppers pay with points; stores from their next payout"
+          },
+          "approval": {"$ref": "#/components/schemas/Approval"}
+        }
+      },
+      "BillPurchase": {
+        "type": "object",
+        "required": [
+          "id",
+          "clientPurchaseId",
+          "billerId",
+          "billerName",
+          "kind",
+          "customerId",
+          "amountKobo",
+          "payWith",
+          "pointsUsed",
+          "status",
+          "token",
+          "reference",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "clientPurchaseId": {"type": "string"},
+          "billerId": {"$ref": "#/components/schemas/Id"},
+          "billerName": {"type": "string"},
+          "kind": {"$ref": "#/components/schemas/BillKind"},
+          "customerId": {"type": "string"},
+          "amountKobo": {"$ref": "#/components/schemas/Kobo"},
+          "payWith": {"type": "string", "enum": ["points", "store_payout"]},
+          "pointsUsed": {"type": "integer", "minimum": 0},
+          "status": {"type": "string", "enum": ["successful", "refunded"]},
+          "token": {"type": ["string", "null"], "description": "The prepaid electricity token, when there is one"},
+          "reference": {"type": "string", "description": "The unique reference sent to the aggregator"},
+          "createdAt": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "BillPurchasePage": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/BillPurchase"}},
+          "nextCursor": {"type": ["string", "null"]}
+        }
       }
     }
   }

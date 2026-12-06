@@ -57,6 +57,36 @@ function masked(phone: string): string {
   return `${phone.slice(0, 7)}****${phone.slice(-3)}`;
 }
 
+// Spending points needs the shopper's transaction PIN or a fingerprint checked on the phone.
+// Wrong PINs lock spending for TRANSACTION_PIN_LOCK_MINUTES after TRANSACTION_PIN_MAX_ATTEMPTS.
+export function approve(
+  ctx: Context,
+  approval: S['Approval'] | undefined,
+): Reply | null {
+  const shopper = ctx.state.shopper;
+  if (!approval)
+    return error(
+      400,
+      'approval_required',
+      'Approve with your PIN or fingerprint',
+    );
+  if (approval.method !== 'pin') return null;
+  if (shopper.lockedUntil > ctx.now.getTime())
+    return error(423, 'pin_locked', 'Too many wrong PINs');
+  if (approval.pin !== shopper.pin) {
+    shopper.failedPins += 1;
+    if (shopper.failedPins >= TRANSACTION_PIN_MAX_ATTEMPTS) {
+      shopper.failedPins = 0;
+      shopper.lockedUntil =
+        ctx.now.getTime() + TRANSACTION_PIN_LOCK_MINUTES * MINUTE_MS;
+      return error(423, 'pin_locked', 'Too many wrong PINs');
+    }
+    return error(400, 'wrong_pin', 'The PIN does not match');
+  }
+  shopper.failedPins = 0;
+  return null;
+}
+
 export const salesHandlers: Record<string, Handler> = {
   createSale: (ctx) => {
     const { storeId } = ctx.params;
@@ -212,28 +242,8 @@ export const salesHandlers: Record<string, Handler> = {
       return error(410, 'expired', 'This QR has expired');
     const shopper = ctx.state.shopper;
     if (claim.payWithPoints) {
-      const approval = claim.approval;
-      if (!approval)
-        return error(
-          400,
-          'approval_required',
-          'Approve with your PIN or fingerprint',
-        );
-      if (approval.method === 'pin') {
-        if (shopper.lockedUntil > ctx.now.getTime())
-          return error(423, 'pin_locked', 'Too many wrong PINs');
-        if (approval.pin !== shopper.pin) {
-          shopper.failedPins += 1;
-          if (shopper.failedPins >= TRANSACTION_PIN_MAX_ATTEMPTS) {
-            shopper.failedPins = 0;
-            shopper.lockedUntil =
-              ctx.now.getTime() + TRANSACTION_PIN_LOCK_MINUTES * MINUTE_MS;
-            return error(423, 'pin_locked', 'Too many wrong PINs');
-          }
-          return error(400, 'wrong_pin', 'The PIN does not match');
-        }
-        shopper.failedPins = 0;
-      }
+      const refused = approve(ctx, claim.approval);
+      if (refused) return refused;
       const used = Math.min(
         shopper.points,
         Math.floor(sale.totalKobo / POINT_VALUE_KOBO),

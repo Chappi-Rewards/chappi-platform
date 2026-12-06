@@ -562,6 +562,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bills/billers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Airtime, data, electricity and TV billers, with their amount limits */
+        get: operations["listBillers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bill-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's bill purchases, newest first */
+        get: operations["listBillPurchases"];
+        put?: never;
+        /**
+         * A shopper pays with points, or a store pays from its next payout
+         * @description If the biller fails, the purchase is refunded at once: points go back to the shopper, or the charge comes off the store's payout.
+         */
+        post: operations["buyBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -846,7 +884,7 @@ export interface components {
              * @description Apps show each kind with their own translated label
              * @enum {string}
              */
-            kind: "order_payments" | "redemptions" | "collections" | "bonuses_released" | "rewards_fee" | "order_commission" | "collections_fee" | "points_funded" | "credit_repayment" | "cap_rebate";
+            kind: "order_payments" | "redemptions" | "collections" | "bonuses_released" | "rewards_fee" | "order_commission" | "collections_fee" | "points_funded" | "credit_repayment" | "bill_purchases" | "cap_rebate";
             /** @description Positive is paid to the store, negative is taken from it */
             amountKobo: components["schemas"]["Kobo"];
             /** @description How many sales, orders or transfers make up the line */
@@ -917,6 +955,60 @@ export interface components {
         };
         StatementList: {
             items: components["schemas"]["MonthlyStatement"][];
+        };
+        /** @enum {string} */
+        BillKind: "airtime" | "data" | "electricity" | "tv";
+        Biller: {
+            id: components["schemas"]["Id"];
+            name: string;
+            kind: components["schemas"]["BillKind"];
+            minKobo: components["schemas"]["Kobo"];
+            maxKobo: components["schemas"]["Kobo"];
+            /**
+             * @description phone is +234 and 10 digits; meter 11 digits; smartcard 10 digits
+             * @enum {string}
+             */
+            customerIdFormat: "phone" | "meter" | "smartcard";
+        };
+        BillerList: {
+            items: components["schemas"]["Biller"][];
+        };
+        NewBillPurchase: {
+            clientPurchaseId: string;
+            billerId: components["schemas"]["Id"];
+            /** @description Phone number, meter number or smartcard number */
+            customerId: string;
+            /** @description Whole naira only */
+            amountKobo: components["schemas"]["Kobo"];
+            /**
+             * @description Shoppers pay with points; stores from their next payout
+             * @enum {string}
+             */
+            payWith: "points" | "store_payout";
+            approval?: components["schemas"]["Approval"];
+        };
+        BillPurchase: {
+            id: components["schemas"]["Id"];
+            clientPurchaseId: string;
+            billerId: components["schemas"]["Id"];
+            billerName: string;
+            kind: components["schemas"]["BillKind"];
+            customerId: string;
+            amountKobo: components["schemas"]["Kobo"];
+            /** @enum {string} */
+            payWith: "points" | "store_payout";
+            pointsUsed: number;
+            /** @enum {string} */
+            status: "successful" | "refunded";
+            /** @description The prepaid electricity token, when there is one */
+            token: string | null;
+            /** @description The unique reference sent to the aggregator */
+            reference: string;
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        BillPurchasePage: {
+            items: components["schemas"]["BillPurchase"][];
+            nextCursor: string | null;
         };
     };
     responses: {
@@ -2014,6 +2106,96 @@ export interface operations {
             401: components["responses"]["Unauthorised"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listBillers: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["BillKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillerList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+        };
+    };
+    listBillPurchases: {
+        parameters: {
+            query?: {
+                /** @description From the previous page's nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillPurchasePage"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+        };
+    };
+    buyBill: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBillPurchase"];
+            };
+        };
+        responses: {
+            /** @description The purchase already made with this clientPurchaseId */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillPurchase"];
+                };
+            };
+            /** @description The purchase */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillPurchase"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            423: components["responses"]["Locked"];
         };
     };
 }
