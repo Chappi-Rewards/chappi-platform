@@ -8,7 +8,14 @@ import {
 } from 'react-native';
 import { useT } from '../../ui/src/i18n.js';
 import type { Status } from '../../ui/src/StateView.js';
-import { color, radius, space, textStyle, touchTargetMin } from './theme.js';
+import {
+  color,
+  fontStyle,
+  radius,
+  space,
+  textStyle,
+  touchTargetMin,
+} from './theme.js';
 
 export interface FieldProps {
   label: string;
@@ -82,10 +89,10 @@ const styles = StyleSheet.create({
   wrap: { gap: space[2] },
   label: {
     ...textStyle('small'),
-    fontFamily: 'Lato_700Bold',
+    ...fontStyle('text', 700),
     color: color.ink,
   },
-  optional: { fontFamily: 'Lato_400Regular', color: color.muted },
+  optional: { ...fontStyle('text', 400), color: color.muted },
   input: {
     ...textStyle('body'),
     minHeight: touchTargetMin,

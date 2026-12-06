@@ -1,6 +1,7 @@
-import type { TextStyle } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
 import {
   color,
+  font as stacks,
   radius,
   shadow,
   space,
@@ -19,14 +20,25 @@ export const fontFamily = {
   display: { 700: 'Poppins_700Bold', 800: 'Poppins_800ExtraBold' },
 } as const;
 
-function family(name: TypeStyleName): string {
-  const style = type[name];
-  if (style.family === 'display')
-    return style.weight >= 800
-      ? fontFamily.display[800]
-      : fontFamily.display[700];
-  if (style.weight >= 900) return fontFamily.text[900];
-  return style.weight >= 700 ? fontFamily.text[700] : fontFamily.text[400];
+export type FontKind = 'text' | 'display';
+export type FontWeight = 400 | 700 | 800 | 900;
+
+// The family name a native app loads for this kind and weight.
+export function nativeFamily(kind: FontKind, weight: FontWeight): string {
+  if (kind === 'display')
+    return weight >= 800 ? fontFamily.display[800] : fontFamily.display[700];
+  if (weight >= 900) return fontFamily.text[900];
+  return weight >= 700 ? fontFamily.text[700] : fontFamily.text[400];
+}
+
+// Native apps get the per-weight family; the web (Storybook) gets the stack and a weight.
+export function fontStyle(kind: FontKind, weight: FontWeight): TextStyle {
+  if (Platform.OS === 'web')
+    return {
+      fontFamily: stacks[kind],
+      fontWeight: String(weight) as TextStyle['fontWeight'],
+    };
+  return { fontFamily: nativeFamily(kind, weight) };
 }
 
 // A design system type style as a React Native text style. Letter spacing is in em in the
@@ -34,7 +46,7 @@ function family(name: TypeStyleName): string {
 export function textStyle(name: TypeStyleName): TextStyle {
   const style = type[name];
   return {
-    fontFamily: family(name),
+    ...fontStyle(style.family as FontKind, style.weight as FontWeight),
     fontSize: style.size,
     lineHeight: style.lineHeight,
     letterSpacing: style.letterSpacing * style.size,

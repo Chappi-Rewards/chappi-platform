@@ -1,7 +1,14 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useT } from '../../ui/src/i18n.js';
 import type { Status } from '../../ui/src/StateView.js';
-import { color, radius, space, textStyle, touchTargetMin } from './theme.js';
+import {
+  color,
+  fontStyle,
+  radius,
+  space,
+  textStyle,
+  touchTargetMin,
+} from './theme.js';
 
 export type ButtonKind = 'primary' | 'secondary' | 'quiet' | 'danger';
 
@@ -85,5 +92,5 @@ const styles = StyleSheet.create({
   full: { alignSelf: 'stretch' },
   disabled: { opacity: 0.55 },
   pressed: { opacity: 0.8 },
-  label: { ...textStyle('body-strong'), fontFamily: 'Lato_900Black' },
+  label: { ...textStyle('body-strong'), ...fontStyle('text', 900) },
 });
