@@ -963,6 +963,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/fraud-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stores flagged by the fraud limits and scores */
+        get: operations["listFraudCases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/fraud-cases/{caseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One case with its flags and every decision */
+        get: operations["getFraudCase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/fraud-cases/{caseId}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hold the store's campaign bonuses while the case is open */
+        post: operations["holdFraudCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/fraud-cases/{caseId}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to release the hold or claw back bonuses
+         * @description Moves money, so it waits for a second person: the request records who asked, and a different person approves it.
+         */
+        post: operations["requestFraudAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/fraud-cases/{caseId}/actions/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A second person approves the pending action, which then runs */
+        post: operations["approveFraudAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/fraud-cases/{caseId}/actions/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A second person rejects the pending action */
+        post: operations["rejectFraudAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/payout-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily payout runs, newest first */
+        get: operations["listPayoutRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/payout-runs/{runId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a payout run; it goes to the bank after two different approvers */
+        post: operations["approvePayoutRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every action taken by a person in the Ops console, newest first */
+        get: operations["listAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -979,7 +1135,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        Role: "shopper" | "merchant_owner" | "merchant_staff" | "field_agent" | "distributor" | "brand" | "ops";
+        Role: "shopper" | "merchant_owner" | "merchant_staff" | "field_agent" | "distributor" | "brand" | "ops_support" | "ops_fraud" | "ops_finance" | "ops_admin";
         Me: {
             id: components["schemas"]["Id"];
             phone: string;
@@ -1666,6 +1822,82 @@ export interface components {
         };
         SupplierRepList: {
             items: components["schemas"]["SupplierRep"][];
+        };
+        /** @enum {string} */
+        FraudCaseStatus: "open" | "holding" | "cleared" | "clawed_back";
+        FraudFlag: {
+            /** @enum {string} */
+            rule: "product_weekly_sales_above_baseline" | "phone_rewarded_at_too_many_stores" | "shopper_unit_limit" | "anomaly_score";
+            /** @description For ops staff, in English */
+            detail: string;
+        };
+        CaseDecision: {
+            /** @enum {string} */
+            action: "hold" | "release_hold" | "clawback";
+            amountKobo: number | null;
+            requestedBy: components["schemas"]["Id"];
+            approvedBy: string | null;
+            /** @enum {string} */
+            outcome: "done" | "pending" | "rejected";
+            note: string;
+            at: components["schemas"]["Timestamp"];
+        };
+        FraudCase: {
+            id: components["schemas"]["Id"];
+            storeId: components["schemas"]["Id"];
+            storeName: string;
+            city: components["schemas"]["City"];
+            openedAt: components["schemas"]["Timestamp"];
+            flags: components["schemas"]["FraudFlag"][];
+            status: components["schemas"]["FraudCaseStatus"];
+            heldKobo: components["schemas"]["Kobo"];
+            clawedBackKobo: components["schemas"]["Kobo"];
+            pending: components["schemas"]["CaseDecision"] | null;
+            decisions: components["schemas"]["CaseDecision"][];
+        };
+        FraudCaseList: {
+            items: components["schemas"]["FraudCase"][];
+        };
+        CaseHold: {
+            amountKobo: components["schemas"]["Kobo"];
+            note: string;
+        };
+        CaseActionRequest: {
+            /** @enum {string} */
+            action: "release_hold" | "clawback";
+            /** @description Claw-back only */
+            amountKobo?: number;
+            note: string;
+        };
+        CaseNote: {
+            note: string;
+        };
+        PayoutRun: {
+            id: components["schemas"]["Id"];
+            /** Format: date */
+            forDate: string;
+            stores: number;
+            totalKobo: components["schemas"]["Kobo"];
+            /** @description Left out of the run by open fraud holds */
+            heldKobo: components["schemas"]["Kobo"];
+            /** @enum {string} */
+            status: "awaiting_approval" | "sent";
+            approvals: components["schemas"]["Id"][];
+        };
+        PayoutRunList: {
+            items: components["schemas"]["PayoutRun"][];
+        };
+        AuditEntry: {
+            at: components["schemas"]["Timestamp"];
+            actorId: components["schemas"]["Id"];
+            actorName: string;
+            action: string;
+            target: string;
+            detail: string;
+        };
+        AuditPage: {
+            items: components["schemas"]["AuditEntry"][];
+            nextCursor: string | null;
         };
     };
     responses: {
@@ -3457,6 +3689,265 @@ export interface operations {
             401: components["responses"]["Unauthorised"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listFraudCases: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["FraudCaseStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudCaseList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getFraudCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudCase"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    holdFraudCase: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                caseId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseHold"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudCase"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    requestFraudAction: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                caseId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudCase"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    approveFraudAction: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                caseId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudCase"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rejectFraudAction: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                caseId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudCase"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listPayoutRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutRunList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    approvePayoutRun: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                runId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayoutRun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listAuditLog: {
+        parameters: {
+            query?: {
+                /** @description From the previous page's nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }

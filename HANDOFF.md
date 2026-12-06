@@ -1,27 +1,25 @@
 # Handoff
 
 ## What changed
-- U00-4j: the distributor portal's own data in the contract and mock, following the U05 prompt
-  and the distributor rules in docs/spec/model.md.
-- Profile: stores served, orders delivered, value delivered, fill rate, disputes and routing fees,
-  the same figures a brand's supply chain view shows about this distributor.
-- Shops served: orders, value delivered, last delivery and sell-through per product (units
-  delivered against verified units sold since).
-- Settlements: each delivered order, who paid (the store, or Sterling Bank for stock credit), the
-  1% routing fee and the net, paid the next day.
-- Price list: map a live catalogue product and set its price and minimum order.
-- Campaigns on products it carries in its territory, with the shops of its own that joined.
-- Reps: shops each brought onto Chappi and the activation bonus on those that made a sale.
-- params.ts gains SHOP_ACTIVATION_BONUS_KOBO (₦5,000), from the distributor rules, with a test.
+- U00-4k: the Ops console's money safety in the contract and mock, following the U03 prompt and
+  the fraud engine in docs/spec/stack.md.
+- Fraud cases: flags from the limits, hold a store's bonuses, then request a release or a
+  claw-back; a second, different person approves or rejects. Every decision is kept on the case.
+- Payout runs: the day's run shows money left out by open holds, and goes to the bank only after
+  two different approvers.
+- Audit log: every ops write, with who did it, readable by admins.
+- The `ops` role splits into ops_support, ops_fraud, ops_finance and ops_admin, with a mock user
+  for each.
 
 ## Decisions
-- Delivery jobs (Chappi Retail and online-order deliveries on distributor routes) come with the
-  Delivery service in Phase 2 (BACKLOG). Distributor team roles come with the ops and identity
-  slice.
+- Acceptance from U03: support can look but never hold, release or approve; a claw-back or
+  release never completes without a second approver; the tests prove both.
+- Claw-backs come out of held bonuses, never more than is held. The Ledger reversal entry that
+  follows belongs to the Fraud and Ledger T-tasks.
 
 ## Open issues
 - None new.
 
 ## Next task
-- Review U00-4j; then U00-4k ops: fraud cases, payout approvals, merchants, shoppers, support,
-  field and cities.
+- Review U00-4k after U00-4j (#33); then U00-4l merchants, shoppers, catalogue review and data
+  requests.

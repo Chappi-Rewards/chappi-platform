@@ -92,6 +92,13 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   sell-through per product; settlements show who paid (the store, or the bank for stock credit),
   the routing fee and the net, paid the next day; reps earn `SHOP_ACTIVATION_BONUS_KOBO` per shop
   activated. A distributor sees only its own figures.
+- Ops, money safety: `GET /v1/ops/fraud-cases` and `/{caseId}`, `/hold`, `/actions`,
+  `/actions/approve` and `/actions/reject` on a case; `GET /v1/ops/payout-runs` and
+  `/{runId}/approve`; `GET /v1/ops/audit-log`. Releasing a hold or clawing back waits for a second,
+  different person; a payout run goes to the bank after two different approvers and leaves held
+  money out; every ops write is in the audit log. Roles: `mock-ops-support` (Amina Yusuf) can only
+  look; `mock-ops-fraud` (Bashir Lawal) holds and requests; `mock-ops-finance` (Halima Garba)
+  approves cases and runs; `mock-ops-admin` (Kabiru Danjuma) does all of it and reads the audit log.
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after

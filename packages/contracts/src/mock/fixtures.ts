@@ -10,6 +10,12 @@ import type { components } from '../schema.js';
 import { sampleBrand, type BrandState } from './campaigns.js';
 import { sampleCredit, type CreditState } from './credit.js';
 import { SAMPLE_REPS, type RepState } from './distributor.js';
+import {
+  OPS_USERS,
+  sampleCases,
+  samplePayoutRuns,
+  type OpsRole,
+} from './ops.js';
 import type { RewardRecord } from './rewards.js';
 
 type S = components['schemas'];
@@ -51,6 +57,10 @@ export interface Seed {
   rewards: RewardRecord[];
   reps: RepState[];
   deliveredOn: Map<string, string>;
+  opsUsers: Record<OpsRole, S['Me']>;
+  cases: S['FraudCase'][];
+  payoutRuns: S['PayoutRun'][];
+  audit: S['AuditEntry'][];
   phoneCodes: Map<string, string>;
   stores: S['Store'][];
   products: S['Product'][];
@@ -426,6 +436,10 @@ export function seed(now: Date, partnerStore = false): Seed {
     rewards: [],
     reps: structuredClone(SAMPLE_REPS),
     deliveredOn: new Map(),
+    opsUsers: structuredClone(OPS_USERS),
+    cases: sampleCases(now),
+    payoutRuns: samplePayoutRuns(now),
+    audit: [],
     heldBonuses: [
       {
         amountKobo: 450000,

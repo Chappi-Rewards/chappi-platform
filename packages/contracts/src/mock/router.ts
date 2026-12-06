@@ -14,6 +14,7 @@ import { billsHandlers } from './bills.js';
 import { campaignHandlers } from './campaigns.js';
 import { creditHandlers } from './credit.js';
 import { distributorHandlers } from './distributor.js';
+import { isOps, opsHandlers } from './ops.js';
 import { ledgerHandlers } from './ledger.js';
 import { ordersHandlers } from './orders.js';
 import { restockHandlers } from './restock.js';
@@ -38,12 +39,17 @@ const TOKENS: Record<string, User> = {
   'mock-shopper': 'shopper',
   'mock-distributor': 'distributor',
   'mock-brand': 'brand',
+  'mock-ops-support': 'ops_support',
+  'mock-ops-fraud': 'ops_fraud',
+  'mock-ops-finance': 'ops_finance',
+  'mock-ops-admin': 'ops_admin',
 };
 
 function recordOf(state: Seed, user: User): S['Me'] {
   if (user === 'shopper') return state.shopper;
   if (user === 'distributor') return state.distributor;
   if (user === 'brand') return state.brandUser;
+  if (isOps(user)) return state.opsUsers[user];
   return state.me;
 }
 
@@ -64,6 +70,7 @@ export const handlers: Record<string, Handler> = {
   ...campaignHandlers,
   ...rewardsHandlers,
   ...distributorHandlers,
+  ...opsHandlers,
   getMe: ({ state, user }) => ok(publicMe(recordOf(state, user))),
 
   setMyLanguage: ({ state, body, user }) => {
@@ -153,10 +160,11 @@ export interface MockOptions {
 
 // A fetch function that answers from the contract and sample data, with no server.
 // The bearer token picks the user: mock-merchant (Alhaji Musa Stores), mock-shopper (Aisha),
-// mock-distributor (Northern Star) or mock-brand (Sunrise Beverages), so the apps can share one
-// mock and see each other's actions. Each call
-// to createMockFetch starts from fresh data. Writes need an Idempotency-Key, as at the gateway:
-// a repeated key returns the first reply, and a reused key with a different request is refused.
+// mock-distributor (Northern Star), mock-brand (Sunrise Beverages), and mock-ops-support,
+// mock-ops-fraud, mock-ops-finance or mock-ops-admin for the Ops console. The apps can share one
+// mock and see each other's actions. Each call to createMockFetch starts from fresh data. Writes
+// need an Idempotency-Key, as at the gateway: a repeated key returns the first reply, and a
+// reused key with a different request is refused.
 export function createMockFetch(options: MockOptions = {}): typeof fetch {
   const now = options.now ?? (() => new Date());
   const state = seed(now(), options.partnerStore);
