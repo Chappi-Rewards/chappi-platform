@@ -10,13 +10,13 @@
 
 ## Decisions
 - The phone-code window uses SALE_QR_EXPIRY_MINUTES; the spec gives the code no separate expiry.
-- A sale paid partly with points still earns points on its full total in the mock. The spec does
-  not say whether points paid count; Ledger (T-task) must settle it. Added to BACKLOG.
+- The owner decided that a sale paid partly with points earns points only on the cash part; it is
+  step 4 of the redemption flow and the mock follows it.
 - A fingerprint approval is checked on the phone; the API records only the method.
 
 ## Open issues
-- #19 lands U00-2b to U00-3c on main; #20 (U00-4a) is stacked on it, and this PR on #20.
-- react-native-web (#16), openapi-fetch and openapi-typescript (#20) await approval.
+- The owner approved react-native-web, openapi-fetch and openapi-typescript (DECISIONS.md).
+- The backend event and tracing integration tests time out intermittently in CI (BACKLOG).
 
 ## Next task
-- Review U00-4b; then U00-4c online orders and restock.
+- Merge this PR to land U00-4a and U00-4b on main; then U00-4c online orders and restock.

@@ -17,3 +17,7 @@ T02-1: the project owner approved runtime dependencies `rxjs` and `reflect-metad
 
 T02-1: `TRUSTED_PROXY_CIDRS` configures only explicitly trusted edge proxy addresses; forwarded headers are not trusted by default. Gateway rate limits remain fixed by the NFR.
 U00-2: the project owner approved react, react-dom, @types/react and @types/react-dom for packages/ui (U00-2a), and storybook, @storybook/react-vite and vite for its Storybook (U00-2c). Web packages declare their own dependencies in their package.json.
+
+U00-3 and U00-4: the project owner approved react-native-web (development, to test and show React Native components), openapi-fetch (typed client) and openapi-typescript (type generation, development).
+
+Redemption: the project owner decided that a sale paid partly with points earns points only on the part paid in cash or by transfer. Added as step 4 of the redemption flow in the operating model and docs/spec/flows/redemption.md.

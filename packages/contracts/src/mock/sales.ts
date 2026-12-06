@@ -242,6 +242,13 @@ export const salesHandlers: Record<string, Handler> = {
       sale.pointsRedeemed = used;
       sale.redeemedKobo = used * POINT_VALUE_KOBO;
       sale.amountDueKobo = sale.totalKobo - sale.redeemedKobo;
+      // Points are earned only on the part paid in cash (docs/spec/flows/redemption.md, step 4).
+      const rate = ctx.state.stores.find(
+        (st) => st.id === sale.storeId,
+      )!.pointsRateBps;
+      sale.pointsEarned = Math.floor(
+        (sale.amountDueKobo * rate) / 10_000 / POINT_VALUE_KOBO,
+      );
     }
     verify(ctx, sale, 'qr', shopper.id);
     return ok(sale);

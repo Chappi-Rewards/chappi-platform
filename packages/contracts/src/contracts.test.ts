@@ -521,7 +521,44 @@ describe('sales, verification and redemption', () => {
       redeemedKobo: 155000,
       amountDueKobo: 0,
     });
-    expect(await points(mock)).toBe(2450 - 1550 + 15);
+    expect(paid.body.pointsEarned).toBe(0);
+    expect(await points(mock)).toBe(2450 - 1550);
+  });
+
+  it('earns points only on the part paid in cash when points cover part of the sale', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const big = {
+      clientSaleId: 'phone-sale-rice',
+      lines: [{ productId: 'p-rice', quantity: 3 }],
+    };
+    const sale = await call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/sales',
+      big,
+      'rice-sale',
+    );
+    expect(sale.body.pointsEarned).toBe(285);
+    const claim = {
+      token: 'qr-sale-1',
+      payWithPoints: true,
+      approval: { method: 'fingerprint' },
+    };
+    const paid = await call(
+      mock,
+      'post',
+      '/v1/sale-claims',
+      claim,
+      'rice-claim',
+      SHOPPER,
+    );
+    expect(paid.body).toMatchObject({
+      pointsRedeemed: 2450,
+      redeemedKobo: 245000,
+      amountDueKobo: 2605000,
+    });
+    expect(paid.body.pointsEarned).toBe(260);
+    expect(await points(mock)).toBe(260);
   });
 
   it('locks the PIN after the allowed wrong attempts', async () => {

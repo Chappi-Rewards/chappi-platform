@@ -424,7 +424,7 @@
           "verification": {"type": ["string", "null"], "enum": ["qr", "phone_code", null]},
           "qr": {"oneOf": [{"$ref": "#/components/schemas/SaleQr"}, {"type": "null"}]},
           "shopperId": {"type": ["string", "null"]},
-          "pointsEarned": {"type": "integer", "minimum": 0, "description": "Points the shopper earns once the sale is verified"},
+          "pointsEarned": {"type": "integer", "minimum": 0, "description": "Points the shopper earns once the sale is verified, on the part not paid with points"},
           "pointsRedeemed": {"type": "integer", "minimum": 0},
           "redeemedKobo": {"$ref": "#/components/schemas/Kobo"},
           "amountDueKobo": {"$ref": "#/components/schemas/Kobo", "description": "What the shopper still pays after points"},

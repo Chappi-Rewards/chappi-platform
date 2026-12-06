@@ -311,7 +311,7 @@ export interface components {
             verification: "qr" | "phone_code" | null;
             qr: components["schemas"]["SaleQr"] | null;
             shopperId: string | null;
-            /** @description Points the shopper earns once the sale is verified */
+            /** @description Points the shopper earns once the sale is verified, on the part not paid with points */
             pointsEarned: number;
             pointsRedeemed: number;
             redeemedKobo: components["schemas"]["Kobo"];
