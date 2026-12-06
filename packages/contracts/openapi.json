@@ -13,7 +13,8 @@
     { "name": "Verification", "description": "Sales and their proof." },
     { "name": "Ledger", "description": "Points, wallets and statements." },
     {"name": "Orders", "description": "Online orders, collected at the store."},
-    {"name": "Supply routing", "description": "Distributors and restock orders."}
+    {"name": "Supply routing", "description": "Distributors and restock orders."},
+    {"name": "Payments", "description": "Shop accounts, collections and payouts."}
   ],
   "paths": {
     "/v1/me": {
@@ -592,6 +593,96 @@
           "409": {"$ref": "#/components/responses/Conflict"}
         }
       }
+    },
+    "/v1/stores/{storeId}/wallet": {
+      "get": {
+        "tags": ["Ledger"],
+        "operationId": "getStoreWallet",
+        "summary": "Money due at the next payout, held bonuses, today's figures and this month's fees against the cap",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StoreWallet"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/stores/{storeId}/payouts": {
+      "get": {
+        "tags": ["Ledger"],
+        "operationId": "listStorePayouts",
+        "summary": "Daily payouts, newest first; the first is the one being built today",
+        "parameters": [
+          {"$ref": "#/components/parameters/StoreId"},
+          {"$ref": "#/components/parameters/Cursor"},
+          {"$ref": "#/components/parameters/Limit"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PayoutPage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/payouts/{payoutId}": {
+      "get": {
+        "tags": ["Ledger"],
+        "operationId": "getPayout",
+        "summary": "One payout with every line itemised",
+        "parameters": [{"name": "payoutId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Payout"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/stores/{storeId}/statements": {
+      "get": {
+        "tags": ["Ledger"],
+        "operationId": "listMonthlyStatements",
+        "summary": "Monthly statements with every fee itemised and the fee cap applied",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StatementList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/stores/{storeId}/payout-account": {
+      "put": {
+        "tags": ["Payments"],
+        "operationId": "setPayoutAccount",
+        "summary": "The bank account payouts go to; the bank confirms the account name",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}, {"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PayoutAccountInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PayoutAccount"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
     }
   },
   "components": {
@@ -1042,6 +1133,138 @@
             }
           }
         }
+      },
+      "MoneyLine": {
+        "type": "object",
+        "required": ["kind", "amountKobo", "count"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "order_payments",
+              "redemptions",
+              "collections",
+              "bonuses_released",
+              "rewards_fee",
+              "order_commission",
+              "collections_fee",
+              "points_funded",
+              "credit_repayment",
+              "cap_rebate"
+            ],
+            "description": "Apps show each kind with their own translated label"
+          },
+          "amountKobo": {
+            "$ref": "#/components/schemas/Kobo",
+            "description": "Positive is paid to the store, negative is taken from it"
+          },
+          "count": {"type": "integer", "minimum": 0, "description": "How many sales, orders or transfers make up the line"}
+        }
+      },
+      "PayoutAccount": {
+        "type": "object",
+        "required": ["bankName", "accountNumberLast4", "accountName"],
+        "properties": {
+          "bankName": {"type": "string"},
+          "accountNumberLast4": {"type": "string", "pattern": "^[0-9]{4}$"},
+          "accountName": {"type": "string"}
+        }
+      },
+      "PayoutAccountInput": {
+        "type": "object",
+        "required": ["bankCode", "accountNumber"],
+        "properties": {
+          "bankCode": {"type": "string", "pattern": "^[0-9]{3,6}$"},
+          "accountNumber": {"type": "string", "pattern": "^[0-9]{10}$", "description": "NUBAN"}
+        }
+      },
+      "StoreWallet": {
+        "type": "object",
+        "required": [
+          "storeId",
+          "dueKobo",
+          "heldBonusKobo",
+          "nextPayoutOn",
+          "account",
+          "todaySalesKobo",
+          "todayVerifiedSales",
+          "todayPointsGiven",
+          "monthSalesKobo",
+          "monthFeesKobo",
+          "monthFeeCapKobo"
+        ],
+        "properties": {
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "dueKobo": {"$ref": "#/components/schemas/Kobo", "description": "Net of today's payout so far"},
+          "heldBonusKobo": {
+            "$ref": "#/components/schemas/Kobo",
+            "description": "Campaign bonuses waiting out the hold before they are paid"
+          },
+          "nextPayoutOn": {"type": "string", "format": "date"},
+          "account": {"oneOf": [{"$ref": "#/components/schemas/PayoutAccount"}, {"type": "null"}]},
+          "todaySalesKobo": {"$ref": "#/components/schemas/Kobo"},
+          "todayVerifiedSales": {"type": "integer", "minimum": 0},
+          "todayPointsGiven": {"type": "integer", "minimum": 0},
+          "monthSalesKobo": {"$ref": "#/components/schemas/Kobo", "description": "Verified Chappi sales this month"},
+          "monthFeesKobo": {"$ref": "#/components/schemas/Kobo", "description": "Fees charged this month, never above the cap"},
+          "monthFeeCapKobo": {"$ref": "#/components/schemas/Kobo"}
+        }
+      },
+      "Payout": {
+        "type": "object",
+        "required": ["id", "storeId", "forDate", "payOn", "lines", "netKobo", "status", "bankReference", "paidAt"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "forDate": {"type": "string", "format": "date", "description": "The day's activity it pays for"},
+          "payOn": {"type": "string", "format": "date"},
+          "lines": {"type": "array", "items": {"$ref": "#/components/schemas/MoneyLine"}},
+          "netKobo": {"$ref": "#/components/schemas/Kobo"},
+          "status": {"type": "string", "enum": ["building", "scheduled", "paid", "failed"]},
+          "bankReference": {"type": ["string", "null"]},
+          "paidAt": {"type": ["string", "null"], "format": "date-time"}
+        }
+      },
+      "PayoutPage": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/Payout"}},
+          "nextCursor": {"type": ["string", "null"]}
+        }
+      },
+      "MonthlyStatement": {
+        "type": "object",
+        "required": [
+          "id",
+          "storeId",
+          "month",
+          "lines",
+          "salesKobo",
+          "feesBeforeCapKobo",
+          "feeCapKobo",
+          "feesChargedKobo",
+          "netPaidKobo"
+        ],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "month": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$"},
+          "lines": {"type": "array", "items": {"$ref": "#/components/schemas/MoneyLine"}},
+          "salesKobo": {"$ref": "#/components/schemas/Kobo"},
+          "feesBeforeCapKobo": {"$ref": "#/components/schemas/Kobo"},
+          "feeCapKobo": {"$ref": "#/components/schemas/Kobo", "description": "2.5% of the month's Chappi sales"},
+          "feesChargedKobo": {
+            "$ref": "#/components/schemas/Kobo",
+            "description": "Never more than feeCapKobo; the rest is the cap rebate"
+          },
+          "netPaidKobo": {"$ref": "#/components/schemas/Kobo"}
+        }
+      },
+      "StatementList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/MonthlyStatement"}}}
       }
     }
   }
