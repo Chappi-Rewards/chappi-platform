@@ -1,22 +1,18 @@
 # Handoff
 
 ## What changed
-- U00-4b: the contract's sales slice, following the in-store sale and redemption flows. The till
-  records a sale and gets a single-use QR; the shopper scans it to earn points, or pays with
-  points after a PIN or fingerprint approval; a shopper without the app is verified by phone code.
-- A sale resent with the same clientSaleId is recorded once, as offline sync needs.
-- The mock now has a sample shopper (Aisha Bello, 2,450 points) beside the merchant, chosen by
-  the bearer token, so two apps can share one mock.
+- T02 fix: Vitest now runs test files one at a time (`fileParallelism: false`).
 
 ## Decisions
-- The phone-code window uses SALE_QR_EXPIRY_MINUTES; the spec gives the code no separate expiry.
-- The owner decided that a sale paid partly with points earns points only on the cash part; it is
-  step 4 of the redemption flow and the mock follows it.
-- A fingerprint approval is checked on the phone; the API records only the method.
+- The event relay and tracing integration tests share one PostgreSQL database and one Redis, and
+  their relay workers read the same outboxes. Run in parallel with other files, they timed out
+  or missed events: on #14, #20 and #23 (twice), always passing on another run. The failures grew
+  as the workspace gained test files. Running files serially removes the interference; the unit
+  suite still runs in about six seconds.
 
 ## Open issues
-- The owner approved react-native-web, openapi-fetch and openapi-typescript (DECISIONS.md).
-- The backend event and tracing integration tests time out intermittently in CI (BACKLOG).
+- If a timeout recurs with serial files, the next step is a separate database per test file.
 
 ## Next task
-- Merge this PR to land U00-4a and U00-4b on main; then U00-4c online orders and restock.
+- Merge this, then #23 (U00-4c) and #24 (U00-4d); then U00-4e wallet, payouts, statements,
+  bills and credit.
