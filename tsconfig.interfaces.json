@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "resolveJsonModule": true,
+    "types": ["node"]
+  },
+  "include": ["packages/ui/src/**/*.mts", "packages/i18n/src/**/*.mts", "tests/interfaces.test.mts"]
+}

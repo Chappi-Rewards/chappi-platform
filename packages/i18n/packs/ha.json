@@ -1,0 +1,31 @@
+{
+  "meta": { "code": "ha", "name": "Hausa", "locale": "ha-NG" },
+  "strings": {
+    "action.back": "",
+    "action.cancel": "",
+    "action.close": "",
+    "action.confirm": "",
+    "action.continue": "",
+    "action.done": "",
+    "action.retry": "",
+    "action.save": "",
+    "action.search": "",
+    "action.seeAll": "",
+    "state.loading": "",
+    "state.empty": "",
+    "state.error": "",
+    "state.offline": "",
+    "state.queued": { "one": "", "other": "" },
+    "state.synced": "",
+    "state.syncing": "",
+    "settings.language": "",
+    "settings.languageHint": "",
+    "settings.languageChanged": "",
+    "points.count": { "one": "", "other": "" },
+    "money.due": "",
+    "time.today": "",
+    "time.yesterday": "",
+    "help.whatsapp": "",
+    "help.call": ""
+  }
+}
