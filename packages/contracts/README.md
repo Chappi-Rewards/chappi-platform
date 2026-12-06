@@ -43,10 +43,15 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   `POST /v1/sales/{saleId}/phone-code` and `/confirm`, `POST /v1/sale-claims` (scan to earn, or
   pay with points after a PIN or fingerprint approval).
 - Ledger: `GET /v1/me/points`.
+- Orders (pickup): `POST /v1/orders`, `GET /v1/me/orders`, `GET /v1/stores/{storeId}/orders`,
+  `GET /v1/orders/{orderId}`, and `/accept`, `/ready`, `/handover` and `/cancel` on an order. The
+  store sees the commission before it accepts but never the shopper's handover code; handover turns
+  the order into a verified sale with points.
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after
-`TRANSACTION_PIN_MAX_ATTEMPTS` wrong tries, and a point is worth `POINT_VALUE_KOBO`.
+`TRANSACTION_PIN_MAX_ATTEMPTS` wrong tries, a point is worth `POINT_VALUE_KOBO`, an order not accepted within `ORDER_ACCEPTANCE_MINUTES` is
+cancelled and refunded, and the commission is `ONLINE_ORDER_COMMISSION_BPS`.
 
 ## Adding a route
 

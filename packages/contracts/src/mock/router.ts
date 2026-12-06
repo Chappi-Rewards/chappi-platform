@@ -10,6 +10,7 @@ import {
   type S,
   type User,
 } from './reply.js';
+import { ordersHandlers } from './orders.js';
 import { salesHandlers } from './sales.js';
 
 const DAY_MS = 86_400_000;
@@ -34,6 +35,7 @@ function publicMe(shopper: S['Me']): S['Me'] {
 // One handler per operationId in openapi.json. A test fails if any operation lacks one.
 export const handlers: Record<string, Handler> = {
   ...salesHandlers,
+  ...ordersHandlers,
   getMe: ({ state, user }) =>
     ok(user === 'shopper' ? publicMe(state.shopper) : state.me),
 

@@ -21,6 +21,7 @@ export interface Seed {
     lockedUntil: number;
   };
   sales: S['Sale'][];
+  orders: S['Order'][];
   phoneCodes: Map<string, string>;
   stores: S['Store'][];
   products: S['Product'][];
@@ -187,6 +188,7 @@ export function seed(now: Date): Seed {
       lockedUntil: 0,
     },
     sales: [],
+    orders: [],
     phoneCodes: new Map(),
     stores: structuredClone(SAMPLE_STORES),
     products: structuredClone(SAMPLE_PRODUCTS),
