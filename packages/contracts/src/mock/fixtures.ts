@@ -201,14 +201,14 @@ const ALHAJI_MUSA_SHELF: [string, number, number, number][] = [
 export const lagosDate = (d: Date) =>
   new Date(d.getTime() + 3_600_000).toISOString().slice(0, 10);
 
-export function nextWorkingDay(date: string): string {
-  let d = new Date(`${date}T12:00:00Z`);
-  do d = new Date(d.getTime() + DAY_MS);
-  while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
-  return d.toISOString().slice(0, 10);
+// Payouts go out every day, weekends and public holidays included.
+export function nextDay(date: string): string {
+  return new Date(Date.parse(`${date}T12:00:00Z`) + DAY_MS)
+    .toISOString()
+    .slice(0, 10);
 }
 
-// Paid payouts for the five working days before today: order payments, redemptions and
+// Paid payouts for the five days before today: order payments, redemptions and
 // transfers in; fees, merchant-funded points and nothing else out. Amounts in kobo.
 const fee = (kobo: number, bps: number) => Math.floor((kobo * bps) / 10_000);
 
@@ -231,12 +231,9 @@ const PAST_DAYS: [
 ];
 
 function pastPayouts(now: Date): (S['Payout'] & { salesKobo: number })[] {
-  const days: string[] = [];
-  let d = new Date(now.getTime());
-  while (days.length < PAST_DAYS.length) {
-    d = new Date(d.getTime() - DAY_MS);
-    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) days.push(lagosDate(d));
-  }
+  const days = PAST_DAYS.map((_, i) =>
+    lagosDate(new Date(now.getTime() - (i + 1) * DAY_MS)),
+  );
   return days.map((forDate, i) => {
     const [
       sales,
@@ -274,7 +271,7 @@ function pastPayouts(now: Date): (S['Payout'] & { salesKobo: number })[] {
       },
     ];
     const lines = all.filter((line) => line.amountKobo !== 0);
-    const payOn = nextWorkingDay(forDate);
+    const payOn = nextDay(forDate);
     return {
       id: `payout-${forDate}`,
       storeId: 'st-alhaji-musa',

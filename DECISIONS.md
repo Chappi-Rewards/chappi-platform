@@ -21,3 +21,5 @@ U00-2: the project owner approved react, react-dom, @types/react and @types/reac
 U00-3 and U00-4: the project owner approved react-native-web (development, to test and show React Native components), openapi-fetch (typed client) and openapi-typescript (type generation, development).
 
 Redemption: the project owner decided that a sale paid partly with points earns points only on the part paid in cash or by transfer. Added as step 4 of the redemption flow in the operating model and docs/spec/flows/redemption.md.
+
+Payouts: the project owner decided that payouts go out every day, weekends and public holidays included; there is no holiday calendar. MERCHANT_PAYOUT_MAX_WORKING_DAYS and DISTRIBUTOR_PAYMENT_MAX_WORKING_DAYS are renamed MERCHANT_PAYOUT_MAX_DAYS and DISTRIBUTOR_PAYMENT_MAX_DAYS (still 1). The operating model and docs/spec (players, model, stack, payouts flow) say the same.

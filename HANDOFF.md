@@ -13,11 +13,13 @@
   - revenue: supply chain view, managed campaigns, sales lift studies, ARCON and FCCPC filing.
   - players, services, partners, stack: store-level prices for brands where the merchant
     agrees, POS terminal adapters in Payments, Abuja counsel and print, hiring pool in Nigeria.
+- Payouts now run daily, including weekends and holidays; the mock pays on the next calendar day.
 
 ## Decisions
 - Section titles and order follow each file's Source line; model.md's Source line now lists the
   four new sections.
 - New launch parameters are not yet in params.ts; the tasks that use them add them (BACKLOG).
+- No holiday calendar is needed for payouts; reconciliation breaks remain a working-day task.
 
 ## Open issues
 - None from the refresh. MTN Cloud remains in its Lagos region; that is the data centre.

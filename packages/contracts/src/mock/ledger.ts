@@ -3,7 +3,7 @@ import {
   POINT_VALUE_KOBO,
   REWARDS_FEE_BPS,
 } from '../../../config/params.js';
-import { lagosDate, nextWorkingDay } from './fixtures.js';
+import { lagosDate, nextDay } from './fixtures.js';
 import {
   error,
   ok,
@@ -141,7 +141,7 @@ function today(
     id: `payout-${date}`,
     storeId,
     forDate: date,
-    payOn: nextWorkingDay(date),
+    payOn: nextDay(date),
     lines: shown,
     netKobo: shown.reduce((sum, l) => sum + l.amountKobo, 0),
     status: 'building',
