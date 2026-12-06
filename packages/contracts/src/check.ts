@@ -2,6 +2,7 @@
 // every mock response matches the contract.
 export type Schema = {
   $ref?: string;
+  oneOf?: Schema[];
   type?: string | string[];
   enum?: unknown[];
   required?: string[];
@@ -35,6 +36,16 @@ export function problems(
     const target = root.components.schemas[name];
     if (!target) return [`${path}: unknown schema ${schema.$ref}`];
     return problems(value, target, root, path);
+  }
+  if (schema.oneOf) {
+    const passing = schema.oneOf.filter(
+      (option) => problems(value, option, root, path).length === 0,
+    );
+    return passing.length === 1
+      ? []
+      : [
+          `${path}: matches ${passing.length} of the oneOf options, not exactly 1`,
+        ];
   }
   const found: string[] = [];
   const actual = typeOf(value);

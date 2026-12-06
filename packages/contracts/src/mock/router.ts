@@ -1,40 +1,19 @@
 import { OFFER_CONFIRMATION_EXPIRY_DAYS } from '../../../config/params.js';
 import contract from '../../openapi.json' with { type: 'json' };
-import type { components } from '../schema.js';
-import { seed, type Seed } from './fixtures.js';
-
-type S = components['schemas'];
-type Reply = { status: number; body: unknown };
-interface Context {
-  params: Record<string, string>;
-  query: URLSearchParams;
-  body: unknown;
-  state: Seed;
-  now: Date;
-}
-type Handler = (ctx: Context) => Reply;
+import { seed } from './fixtures.js';
+import {
+  error,
+  ok,
+  page,
+  type Handler,
+  type Reply,
+  type S,
+  type User,
+} from './reply.js';
+import { salesHandlers } from './sales.js';
 
 const DAY_MS = 86_400_000;
 const WRITE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
-
-const error = (status: number, code: string, message: string): Reply => ({
-  status,
-  body: { error: code, message },
-});
-const ok = (body: unknown): Reply => ({ status: 200, body });
-
-function page<T>(
-  items: T[],
-  query: URLSearchParams,
-): { items: T[]; nextCursor: string | null } {
-  const start = Number(query.get('cursor') ?? '0');
-  const limit = Math.min(100, Math.max(1, Number(query.get('limit') ?? '50')));
-  const slice = items.slice(start, start + limit);
-  return {
-    items: slice,
-    nextCursor: start + limit < items.length ? String(start + limit) : null,
-  };
-}
 
 function matches(product: S['Product'], words: string | null): boolean {
   if (!words) return true;
@@ -46,11 +25,19 @@ function matches(product: S['Product'], words: string | null): boolean {
     .every((w) => text.includes(w));
 }
 
+// The shopper record also holds mock-only fields (points, PIN); only contract fields go out.
+function publicMe(shopper: S['Me']): S['Me'] {
+  const { id, phone, name, roles, language, storeIds } = shopper;
+  return { id, phone, name, roles, language, storeIds };
+}
+
 // One handler per operationId in openapi.json. A test fails if any operation lacks one.
 export const handlers: Record<string, Handler> = {
-  getMe: ({ state }) => ok(state.me),
+  ...salesHandlers,
+  getMe: ({ state, user }) =>
+    ok(user === 'shopper' ? publicMe(state.shopper) : state.me),
 
-  setMyLanguage: ({ state, body }) => {
+  setMyLanguage: ({ state, body, user }) => {
     const language = (body as { language?: unknown } | null)?.language;
     if (
       typeof language !== 'string' ||
@@ -62,8 +49,9 @@ export const handlers: Record<string, Handler> = {
         'language must be a pack code such as en or ha',
       );
     }
-    state.me.language = language;
-    return ok(state.me);
+    const me = user === 'shopper' ? state.shopper : state.me;
+    me.language = language;
+    return ok(user === 'shopper' ? publicMe(state.shopper) : me);
   },
 
   getStore: ({ state, params }) => {
@@ -129,9 +117,12 @@ export const routes: Route[] = Object.entries(contract.paths).flatMap(
 export interface MockOptions {
   now?: () => Date;
   signedIn?: boolean;
+  user?: User;
 }
 
-// A fetch function that answers from the contract and sample data, with no server. Each call
+// A fetch function that answers from the contract and sample data, with no server.
+// The bearer token picks the user: mock-merchant (Alhaji Musa Stores) or mock-shopper (Aisha),
+// so a merchant app and a shopper app can share one mock and see each other's actions. Each call
 // to createMockFetch starts from fresh data. Writes need an Idempotency-Key, as at the gateway:
 // a repeated key returns the first reply, and a reused key with a different request is refused.
 export function createMockFetch(options: MockOptions = {}): typeof fetch {
@@ -161,6 +152,13 @@ export function createMockFetch(options: MockOptions = {}): typeof fetch {
       route.names.map((name, i) => [name, values[i]]),
     );
     const text = WRITE_METHODS.has(method) ? await request.text() : '';
+    const token = request.headers.get('Authorization')?.replace(/^Bearer /, '');
+    const user: User =
+      token === 'mock-shopper'
+        ? 'shopper'
+        : token === 'mock-merchant'
+          ? 'merchant'
+          : (options.user ?? 'merchant');
     const run = () => {
       let body: unknown = null;
       try {
@@ -174,6 +172,7 @@ export function createMockFetch(options: MockOptions = {}): typeof fetch {
         body,
         state,
         now: now(),
+        user,
       });
     };
     if (!WRITE_METHODS.has(method)) return run();

@@ -22,9 +22,31 @@ on writes: a missing key is refused, a repeated key returns the first reply, and
 a different request returns 409. `pnpm --filter @chappi/contracts mock` serves the same mock over
 HTTP on port 4010 (`MOCK_API_PORT`).
 
+The bearer token picks who is calling: `mock-merchant` is Musa Abdullahi of Alhaji Musa Stores
+and `mock-shopper` is Aisha Bello, so a merchant app and a shopper app can share one mock and
+see each other's actions (a sale made at the till, then claimed by the shopper). With no token
+the mock uses `MockOptions.user`, which defaults to the merchant.
+
+Sample credentials work only in the mock: Aisha's transaction PIN is `1357` and every phone code
+is `246810`. She starts with 2,450 points.
+
 Sample data lives in `src/mock/fixtures.ts`: Alhaji Musa Stores in Nyanya (Abuja), Barka
 Provisions in Kawo (Kaduna) and Dala Mini Mart in Sabon Gari (Kano), with invented products whose
 barcodes sit in the GS1 restricted range, so they can never match a real product.
+
+## Routes so far
+
+- Identity: `GET /v1/me`, `PUT /v1/me/language`.
+- Offers and stock: `GET /v1/stores/{storeId}`, `GET /v1/stores/{storeId}/offers`.
+- Catalogue: `GET /v1/catalogue/products`.
+- Verification: `POST` and `GET /v1/stores/{storeId}/sales`, `GET /v1/sales/{saleId}`,
+  `POST /v1/sales/{saleId}/phone-code` and `/confirm`, `POST /v1/sale-claims` (scan to earn, or
+  pay with points after a PIN or fingerprint approval).
+- Ledger: `GET /v1/me/points`.
+
+The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
+`SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after
+`TRANSACTION_PIN_MAX_ATTEMPTS` wrong tries, and a point is worth `POINT_VALUE_KOBO`.
 
 ## Adding a route
 

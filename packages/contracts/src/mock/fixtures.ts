@@ -8,8 +8,20 @@ type S = components['schemas'];
 // match a real product.
 const DAY_MS = 86_400_000;
 
+// Sample shopper credentials for the mock only: PIN 1357, and every phone code is 246810.
+export const SAMPLE_SHOPPER_PIN = '1357';
+export const SAMPLE_PHONE_CODE = '246810';
+
 export interface Seed {
   me: S['Me'];
+  shopper: S['Me'] & {
+    points: number;
+    pin: string;
+    failedPins: number;
+    lockedUntil: number;
+  };
+  sales: S['Sale'][];
+  phoneCodes: Map<string, string>;
   stores: S['Store'][];
   products: S['Product'][];
   offers: S['Offer'][];
@@ -162,6 +174,20 @@ export function seed(now: Date): Seed {
       language: null,
       storeIds: ['st-alhaji-musa'],
     },
+    shopper: {
+      id: 'u-aisha',
+      phone: '+2348030000002',
+      name: 'Aisha Bello',
+      roles: ['shopper'],
+      language: null,
+      storeIds: [],
+      points: 2450,
+      pin: SAMPLE_SHOPPER_PIN,
+      failedPins: 0,
+      lockedUntil: 0,
+    },
+    sales: [],
+    phoneCodes: new Map(),
     stores: structuredClone(SAMPLE_STORES),
     products: structuredClone(SAMPLE_PRODUCTS),
     offers,

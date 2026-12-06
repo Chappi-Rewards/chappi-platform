@@ -9,7 +9,9 @@
   "tags": [
     { "name": "Identity", "description": "Users, roles and preferences." },
     { "name": "Offers and stock", "description": "Stores and each store's prices and stock." },
-    { "name": "Catalogue", "description": "The master product catalogue." }
+    { "name": "Catalogue", "description": "The master product catalogue." },
+    { "name": "Verification", "description": "Sales and their proof." },
+    { "name": "Ledger", "description": "Points, wallets and statements." }
   ],
   "paths": {
     "/v1/me": {
@@ -88,6 +90,146 @@
           "401": { "$ref": "#/components/responses/Unauthorised" }
         }
       }
+    },
+    "/v1/stores/{storeId}/sales": {
+      "post": {
+        "tags": ["Verification"],
+        "operationId": "createSale",
+        "summary": "Record a sale at the till and get its sale QR",
+        "description": "A sale made offline is sent later with the same clientSaleId; the server records it once.",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}, {"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewSale"}}}},
+        "responses": {
+          "201": {
+            "description": "The sale, with its QR",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Sale"}}}
+          },
+          "200": {
+            "description": "The sale already recorded for this clientSaleId",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Sale"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      },
+      "get": {
+        "tags": ["Verification"],
+        "operationId": "listStoreSales",
+        "summary": "A store's sales, newest first",
+        "parameters": [
+          {"$ref": "#/components/parameters/StoreId"},
+          {"$ref": "#/components/parameters/Cursor"},
+          {"$ref": "#/components/parameters/Limit"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SalePage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/sales/{saleId}": {
+      "get": {
+        "tags": ["Verification"],
+        "operationId": "getSale",
+        "summary": "One sale; the till checks it until it is verified",
+        "parameters": [{"name": "saleId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Sale"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/sales/{saleId}/phone-code": {
+      "post": {
+        "tags": ["Verification"],
+        "operationId": "sendSalePhoneCode",
+        "summary": "Send a one-time code to a shopper without the app",
+        "parameters": [
+          {"name": "saleId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PhoneCodeRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PhoneCodeSent"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/sales/{saleId}/phone-code/confirm": {
+      "post": {
+        "tags": ["Verification"],
+        "operationId": "confirmSalePhoneCode",
+        "summary": "Confirm the code the shopper read back; the sale becomes verified",
+        "parameters": [
+          {"name": "saleId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PhoneCodeConfirm"}}}
+        },
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Sale"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/sale-claims": {
+      "post": {
+        "tags": ["Verification"],
+        "operationId": "claimSale",
+        "summary": "The shopper scans a sale QR to earn points, or to pay with points",
+        "description": "Paying with points needs the shopper's approval by transaction PIN or fingerprint.",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SaleClaim"}}}},
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Sale"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"},
+          "410": {"$ref": "#/components/responses/Gone"},
+          "423": {"$ref": "#/components/responses/Locked"}
+        }
+      }
+    },
+    "/v1/me/points": {
+      "get": {
+        "tags": ["Ledger"],
+        "operationId": "getMyPoints",
+        "summary": "The shopper's points balance",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PointsBalance"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
     }
   },
   "components": {
@@ -106,7 +248,20 @@
     "responses": {
       "BadRequest": { "description": "The request is not valid", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
       "Unauthorised": { "description": "Not signed in", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
-      "NotFound": { "description": "No such record", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+      "NotFound": { "description": "No such record", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Forbidden": {
+        "description": "Signed in, but not allowed",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      },
+      "Conflict": {
+        "description": "The record is not in a state that allows this",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      },
+      "Gone": {"description": "Expired", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+      "Locked": {
+        "description": "Locked after too many wrong attempts",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      }
     },
     "schemas": {
       "Id": { "type": "string", "minLength": 1, "maxLength": 64 },
@@ -199,6 +354,126 @@
           "items": { "type": "array", "items": { "$ref": "#/components/schemas/Offer" } },
           "nextCursor": { "type": ["string", "null"] }
         }
+      },
+      "NewSaleLine": {
+        "type": "object",
+        "required": ["productId", "quantity"],
+        "properties": {
+          "productId": {"$ref": "#/components/schemas/Id"},
+          "quantity": {"type": "integer", "minimum": 1, "maximum": 999}
+        }
+      },
+      "NewSale": {
+        "type": "object",
+        "required": ["clientSaleId", "lines"],
+        "properties": {
+          "clientSaleId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64,
+            "description": "Made on the phone, so a sale synced twice is recorded once"
+          },
+          "lines": {"type": "array", "items": {"$ref": "#/components/schemas/NewSaleLine"}},
+          "recordedAt": {"$ref": "#/components/schemas/Timestamp", "description": "When the sale happened, for sales made offline"}
+        }
+      },
+      "SaleLine": {
+        "type": "object",
+        "required": ["productId", "name", "quantity", "unitPriceKobo", "lineTotalKobo"],
+        "properties": {
+          "productId": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "quantity": {"type": "integer", "minimum": 1},
+          "unitPriceKobo": {"$ref": "#/components/schemas/Kobo"},
+          "lineTotalKobo": {"$ref": "#/components/schemas/Kobo"}
+        }
+      },
+      "SaleQr": {
+        "type": "object",
+        "required": ["token", "expiresAt"],
+        "properties": {
+          "token": {"type": "string", "description": "Signed and single use"},
+          "expiresAt": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "Sale": {
+        "type": "object",
+        "required": [
+          "id",
+          "clientSaleId",
+          "storeId",
+          "lines",
+          "totalKobo",
+          "status",
+          "verification",
+          "qr",
+          "shopperId",
+          "pointsEarned",
+          "pointsRedeemed",
+          "redeemedKobo",
+          "amountDueKobo",
+          "recordedAt"
+        ],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "clientSaleId": {"type": "string"},
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "lines": {"type": "array", "items": {"$ref": "#/components/schemas/SaleLine"}},
+          "totalKobo": {"$ref": "#/components/schemas/Kobo"},
+          "status": {"type": "string", "enum": ["pending", "verified", "unverified", "flagged"]},
+          "verification": {"type": ["string", "null"], "enum": ["qr", "phone_code", null]},
+          "qr": {"oneOf": [{"$ref": "#/components/schemas/SaleQr"}, {"type": "null"}]},
+          "shopperId": {"type": ["string", "null"]},
+          "pointsEarned": {"type": "integer", "minimum": 0, "description": "Points the shopper earns once the sale is verified"},
+          "pointsRedeemed": {"type": "integer", "minimum": 0},
+          "redeemedKobo": {"$ref": "#/components/schemas/Kobo"},
+          "amountDueKobo": {"$ref": "#/components/schemas/Kobo", "description": "What the shopper still pays after points"},
+          "recordedAt": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "SalePage": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/Sale"}},
+          "nextCursor": {"type": ["string", "null"]}
+        }
+      },
+      "PhoneCodeRequest": {
+        "type": "object",
+        "required": ["phone"],
+        "properties": {"phone": {"type": "string", "pattern": "^\\+234[0-9]{10}$"}}
+      },
+      "PhoneCodeSent": {
+        "type": "object",
+        "required": ["sentTo", "expiresAt"],
+        "properties": {
+          "sentTo": {"type": "string", "description": "The number with its middle hidden"},
+          "expiresAt": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "PhoneCodeConfirm": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string", "pattern": "^[0-9]{4,8}$"}}},
+      "Approval": {
+        "type": "object",
+        "required": ["method"],
+        "properties": {
+          "method": {"type": "string", "enum": ["pin", "fingerprint"]},
+          "pin": {"type": "string", "pattern": "^[0-9]{4}$", "description": "Required when method is pin"}
+        }
+      },
+      "SaleClaim": {
+        "type": "object",
+        "required": ["token", "payWithPoints"],
+        "properties": {
+          "token": {"type": "string"},
+          "payWithPoints": {"type": "boolean"},
+          "approval": {"$ref": "#/components/schemas/Approval"}
+        }
+      },
+      "PointsBalance": {
+        "type": "object",
+        "required": ["points", "valueKobo"],
+        "properties": {"points": {"type": "integer", "minimum": 0}, "valueKobo": {"$ref": "#/components/schemas/Kobo"}}
       }
     }
   }
