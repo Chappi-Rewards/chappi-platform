@@ -77,6 +77,15 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   Launch needs the FCCPC certificate and moves the budget and `CAMPAIGN_SETUP_FEE_KOBO` out of the
   brand wallet; ending returns what is unspent. Sunrise Beverages owns Sunrise Malt and starts
   with ₦6,370,400 in its wallet. The mock runs points on purchase campaigns.
+- Campaign rewards: `GET /v1/stores/{storeId}/campaigns`, `POST .../campaigns/{campaignId}/join`,
+  `GET /v1/campaigns/{campaignId}/results` and `GET /v1/offers`. Matched stores (product in stock,
+  outside the `CAMPAIGN_HOLDOUT_BPS` holdout) join in one tap. Each verified sale or handed-over
+  order then earns brand points per unit, up to `CAMPAIGN_PRODUCT_SHOPPER_DAILY_UNITS` and
+  `CAMPAIGN_PRODUCT_SHOPPER_WEEKLY_UNITS` per shopper and product; the store's bonus is held for
+  `BONUS_HOLD_DAYS`; the brand pays `VERIFIED_BUYER_FEE_KOBO` once per shopper per campaign per day;
+  a campaign that cannot cover the next reward stops and returns the rest. Results withhold any
+  figure drawn from fewer than `PRIVACY_AGGREGATE_MIN_SHOPPERS` shoppers; spend always shows and
+  always equals rewards, bonuses and buyer fees.
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after

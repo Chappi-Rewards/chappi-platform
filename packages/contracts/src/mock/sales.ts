@@ -5,6 +5,7 @@ import {
   TRANSACTION_PIN_MAX_ATTEMPTS,
 } from '../../../config/params.js';
 import { SAMPLE_PHONE_CODE } from './fixtures.js';
+import { applyCampaigns } from './rewards.js';
 import {
   error,
   ok,
@@ -51,6 +52,7 @@ function verify(
   }
   if (shopperId === ctx.state.shopper.id)
     ctx.state.shopper.points += sale.pointsEarned;
+  applyCampaigns(ctx, sale);
 }
 
 function masked(phone: string): string {
@@ -149,6 +151,7 @@ export const salesHandlers: Record<string, Handler> = {
       },
       shopperId: null,
       pointsEarned: Math.floor((totalKobo * rate) / 10_000 / POINT_VALUE_KOBO),
+      brandPointsEarned: 0,
       pointsRedeemed: 0,
       redeemedKobo: 0,
       amountDueKobo: totalKobo,

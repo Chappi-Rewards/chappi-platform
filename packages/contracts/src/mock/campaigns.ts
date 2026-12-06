@@ -25,6 +25,7 @@ export interface BrandState {
   id: string;
   name: string;
   productIds: string[];
+  lastHoldout: string[];
   wallet: {
     bankName: string;
     accountNumber: string;
@@ -38,6 +39,7 @@ export function sampleBrand(): BrandState {
     id: 'br-sunrise',
     name: 'Sunrise Beverages',
     productIds: ['p-malt'],
+    lastHoldout: [],
     wallet: {
       bankName: 'Sterling Bank',
       accountNumber: '0581234567',
@@ -88,7 +90,7 @@ export function forecast(
 const unspent = (c: Campaign) => c.budgetKobo - c.spentKobo;
 
 // Dates decide whether a scheduled campaign is live, or a running one has ended.
-function settle(ctx: Context, c: Campaign): Campaign {
+export function settleCampaign(ctx: Context, c: Campaign): Campaign {
   const today = lagosDate(ctx.now);
   if (c.status === 'scheduled' && c.startsOn <= today) c.status = 'live';
   if (
@@ -126,7 +128,7 @@ function brandAction(
   if (refused) return refused;
   const c = ctx.state.campaigns.find((x) => x.id === ctx.params.campaignId);
   if (!c) return error(404, 'not_found', 'No such campaign');
-  settle(ctx, c);
+  settleCampaign(ctx, c);
   if (!allowed.includes(c.status))
     return error(409, `campaign_${c.status}`, `The campaign is ${c.status}`);
   return act(c) ?? ok(c);
@@ -210,7 +212,7 @@ export const campaignHandlers: Record<string, Handler> = {
     const existing = ctx.state.campaigns.find(
       (c) => c.clientCampaignId === input?.clientCampaignId,
     );
-    if (existing) return ok(settle(ctx, existing));
+    if (existing) return ok(settleCampaign(ctx, existing));
     const invalid = validate(ctx, input);
     if (invalid) return invalid;
     const f = forecast(ctx, input!);
@@ -259,14 +261,16 @@ export const campaignHandlers: Record<string, Handler> = {
     const refused = brandOnly(ctx);
     if (refused) return refused;
     return ok({
-      items: [...ctx.state.campaigns].reverse().map((c) => settle(ctx, c)),
+      items: [...ctx.state.campaigns]
+        .reverse()
+        .map((c) => settleCampaign(ctx, c)),
     });
   },
 
   getCampaign: (ctx) => {
     const c = ctx.state.campaigns.find((x) => x.id === ctx.params.campaignId);
     return c && ctx.user === 'brand'
-      ? ok(settle(ctx, c))
+      ? ok(settleCampaign(ctx, c))
       : error(404, 'not_found', 'No such campaign');
   },
 
@@ -303,7 +307,7 @@ export const campaignHandlers: Record<string, Handler> = {
       }
       wallet.balanceKobo -= c.budgetKobo + c.setupFeeKobo;
       c.status = 'scheduled';
-      settle(ctx, c);
+      settleCampaign(ctx, c);
       return null;
     }),
 
@@ -335,7 +339,7 @@ export const campaignHandlers: Record<string, Handler> = {
     if (refused) return refused;
     const { id, wallet } = ctx.state.brand;
     const committedKobo = ctx.state.campaigns
-      .map((c) => settle(ctx, c))
+      .map((c) => settleCampaign(ctx, c))
       .filter(
         (c) =>
           c.status === 'scheduled' ||

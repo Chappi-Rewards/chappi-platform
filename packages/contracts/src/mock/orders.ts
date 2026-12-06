@@ -3,6 +3,7 @@ import {
   ORDER_ACCEPTANCE_MINUTES,
   POINT_VALUE_KOBO,
 } from '../../../config/params.js';
+import { applyCampaigns } from './rewards.js';
 import {
   error,
   ok,
@@ -252,12 +253,14 @@ export const ordersHandlers: Record<string, Handler> = {
         qr: null,
         shopperId: order.shopperId,
         pointsEarned: order.pointsEarned,
+        brandPointsEarned: 0,
         pointsRedeemed: 0,
         redeemedKobo: 0,
         amountDueKobo: order.totalKobo,
         recordedAt: ctx.now.toISOString(),
       };
       ctx.state.sales.push(sale);
+      applyCampaigns(ctx, sale);
       ctx.state.shopper.points += order.pointsEarned;
       order.saleId = sale.id;
       order.status = 'handed_over';

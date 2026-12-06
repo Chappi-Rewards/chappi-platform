@@ -981,6 +981,76 @@
           "403": {"$ref": "#/components/responses/Forbidden"}
         }
       }
+    },
+    "/v1/stores/{storeId}/campaigns": {
+      "get": {
+        "tags": ["Campaigns"],
+        "operationId": "listStoreCampaigns",
+        "summary": "Campaigns the store is matched to, with what it earns",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StoreCampaignList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/stores/{storeId}/campaigns/{campaignId}/join": {
+      "post": {
+        "tags": ["Campaigns"],
+        "operationId": "joinCampaign",
+        "summary": "The store joins a campaign in one tap",
+        "parameters": [
+          {"$ref": "#/components/parameters/StoreId"},
+          {"name": "campaignId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StoreCampaign"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/campaigns/{campaignId}/results": {
+      "get": {
+        "tags": ["Campaigns"],
+        "operationId": "getCampaignResults",
+        "summary": "What the brand's money bought, within the privacy minimum",
+        "description": "Any figure drawn from fewer than PRIVACY_AGGREGATE_MIN_SHOPPERS shoppers is withheld: its numbers are null and suppressed is true. Spend is always shown.",
+        "parameters": [{"name": "campaignId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CampaignResults"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/offers": {
+      "get": {
+        "tags": ["Campaigns"],
+        "operationId": "listShopperOffers",
+        "summary": "Live brand offers and the stores giving them",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShopperOfferList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"}
+        }
+      }
     }
   },
   "components": {
@@ -1160,6 +1230,7 @@
           "qr",
           "shopperId",
           "pointsEarned",
+          "brandPointsEarned",
           "pointsRedeemed",
           "redeemedKobo",
           "amountDueKobo",
@@ -1176,6 +1247,7 @@
           "qr": {"oneOf": [{"$ref": "#/components/schemas/SaleQr"}, {"type": "null"}]},
           "shopperId": {"type": ["string", "null"]},
           "pointsEarned": {"type": "integer", "minimum": 0, "description": "Points the shopper earns once the sale is verified, on the part not paid with points"},
+          "brandPointsEarned": {"type": "integer", "minimum": 0, "description": "Brand-funded campaign points, added when the sale is verified"},
           "pointsRedeemed": {"type": "integer", "minimum": 0},
           "redeemedKobo": {"$ref": "#/components/schemas/Kobo"},
           "amountDueKobo": {"$ref": "#/components/schemas/Kobo", "description": "What the shopper still pays after points"},
@@ -1867,6 +1939,130 @@
             "description": "Budget still unspent in scheduled, live and paused campaigns"
           }
         }
+      },
+      "StoreCampaign": {
+        "type": "object",
+        "required": [
+          "campaignId",
+          "brandName",
+          "name",
+          "productIds",
+          "startsOn",
+          "endsOn",
+          "status",
+          "shopperPointsPerUnit",
+          "merchantBonusPerUnitKobo",
+          "joined",
+          "unitsSold",
+          "bonusEarnedKobo",
+          "bonusHeldKobo"
+        ],
+        "properties": {
+          "campaignId": {"$ref": "#/components/schemas/Id"},
+          "brandName": {"type": "string"},
+          "name": {"type": "string"},
+          "productIds": {"type": "array", "items": {"$ref": "#/components/schemas/Id"}},
+          "startsOn": {"type": "string", "format": "date"},
+          "endsOn": {"type": "string", "format": "date"},
+          "status": {"type": "string", "enum": ["scheduled", "live", "paused", "ended", "exhausted"]},
+          "shopperPointsPerUnit": {"type": "integer", "minimum": 0},
+          "merchantBonusPerUnitKobo": {"$ref": "#/components/schemas/Kobo"},
+          "joined": {"type": "boolean"},
+          "unitsSold": {"type": "integer", "minimum": 0},
+          "bonusEarnedKobo": {"$ref": "#/components/schemas/Kobo"},
+          "bonusHeldKobo": {"$ref": "#/components/schemas/Kobo", "description": "Bonus still in its hold before it joins a payout"}
+        }
+      },
+      "StoreCampaignList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/StoreCampaign"}}}
+      },
+      "ResultsGroup": {
+        "type": "object",
+        "required": ["shoppers", "suppressed", "verifiedUnits", "buyerDays"],
+        "properties": {
+          "shoppers": {"type": ["integer", "null"]},
+          "suppressed": {"type": "boolean"},
+          "verifiedUnits": {"type": ["integer", "null"]},
+          "buyerDays": {"type": ["integer", "null"]}
+        }
+      },
+      "ResultsDay": {
+        "type": "object",
+        "required": ["shoppers", "suppressed", "verifiedUnits", "buyerDays", "date"],
+        "properties": {
+          "shoppers": {"type": ["integer", "null"]},
+          "suppressed": {"type": "boolean"},
+          "verifiedUnits": {"type": ["integer", "null"]},
+          "buyerDays": {"type": ["integer", "null"]},
+          "date": {"type": "string", "format": "date"}
+        }
+      },
+      "ResultsArea": {
+        "type": "object",
+        "required": ["shoppers", "suppressed", "verifiedUnits", "buyerDays", "city", "area"],
+        "properties": {
+          "shoppers": {"type": ["integer", "null"]},
+          "suppressed": {"type": "boolean"},
+          "verifiedUnits": {"type": ["integer", "null"]},
+          "buyerDays": {"type": ["integer", "null"]},
+          "city": {"$ref": "#/components/schemas/City"},
+          "area": {"type": "string"}
+        }
+      },
+      "CampaignResults": {
+        "type": "object",
+        "required": [
+          "campaignId",
+          "minimumShoppers",
+          "total",
+          "newShoppers",
+          "repeatShoppers",
+          "byDay",
+          "byArea",
+          "storesJoined",
+          "shopperRewardsKobo",
+          "merchantBonusesKobo",
+          "buyerFeesKobo",
+          "spentKobo",
+          "remainingKobo",
+          "costPerBuyerDayKobo"
+        ],
+        "properties": {
+          "campaignId": {"$ref": "#/components/schemas/Id"},
+          "minimumShoppers": {"type": "integer"},
+          "total": {"$ref": "#/components/schemas/ResultsGroup"},
+          "newShoppers": {"type": ["integer", "null"]},
+          "repeatShoppers": {"type": ["integer", "null"]},
+          "byDay": {"type": "array", "items": {"$ref": "#/components/schemas/ResultsDay"}},
+          "byArea": {"type": "array", "items": {"$ref": "#/components/schemas/ResultsArea"}},
+          "storesJoined": {"type": "integer", "minimum": 0},
+          "shopperRewardsKobo": {"$ref": "#/components/schemas/Kobo"},
+          "merchantBonusesKobo": {"$ref": "#/components/schemas/Kobo"},
+          "buyerFeesKobo": {"$ref": "#/components/schemas/Kobo"},
+          "spentKobo": {"$ref": "#/components/schemas/Kobo"},
+          "remainingKobo": {"$ref": "#/components/schemas/Kobo"},
+          "costPerBuyerDayKobo": {"type": ["integer", "null"], "description": "Withheld with the totals below the privacy minimum"}
+        }
+      },
+      "ShopperOffer": {
+        "type": "object",
+        "required": ["campaignId", "brandName", "name", "product", "shopperPointsPerUnit", "endsOn", "storeIds"],
+        "properties": {
+          "campaignId": {"$ref": "#/components/schemas/Id"},
+          "brandName": {"type": "string"},
+          "name": {"type": "string"},
+          "product": {"$ref": "#/components/schemas/Product"},
+          "shopperPointsPerUnit": {"type": "integer", "minimum": 0},
+          "endsOn": {"type": "string", "format": "date"},
+          "storeIds": {"type": "array", "items": {"$ref": "#/components/schemas/Id"}}
+        }
+      },
+      "ShopperOfferList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/ShopperOffer"}}}
       }
     }
   }

@@ -16,6 +16,7 @@ import { creditHandlers } from './credit.js';
 import { ledgerHandlers } from './ledger.js';
 import { ordersHandlers } from './orders.js';
 import { restockHandlers } from './restock.js';
+import { rewardsHandlers } from './rewards.js';
 import { salesHandlers } from './sales.js';
 
 const DAY_MS = 86_400_000;
@@ -60,6 +61,7 @@ export const handlers: Record<string, Handler> = {
   ...billsHandlers,
   ...creditHandlers,
   ...campaignHandlers,
+  ...rewardsHandlers,
   getMe: ({ state, user }) => ok(publicMe(recordOf(state, user))),
 
   setMyLanguage: ({ state, body, user }) => {
