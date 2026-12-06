@@ -1,0 +1,31 @@
+{
+  "meta": { "code": "en", "name": "English", "locale": "en-NG" },
+  "strings": {
+    "action.back": "Back",
+    "action.cancel": "Cancel",
+    "action.close": "Close",
+    "action.confirm": "Confirm",
+    "action.continue": "Continue",
+    "action.done": "Done",
+    "action.retry": "Try again",
+    "action.save": "Save",
+    "action.search": "Search",
+    "action.seeAll": "See all",
+    "state.loading": "Loading",
+    "state.empty": "Nothing here yet",
+    "state.error": "Something went wrong. Your data is safe.",
+    "state.offline": "You are offline. We will send this when your data returns.",
+    "state.queued": { "one": "{count} item waiting to sync", "other": "{count} items waiting to sync" },
+    "state.synced": "Everything is up to date",
+    "state.syncing": "Syncing",
+    "settings.language": "Language",
+    "settings.languageHint": "Choose the language for this app. It follows your account to any phone you sign in on.",
+    "settings.languageChanged": "Language changed to {language}",
+    "points.count": { "one": "{count} point", "other": "{count} points" },
+    "money.due": "{amount} due",
+    "time.today": "Today",
+    "time.yesterday": "Yesterday",
+    "help.whatsapp": "Chat on WhatsApp",
+    "help.call": "Call us"
+  }
+}
