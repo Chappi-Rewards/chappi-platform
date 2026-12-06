@@ -6,3 +6,4 @@ Params: add photo upload limits (longest edge in pixels, JPEG quality) to docs/s
 Mock API: hide a store's offers after MISSED_ORDER_CONFIRMATIONS_BEFORE_HIDE orders go unaccepted, until it counts stock (U00-4c).
 Ledger: a public holiday calendar for Nigeria, so payouts skip holidays as well as weekends (U00-4e).
 Params: the store's commission on bills and airtime it sells, from the aggregator agreement, so payouts can show it (U00-4f).
+Params: add the launch parameters new in docs/spec/params.md (Chappi Partner Store qualification and standard, growth credit limits, campaign holdout, placement attribution window) to params.ts with tests, in the credit and campaign tasks that use them.

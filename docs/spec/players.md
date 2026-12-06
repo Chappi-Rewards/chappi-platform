@@ -20,7 +20,7 @@ Each player is defined by how they actually work, the functions the platform mus
 
 **Functions.** Open a shop in under an hour: verify phone and BVN-linked bank account through the payment partner, pick a shop type, load the starter list of 200 products and set prices. Add products by scanning barcodes or photographing unbarcoded goods. Set price and stock, mark items out of stock. Record sales at the till and show a sale QR for the shopper to scan, or enter the shopper's phone number when they do not have the app. See demand from shoppers' lists for the products they stock. Accept, prepare and hand over pickup and delivery orders. Take payment by transfer to the shop's dedicated account. Sell bills and airtime. Reorder stock from the partner distributor in one tap from a low-stock alert. Join brand campaigns and see bonuses earned. See customers, repeat rates and send points offers to lapsed customers. See a daily and monthly statement of sales, fees, bonuses and payouts. Add staff with limited roles. Apply for credit through the finance partner.
 
-**Satisfied when.** Payouts arrive the next working day without fail. Every fee is shown before it is charged and the monthly total stays within the 2.5% cap. The app works offline and syncs without losing a sale. Support answers on WhatsApp within 15 minutes during trading hours.
+**Satisfied when.** Payouts arrive the next day, every day of the week including weekends and public holidays, without fail. Every fee is shown before it is charged and the monthly total stays within the 2.5% cap. The app works offline and syncs without losing a sale. Support answers on WhatsApp within 15 minutes during trading hours.
 
 ### Cashier and shop staff
 
@@ -42,7 +42,7 @@ Each player is defined by how they actually work, the functions the platform mus
 
 **How they operate.** Trade marketing and sales teams that plan promotions by quarter, report to finance on spend and want proof of what sold where. Often work through agencies.
 
-**Functions.** Sign in with company accounts and assign roles (admin, campaign manager, finance, agency). Claim products in the catalogue by barcode and manage official images and descriptions. See which stores list each product and at what prices, in aggregate. Build a campaign: products, type, rewards, areas, dates, budget, with a forecast of eligible stores and buyers. Upload the FCCPC certificate. Prefund and top up the wallet by bank transfer. Pause, extend and move budget between areas. See verified units and buyers by day, store and area, new against repeat buyers, cost per verified buyer and the fraud flag rate. Download invoices and results. Subscribe to monthly sell-out reports.
+**Functions.** Sign in with company accounts and assign roles (admin, campaign manager, finance, agency). Claim products in the catalogue by barcode and manage official images and descriptions. See which stores list each product and at what prices: by name where the merchant has joined the brand's campaign or agreed to share, otherwise as area totals. Build a campaign: products, type, rewards, areas, dates, budget, with a forecast of eligible stores and buyers. Upload the FCCPC certificate. Prefund and top up the wallet by bank transfer. Pause, extend and move budget between areas. See verified units and buyers by day, store and area, new against repeat buyers, cost per verified buyer and the fraud flag rate. Download invoices and results. Subscribe to monthly sell-out reports, or to the supply chain view: distributor territories (stock delivered against stock sold, days of cover, stock-outs, delivery time), agency display checks, and the brand's own sales rep territories.
 
 **Satisfied when.** Results update within 5 minutes of each verified sale. Every naira spent is traceable to a verified buyer, a store and a day. Invoices match wallet movements exactly.
 
@@ -52,7 +52,7 @@ Each player is defined by how they actually work, the functions the platform mus
 
 **Functions.** List the catalogue products it supplies, with prices and areas served. Receive routed restock orders from merchants, accept or decline, and set a delivery window. Mark dispatch and delivery; delivery is confirmed by the merchant in the app. See demand by product and area to plan routes. Receive payment through the payment partner. See the 1% routing fee on each statement.
 
-**Satisfied when.** Orders arrive with a confirmed shop location and payment status. Payment for delivered orders lands within one working day. The routing fee is charged only on delivered orders.
+**Satisfied when.** Orders arrive with a confirmed shop location and payment status. Payment for delivered orders lands within one day, any day of the week. The routing fee is charged only on delivered orders.
 
 ### Chappi operations
 

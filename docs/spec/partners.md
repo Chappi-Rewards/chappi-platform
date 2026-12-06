@@ -9,6 +9,7 @@ Each partner is reached through one adapter inside the service that owns the rel
 | Partner | Adapter in | Chappi sends | Chappi receives | Reconciled |
 | --- | --- | --- | --- | --- |
 | Sterling Bank on Peerless SeaBaas, wallet and financial partner | Payments | Merchant onboarding data, account creation, card checkouts, payout runs | Transfer notices, card results, payout confirmations, daily settlement file | Daily, ledger against settlement file; breaks cleared within one working day |
+| POS terminal providers, Moniepoint first (push-payment integration), others as they open their systems | Payments | Sale total and Chappi sale reference to the merchant's own terminal, using the link the merchant switched on in their Moniepoint account | Amount paid, payment method and terminal reference for each sale | Per sale, amount paid against the sale total. The money settles to the merchant at their terminal provider, not through Chappi. |
 | Bills and airtime aggregator | Bills and airtime | Purchase requests with reference, float top-ups | Purchase results, float balance | Daily, purchases against aggregator statement |
 | Finance partner | Credit rail | Consented sales history, payout deduction confirmations | Credit decisions, disbursements, repayment schedules | Weekly, repayments deducted against schedule |
 | Delivery partners | Orders | Pickup and drop-off points, package details, handover code | Rider assigned, status updates, proof of delivery | Weekly, completed jobs against invoices |
@@ -31,6 +32,7 @@ Every third party the operating model depends on, what each one does in the mode
 | Bills and airtime aggregator | [VTpass](https://vtpass.com/) | [Interswitch Quickteller](https://docs.interswitchgroup.com/docs/value-added-services), or the bank partner's bills service | Airtime, data, electricity and TV sold at the till, and points converted to airtime. Pays Chappi and the merchant a commission per sale. The float is funded from Chappi's account at the bank partner. | T13, live at launch |
 | Backup lenders | [Salad Africa](https://businessday.ng/companies/article/firms-partner-to-launch-first-of-its-kind-sme-financing-program-in-nigeria/) for merchant credit | [Zedvance](https://businessday.ng/?p=1099534) for Chappi Retail trade finance | Used only for credit Sterling declines or caps. Same rules as Sterling: lending from Chappi sales history, repayments from payouts, 1% referral fee to Chappi, nothing on Chappi's balance sheet. | Phase 2 and 3, if needed |
 | Corporate bank | The bank partner (Sterling Bank) | A second bank, for resilience | Chappi's operating accounts, payroll, the account Chappi's revenue settles into. Holding it at the same bank partner keeps settlement inside one bank. | Before T11 |
+| POS terminal integrations | Moniepoint, through its push-payment integration for terminals merchants already have | None needed: a merchant without a linked terminal sells exactly as before. OPay, PalmPay and bank terminals are added when they offer an integration. | Chappi for Business sends the sale total to the merchant's own terminal and receives the amount and method paid, so the sale is payment-confirmed. The merchant switches the link on from their own account. Money settles to the merchant at the terminal provider; Chappi holds none of it. No provider is exclusive, and no POS company is ever Chappi's money partner, because the largest also sells merchant sales software and would receive Chappi's data. Running Chappi for Business on Moniepoint's own Android terminal is a later pilot, not a dependency. | T11 adapter, T16 in the till |
 
 ### Supply
 
@@ -78,7 +80,7 @@ Keycloak, Unleash and OpenSearch run on Chappi's own infrastructure from open-so
 
 | Role | First choice | What they do in the model | Needed by |
 | --- | --- | --- | --- |
-| Corporate counsel | A Lagos commercial law firm | Partner contracts, merchant and brand terms, FCCPC campaign registrations, Chappi Stores leases. | Before T11 |
+| Corporate counsel | An Abuja commercial law firm | Partner contracts, merchant and brand terms, FCCPC campaign registrations, Chappi Stores leases. | Before T11 |
 | Data Protection Compliance Organisation | A DPCO licensed by the NDPC, such as [Templars](https://www.templars-law.com/app/uploads/2026/01/Client-Alert-Data-Protection-Compliance-in-Nigeria.pdf) | NDPC registration, the transfer basis for data hosted outside Nigeria, and the annual compliance audit return that [data controllers of major importance file through a licensed DPCO](https://www.mondaq.com/nigeria/data-protection/1736914/data-protection-compliance-in-nigeria-audit-return-obligations-for-2026). | Before launch |
 | Penetration testing | An independent security firm | Test before launch and every six months. | T23 |
 | External auditor and tax adviser | An audit firm with fintech clients | Annual accounts, VAT on fees, revenue recognition for points and campaign wallets. | Year 1 |
@@ -88,7 +90,7 @@ Keycloak, Unleash and OpenSearch run on Chappi's own infrastructure from open-so
 
 | Role | First choice | What they do in the model | Needed by |
 | --- | --- | --- | --- |
-| Print and signage | A Lagos print house | Till QR stands, shelf strips, door stickers, Chappi Stores signage, from the brand templates. | Before the 50-merchant pilot |
+| Print and signage | An Abuja print house, with local printers in Kaduna and Kano | Till QR stands, shelf strips, door stickers, Chappi Stores signage, from the brand templates. | Before the 50-merchant pilot |
 | Merchant devices (optional) | A phone financing partner | Low-cost Android phones on instalments for merchants without a suitable phone, repaid from payouts. | Phase 2 |
 
 ### Customers, not suppliers

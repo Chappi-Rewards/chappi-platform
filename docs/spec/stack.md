@@ -31,7 +31,7 @@ The platform is built on one data rule: a product exists once, and each store's 
 4. **Rewards ledger.** A double-entry ledger for points, bonuses and fees. Every point carries its funder (merchant or brand) and its expiry. The ledger balances to the funds held by the payment partner every day.
 5. **Campaign engine.** Matches campaigns to in-stock offers, applies caps, draws from the brand wallet per verified unit and per verified buyer each day, and stops a campaign when its wallet is empty.
 6. **Fraud engine.** Enforces the limits in the operating rules in real time, scores every store's claims against its own history and its neighbours, and queues flagged stores for a field visit.
-7. **Payouts engine.** Pays merchants the next working day for sales, and weekly for campaign bonuses after the 7-day hold, through the payment partner, with every fee shown before it is charged.
+7. **Payouts engine.** Pays merchants the next day for sales, every day of the week including weekends and public holidays, and weekly for campaign bonuses after the 7-day hold, through the payment partner, with every fee shown before it is charged.
 8. **Finance rail.** Sends each merchant's verified sales history, with consent, to the licensed finance partner, which makes and carries the credit. Chappi earns a referral fee and never lends from its own balance sheet. The same rail carries collections at the till and bills and airtime sales through licensed partners, and the offer engine routes restock orders for each catalogue product to its partner distributor.
 
 **Built for the shop floor.** The merchant app runs on a low-cost Android phone, caches the shop and syncs when data returns. The shopper's phone number is their loyalty card, customer record and order contact.
@@ -42,7 +42,7 @@ The full build specification, covering every player, channel, service, flow, par
 
 | Layer | Choice | Why |
 | --- | --- | --- |
-| Backend | TypeScript on Node.js LTS, NestJS modules | One language across backend and web, strict typing, a deep hiring pool in Lagos |
+| Backend | TypeScript on Node.js LTS, NestJS modules | One language across backend and web, strict typing, a deep hiring pool in Nigeria |
 | API | REST with OpenAPI 3.1; typed clients generated for every app; signed webhooks | Partners and apps work from one contract |
 | Main database | PostgreSQL 16 with PostGIS on MTN Cloud: two servers, Lagos AZ 1 and AZ 2, under Patroni, with synchronous replication, automatic failover and encrypted pgBackRest backups with point-in-time recovery to MTN Object Storage; one schema per service | Strong transactions for the ledger, location queries for nearby stock |
 | Cache and counters | Redis in the MTN Kubernetes cluster, short-lived data only | One-time codes, rate limits, sessions, buyer-day counting |

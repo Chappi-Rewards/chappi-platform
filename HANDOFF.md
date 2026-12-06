@@ -1,23 +1,26 @@
 # Handoff
 
 ## What changed
-- U00-4f: bills and airtime in the contract and mock, following the bills flow. Billers for
-  airtime, data, the three cities' electricity companies and TV, with their amount limits.
-- A shopper buys with points after a PIN or fingerprint approval; a store buys from its next
-  payout, shown as a `bill_purchases` line. A failed purchase is refunded at once.
-- Prepaid electricity returns a token. A resent clientPurchaseId returns the first purchase.
-- The PIN check is shared by sales and bills, so lockout counts across both.
+- docs/spec copied again, word for word, from the current operating model and its Platform
+  specification and Partner register tabs. Eleven files changed:
+  - flows/in-store-sale: a payment step (POS terminal link or matched transfer) is now step 5;
+    later steps renumber, and flows/online-order now continues from step 6, the fraud check.
+  - flows/credit: step 4, Chappi Partner Store qualification and growth credit.
+  - model: new sections on Partner Stores, brand marketing and agencies, the northern launch
+    and distributors as the logistics layer.
+  - params: Partner Store qualification and standard, growth credit, campaign holdout and
+    placement attribution window.
+  - revenue: supply chain view, managed campaigns, sales lift studies, ARCON and FCCPC filing.
+  - players, services, partners, stack: store-level prices for brands where the merchant
+    agrees, POS terminal adapters in Payments, Abuja counsel and print, hiring pool in Nigeria.
 
 ## Decisions
-- Credit moves out of this slice: docs/spec/flows/credit.md predates the operating model's
-  Partner Store and growth credit step, so the spec copy is refreshed first (next task), then
-  credit is built from it.
-- Chappi's 1% bills commission is recorded by Ledger; the store's own commission rate comes
-  from the aggregator and is not in params.ts yet (BACKLOG).
+- Section titles and order follow each file's Source line; model.md's Source line now lists the
+  four new sections.
+- New launch parameters are not yet in params.ts; the tasks that use them add them (BACKLOG).
 
 ## Open issues
-- docs/spec copies are behind the operating model (northern cities, distributors, languages,
-  credit). Refresh before the slices that depend on them.
+- None from the refresh. MTN Cloud remains in its Lagos region; that is the data centre.
 
 ## Next task
-- Review U00-4f; then refresh docs/spec from the operating model; then U00-4g credit.
+- Review; then U00-4g credit, built from flows/credit.md and the new params.

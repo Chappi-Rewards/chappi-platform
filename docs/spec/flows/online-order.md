@@ -12,5 +12,5 @@ Each flow names the service that acts at each step. Every step that changes a re
 2. Orders creates the order; Payments takes payment by transfer or card through the partner, held until delivery.
 3. Notifications alerts the merchant in the app and on WhatsApp; Orders cancels and refunds if not accepted in 10 minutes.
 4. For delivery, Orders books a delivery partner and issues a handover code. For pickup, the shopper shows the code.
-5. The code is confirmed at handover; Verification publishes sale.verified, and the sale continues from step 4 of flow 1.
+5. The code is confirmed at handover; Verification publishes sale.verified, and the sale continues from step 6 of flow 1, the fraud check.
 6. Ledger posts the 4% commission and releases the merchant's share to the next payout.
