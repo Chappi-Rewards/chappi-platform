@@ -37,6 +37,8 @@
     "time.yesterday": "Yesterday",
     "help.whatsapp": "Chat on WhatsApp",
     "help.call": "Call us",
-    "field.optional": "Optional"
+    "field.optional": "Optional",
+    "table.caption": "{count} rows",
+    "language.choose": "Choose a language"
   }
 }

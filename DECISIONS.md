@@ -16,3 +16,4 @@ Changing any of these needs a new migration.
 T02-1: the project owner approved runtime dependencies `rxjs` and `reflect-metadata`, and development-only dependencies `@types/node`, `@types/pg` and `@vitest/coverage-v8`. NestJS, `pg`, `ioredis` and Vitest were approved for T02.
 
 T02-1: `TRUSTED_PROXY_CIDRS` configures only explicitly trusted edge proxy addresses; forwarded headers are not trusted by default. Gateway rate limits remain fixed by the NFR.
+U00-2: the project owner approved react, react-dom, @types/react and @types/react-dom for packages/ui (U00-2a), and storybook, @storybook/react-vite and vite for its Storybook (U00-2c). Web packages declare their own dependencies in their package.json.

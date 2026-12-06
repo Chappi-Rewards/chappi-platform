@@ -2,12 +2,19 @@
   "name": "@chappi/ui",
   "private": true,
   "type": "module",
+  "scripts": {
+    "storybook": "storybook dev -p 6006",
+    "storybook:build": "storybook build --quiet -o storybook-static"
+  },
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@storybook/react-vite": "11.0.2",
     "@types/react": "19.3.3",
-    "@types/react-dom": "19.3.0"
+    "@types/react-dom": "19.3.0",
+    "storybook": "11.0.2",
+    "vite": "8.4.1"
   }
 }

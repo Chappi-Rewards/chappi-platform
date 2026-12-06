@@ -1,26 +1,22 @@
 # Handoff
 
 ## What changed
-- U00-2a: packages/ui becomes a React package (`@chappi/ui`) with `I18nProvider`, `useT` and
-  `useLanguage`; screens re-render on a language change without a reload.
-- `Button`, `Field` and `StateView`, each with ready, loading, empty, error and offline states,
-  44 px touch targets and labelled controls.
-- Tokens now carry the design system's full font stacks, so text never falls back to serif.
-- The string lint rule skips test files; component tests run with React server rendering.
+- U00-3c: a mobile Storybook for packages/mobile-core, rendered through react-native-web in a
+  390 point phone frame and built in CI with the web one (`pnpm storybook:build`).
+- Stories show Button, Field, Card and StateView in all five states, a 500-row virtualised list,
+  every sync status, pills and stickers, and a language switch demo screen.
+- The mobile Storybook reuses the web preview: same language toolbar and Pseudo pack.
 
 ## Decisions
-- U00-2 exceeded the 15-file, 800-line limit (about 1,000 lines). Split into:
-  - U00-2a React base: provider, Button, Field, StateView (this PR).
-  - U00-2b data components: Card, Table, Pill, RoutePill, LanguagePicker.
-  - U00-2c Storybook with every component in its five states and a language switch demo.
-- Dependencies approved by the project owner for U00-2: react, react-dom and their types
-  (this PR); storybook, @storybook/react-vite and vite (U00-2c, which records both in DECISIONS.md).
-- Zobo cannot carry pill text: ink reaches 4.3 to 1 and white 4.05 to 1. It stays a border and
-  dot colour only (applies in U00-2b).
+- U00-3 split into U00-3a (#16), U00-3b (#17) and U00-3c (this PR).
+- @storybook/react-native-web-vite is the React Native adapter of the approved Storybook.
+- Vite's path plugin logs parse warnings for the legacy chappi-app and chappi-business
+  tsconfig files; they do not affect the build and go when T02A moves those apps.
 
 ## Open issues
+- react-native-web (#16) awaits the owner's approval.
+- Image upload limits need values in packages/config/params.ts (BACKLOG).
 - Saving the language against the account needs an Identity profile field (BACKLOG).
-- U00-3 needs expo and react-native approved; U00-4 builds the mock API.
 
 ## Next task
-- Review U00-2a; after merge open U00-2b.
+- Review U00-3c; then U00-4 contracts, fixtures and the mock server.
