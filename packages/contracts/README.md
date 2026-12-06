@@ -1,3 +1,55 @@
 # Contracts
 
-OpenAPI specifications and generated clients belong here.
+`openapi.json` is the one API contract every channel uses (OpenAPI 3.1). Money is integer kobo,
+rates are basis points, IDs are strings and times are ISO 8601 in UTC. Every write takes an
+`Idempotency-Key` header. The contract grows by slice; see HANDOFF.md for the order.
+
+## Types and client
+
+- `src/schema.d.ts` is generated from the contract: run `pnpm --filter @chappi/contracts generate`
+  after any change. `pnpm typecheck` fails if it is out of date.
+- `createApi({ mode })` from `src/client.ts` returns a typed client (openapi-fetch). Writes get an
+  `Idempotency-Key` automatically; pass your own when retrying, so a repeat is recognised. A
+  `token` function adds the bearer token.
+- `apiMode(value)` is the one switch between `mock` and `live`; apps read it from their
+  configuration. Nothing else changes when an app moves to the real API.
+
+## Mock API
+
+`createMockFetch()` answers every route in the contract from seeded sample data, in memory and
+with no server, so it runs inside tests, web apps and phones alike. It behaves like the gateway
+on writes: a missing key is refused, a repeated key returns the first reply, and a key reused for
+a different request returns 409. `pnpm --filter @chappi/contracts mock` serves the same mock over
+HTTP on port 4010 (`MOCK_API_PORT`).
+
+The bearer token picks who is calling: `mock-merchant` is Musa Abdullahi of Alhaji Musa Stores
+and `mock-shopper` is Aisha Bello, so a merchant app and a shopper app can share one mock and
+see each other's actions (a sale made at the till, then claimed by the shopper). With no token
+the mock uses `MockOptions.user`, which defaults to the merchant.
+
+Sample credentials work only in the mock: Aisha's transaction PIN is `1357` and every phone code
+is `246810`. She starts with 2,450 points.
+
+Sample data lives in `src/mock/fixtures.ts`: Alhaji Musa Stores in Nyanya (Abuja), Barka
+Provisions in Kawo (Kaduna) and Dala Mini Mart in Sabon Gari (Kano), with invented products whose
+barcodes sit in the GS1 restricted range, so they can never match a real product.
+
+## Routes so far
+
+- Identity: `GET /v1/me`, `PUT /v1/me/language`.
+- Offers and stock: `GET /v1/stores/{storeId}`, `GET /v1/stores/{storeId}/offers`.
+- Catalogue: `GET /v1/catalogue/products`.
+- Verification: `POST` and `GET /v1/stores/{storeId}/sales`, `GET /v1/sales/{saleId}`,
+  `POST /v1/sales/{saleId}/phone-code` and `/confirm`, `POST /v1/sale-claims` (scan to earn, or
+  pay with points after a PIN or fingerprint approval).
+- Ledger: `GET /v1/me/points`.
+
+The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
+`SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after
+`TRANSACTION_PIN_MAX_ATTEMPTS` wrong tries, and a point is worth `POINT_VALUE_KOBO`.
+
+## Adding a route
+
+1. Add the path to `openapi.json` and run `generate`.
+2. Add its handler in `src/mock/router.ts` and an example request in `src/contracts.test.ts`.
+   The test fails until both exist, and checks every reply against the contract.

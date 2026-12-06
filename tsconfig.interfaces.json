@@ -18,6 +18,7 @@
     "packages/mobile-core/src/**/*.ts",
     "packages/mobile-core/src/**/*.tsx",
     "packages/mobile-core/.storybook/*.ts",
-    "packages/mobile-core/.storybook/*.tsx"
+    "packages/mobile-core/.storybook/*.tsx",
+    "packages/contracts/src/**/*.ts"
   ]
 }

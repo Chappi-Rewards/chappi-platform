@@ -1,0 +1,263 @@
+import {
+  POINT_VALUE_KOBO,
+  SALE_QR_EXPIRY_MINUTES,
+  TRANSACTION_PIN_LOCK_MINUTES,
+  TRANSACTION_PIN_MAX_ATTEMPTS,
+} from '../../../config/params.js';
+import { SAMPLE_PHONE_CODE } from './fixtures.js';
+import {
+  error,
+  ok,
+  page,
+  type Context,
+  type Handler,
+  type Reply,
+  type S,
+} from './reply.js';
+
+const MINUTE_MS = 60_000;
+
+function merchantStore(ctx: Context, storeId: string): Reply | null {
+  if (ctx.user !== 'merchant')
+    return error(403, 'forbidden', 'Only the store can do this');
+  if (!ctx.state.stores.some((s) => s.id === storeId))
+    return error(404, 'not_found', 'No such store');
+  if (!ctx.state.me.storeIds.includes(storeId))
+    return error(403, 'forbidden', 'Not your store');
+  return null;
+}
+
+function findSale(ctx: Context): S['Sale'] | undefined {
+  return ctx.state.sales.find((s) => s.id === ctx.params.saleId);
+}
+
+// Marks a sale verified and reduces stock, as Verification and Offers and stock do.
+// Stock never goes below zero.
+function verify(
+  ctx: Context,
+  sale: S['Sale'],
+  method: 'qr' | 'phone_code',
+  shopperId: string,
+): void {
+  sale.status = 'verified';
+  sale.verification = method;
+  sale.shopperId = shopperId;
+  sale.qr = null;
+  for (const line of sale.lines) {
+    const offer = ctx.state.offers.find(
+      (o) => o.storeId === sale.storeId && o.product.id === line.productId,
+    );
+    if (offer) offer.stock = Math.max(0, offer.stock - line.quantity);
+  }
+  if (shopperId === ctx.state.shopper.id)
+    ctx.state.shopper.points += sale.pointsEarned;
+}
+
+function masked(phone: string): string {
+  return `${phone.slice(0, 7)}****${phone.slice(-3)}`;
+}
+
+export const salesHandlers: Record<string, Handler> = {
+  createSale: (ctx) => {
+    const { storeId } = ctx.params;
+    const refused = merchantStore(ctx, storeId);
+    if (refused) return refused;
+    const input = ctx.body as S['NewSale'];
+    if (
+      !input ||
+      typeof input.clientSaleId !== 'string' ||
+      !Array.isArray(input.lines) ||
+      input.lines.length === 0
+    ) {
+      return error(
+        400,
+        'invalid_sale',
+        'A sale needs a clientSaleId and at least one line',
+      );
+    }
+    const existing = ctx.state.sales.find(
+      (s) => s.storeId === storeId && s.clientSaleId === input.clientSaleId,
+    );
+    if (existing) return ok(existing);
+    const lines: S['SaleLine'][] = [];
+    for (const { productId, quantity } of input.lines) {
+      const offer = ctx.state.offers.find(
+        (o) => o.storeId === storeId && o.product.id === productId,
+      );
+      if (!offer)
+        return error(
+          400,
+          'unknown_product',
+          `The store has no offer for ${productId}`,
+        );
+      if (!Number.isInteger(quantity) || quantity < 1)
+        return error(400, 'invalid_quantity', 'Quantity must be 1 or more');
+      lines.push({
+        productId,
+        name: `${offer.product.name} ${offer.product.size}`,
+        quantity,
+        unitPriceKobo: offer.priceKobo,
+        lineTotalKobo: offer.priceKobo * quantity,
+      });
+    }
+    const totalKobo = lines.reduce((sum, line) => sum + line.lineTotalKobo, 0);
+    const rate = ctx.state.stores.find((s) => s.id === storeId)!.pointsRateBps;
+    const id = `sale-${ctx.state.sales.length + 1}`;
+    const sale: S['Sale'] = {
+      id,
+      clientSaleId: input.clientSaleId,
+      storeId,
+      lines,
+      totalKobo,
+      status: 'pending',
+      verification: null,
+      qr: {
+        token: `qr-${id}`,
+        expiresAt: new Date(
+          ctx.now.getTime() + SALE_QR_EXPIRY_MINUTES * MINUTE_MS,
+        ).toISOString(),
+      },
+      shopperId: null,
+      pointsEarned: Math.floor((totalKobo * rate) / 10_000 / POINT_VALUE_KOBO),
+      pointsRedeemed: 0,
+      redeemedKobo: 0,
+      amountDueKobo: totalKobo,
+      recordedAt: input.recordedAt ?? ctx.now.toISOString(),
+    };
+    ctx.state.sales.push(sale);
+    return ok(sale, 201);
+  },
+
+  listStoreSales: (ctx) => {
+    const refused = merchantStore(ctx, ctx.params.storeId);
+    if (refused) return refused;
+    const sales = ctx.state.sales
+      .filter((s) => s.storeId === ctx.params.storeId)
+      .sort(
+        (a, b) =>
+          b.recordedAt.localeCompare(a.recordedAt) || b.id.localeCompare(a.id),
+      );
+    return ok(page(sales, ctx.query));
+  },
+
+  getSale: (ctx) => {
+    const sale = findSale(ctx);
+    const visible =
+      sale &&
+      (ctx.user === 'merchant'
+        ? ctx.state.me.storeIds.includes(sale.storeId)
+        : sale.shopperId === ctx.state.shopper.id);
+    return visible ? ok(sale) : error(404, 'not_found', 'No such sale');
+  },
+
+  sendSalePhoneCode: (ctx) => {
+    const sale = findSale(ctx);
+    if (!sale) return error(404, 'not_found', 'No such sale');
+    const refused = merchantStore(ctx, sale.storeId);
+    if (refused) return refused;
+    if (sale.status !== 'pending')
+      return error(409, 'not_pending', 'This sale is already settled');
+    const phone = (ctx.body as S['PhoneCodeRequest'] | null)?.phone;
+    if (typeof phone !== 'string' || !/^\+234[0-9]{10}$/.test(phone)) {
+      return error(400, 'invalid_phone', 'Use a Nigerian number in +234 form');
+    }
+    ctx.state.phoneCodes.set(sale.id, phone);
+    return ok({ sentTo: masked(phone), expiresAt: sale.qr!.expiresAt });
+  },
+
+  confirmSalePhoneCode: (ctx) => {
+    const sale = findSale(ctx);
+    if (!sale) return error(404, 'not_found', 'No such sale');
+    const refused = merchantStore(ctx, sale.storeId);
+    if (refused) return refused;
+    const phone = ctx.state.phoneCodes.get(sale.id);
+    if (sale.status !== 'pending' || !phone)
+      return error(409, 'no_code_sent', 'Send a code first');
+    if (
+      (ctx.body as S['PhoneCodeConfirm'] | null)?.code !== SAMPLE_PHONE_CODE
+    ) {
+      return error(400, 'wrong_code', 'The code does not match');
+    }
+    const shopper =
+      ctx.state.shopper.phone === phone
+        ? ctx.state.shopper.id
+        : `u-phone-${phone.slice(-4)}`;
+    verify(ctx, sale, 'phone_code', shopper);
+    ctx.state.phoneCodes.delete(sale.id);
+    return ok(sale);
+  },
+
+  claimSale: (ctx) => {
+    if (ctx.user !== 'shopper')
+      return error(403, 'forbidden', 'Only a shopper can claim a sale');
+    const claim = ctx.body as S['SaleClaim'] | null;
+    if (
+      !claim ||
+      typeof claim.token !== 'string' ||
+      typeof claim.payWithPoints !== 'boolean'
+    ) {
+      return error(
+        400,
+        'invalid_claim',
+        'A claim needs the QR token and payWithPoints',
+      );
+    }
+    const sale = ctx.state.sales.find(
+      (s) => s.qr?.token === claim.token || `qr-${s.id}` === claim.token,
+    );
+    if (!sale) return error(404, 'not_found', 'No sale for this QR');
+    if (sale.status !== 'pending')
+      return error(409, 'already_claimed', 'This QR has been used');
+    if (ctx.now.getTime() > Date.parse(sale.qr!.expiresAt))
+      return error(410, 'expired', 'This QR has expired');
+    const shopper = ctx.state.shopper;
+    if (claim.payWithPoints) {
+      const approval = claim.approval;
+      if (!approval)
+        return error(
+          400,
+          'approval_required',
+          'Approve with your PIN or fingerprint',
+        );
+      if (approval.method === 'pin') {
+        if (shopper.lockedUntil > ctx.now.getTime())
+          return error(423, 'pin_locked', 'Too many wrong PINs');
+        if (approval.pin !== shopper.pin) {
+          shopper.failedPins += 1;
+          if (shopper.failedPins >= TRANSACTION_PIN_MAX_ATTEMPTS) {
+            shopper.failedPins = 0;
+            shopper.lockedUntil =
+              ctx.now.getTime() + TRANSACTION_PIN_LOCK_MINUTES * MINUTE_MS;
+            return error(423, 'pin_locked', 'Too many wrong PINs');
+          }
+          return error(400, 'wrong_pin', 'The PIN does not match');
+        }
+        shopper.failedPins = 0;
+      }
+      const used = Math.min(
+        shopper.points,
+        Math.floor(sale.totalKobo / POINT_VALUE_KOBO),
+      );
+      shopper.points -= used;
+      sale.pointsRedeemed = used;
+      sale.redeemedKobo = used * POINT_VALUE_KOBO;
+      sale.amountDueKobo = sale.totalKobo - sale.redeemedKobo;
+      // Points are earned only on the part paid in cash (docs/spec/flows/redemption.md, step 4).
+      const rate = ctx.state.stores.find(
+        (st) => st.id === sale.storeId,
+      )!.pointsRateBps;
+      sale.pointsEarned = Math.floor(
+        (sale.amountDueKobo * rate) / 10_000 / POINT_VALUE_KOBO,
+      );
+    }
+    verify(ctx, sale, 'qr', shopper.id);
+    return ok(sale);
+  },
+
+  getMyPoints: (ctx) => {
+    if (ctx.user !== 'shopper')
+      return error(403, 'forbidden', 'Points belong to shoppers');
+    const { points } = ctx.state.shopper;
+    return ok({ points, valueKobo: points * POINT_VALUE_KOBO });
+  },
+};
