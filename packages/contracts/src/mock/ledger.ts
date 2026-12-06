@@ -163,6 +163,23 @@ function today(
   };
 }
 
+// This month's Chappi sales and the fees charged on them, never above the cap.
+export function monthFigures(ctx: Context, storeId: string) {
+  const now = today(ctx, storeId);
+  const history = monthHistory(ctx, storeId);
+  const monthSalesKobo =
+    history.reduce((sum, p) => sum + p.salesKobo, 0) + now.salesKobo;
+  const monthFeesKobo =
+    history.reduce((sum, p) => sum + feesOf(p.lines), 0) +
+    feesOf(now.lines) -
+    (now.lines.find((l) => l.kind === 'cap_rebate')?.amountKobo ?? 0);
+  return {
+    monthSalesKobo,
+    monthFeesKobo,
+    monthFeeCapKobo: fee(monthSalesKobo, MERCHANT_MONTHLY_FEE_CAP_BPS),
+  };
+}
+
 function publicPayout(p: S['Payout']): S['Payout'] {
   const {
     id,
@@ -194,13 +211,10 @@ export const ledgerHandlers: Record<string, Handler> = {
     if (refused) return refused;
     const { storeId } = ctx.params;
     const now = today(ctx, storeId);
-    const history = monthHistory(ctx, storeId);
-    const monthSalesKobo =
-      history.reduce((sum, p) => sum + p.salesKobo, 0) + now.salesKobo;
-    const monthFeesKobo =
-      history.reduce((sum, p) => sum + feesOf(p.lines), 0) +
-      feesOf(now.lines) -
-      (now.lines.find((l) => l.kind === 'cap_rebate')?.amountKobo ?? 0);
+    const { monthSalesKobo, monthFeesKobo, monthFeeCapKobo } = monthFigures(
+      ctx,
+      storeId,
+    );
     return ok({
       storeId,
       dueKobo: now.netKobo,
@@ -214,7 +228,7 @@ export const ledgerHandlers: Record<string, Handler> = {
       todayPointsGiven: now.pointsGiven,
       monthSalesKobo,
       monthFeesKobo,
-      monthFeeCapKobo: fee(monthSalesKobo, MERCHANT_MONTHLY_FEE_CAP_BPS),
+      monthFeeCapKobo,
     });
   },
 
