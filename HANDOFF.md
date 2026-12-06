@@ -1,23 +1,20 @@
 # Handoff
 
 ## What changed
-- U00-4f: bills and airtime in the contract and mock, following the bills flow. Billers for
-  airtime, data, the three cities' electricity companies and TV, with their amount limits.
-- A shopper buys with points after a PIN or fingerprint approval; a store buys from its next
-  payout, shown as a `bill_purchases` line. A failed purchase is refunded at once.
-- Prepaid electricity returns a token. A resent clientPurchaseId returns the first purchase.
-- The PIN check is shared by sales and bills, so lockout counts across both.
+- Payouts go out every day, weekends and public holidays included, by the owner's decision.
+- The operating model and the spec copies (players, model, stack, payouts flow) now say so.
+- params.ts: MERCHANT_PAYOUT_MAX_DAYS and DISTRIBUTOR_PAYMENT_MAX_DAYS replace the working-day
+  names; both stay 1. Nothing else used the old names.
+- The mock pays each day's payout on the next calendar day; a Saturday payout is paid on Sunday.
 
 ## Decisions
-- Credit moves out of this slice: docs/spec/flows/credit.md predates the operating model's
-  Partner Store and growth credit step, so the spec copy is refreshed first (next task), then
-  credit is built from it.
-- Chappi's 1% bills commission is recorded by Ledger; the store's own commission rate comes
-  from the aggregator and is not in params.ts yet (BACKLOG).
+- No public holiday calendar is needed; the BACKLOG item is removed.
+- Bank reconciliation breaks are still cleared within one working day; that is staff work, not
+  a payout.
 
 ## Open issues
-- docs/spec copies are behind the operating model (northern cities, distributors, languages,
-  credit). Refresh before the slices that depend on them.
+- docs/spec copies are behind the operating model in other areas (northern cities, distributors,
+  languages, credit). Refresh before the slices that depend on them.
 
 ## Next task
-- Review U00-4f; then refresh docs/spec from the operating model; then U00-4g credit.
+- Refresh docs/spec from the operating model; then U00-4g credit.

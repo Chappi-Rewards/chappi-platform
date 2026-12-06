@@ -1415,11 +1415,11 @@ describe('wallet, payouts and statements', () => {
     ).body.items;
     expect(payouts.map((p: { forDate: string }) => p.forDate)).toEqual([
       '2026-12-06',
+      '2026-12-05',
       '2026-12-04',
       '2026-12-03',
       '2026-12-02',
       '2026-12-01',
-      '2026-11-30',
     ]);
     expect(
       payouts.find((p: { forDate: string }) => p.forDate === '2026-12-03'),
@@ -1428,6 +1428,10 @@ describe('wallet, payouts and statements', () => {
       (await call(mock, 'get', '/v1/payouts/payout-2026-12-03')).body
         .bankReference,
     ).toBe('STB202612030417');
+    // Payouts go out every day: Saturday's is paid on Sunday, the day of this test.
+    const saturday = (await call(mock, 'get', '/v1/payouts/payout-2026-12-05'))
+      .body;
+    expect(saturday).toMatchObject({ payOn: '2026-12-06', status: 'paid' });
     expect(
       (
         await call(
