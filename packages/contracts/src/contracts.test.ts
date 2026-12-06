@@ -45,6 +45,10 @@ const MERCHANT = 'mock-merchant';
 const SHOPPER = 'mock-shopper';
 const DISTRIBUTOR = 'mock-distributor';
 const BRAND = 'mock-brand';
+const SUPPORT = 'mock-ops-support';
+const FRAUD = 'mock-ops-fraud';
+const FINANCE = 'mock-ops-finance';
+const ADMIN = 'mock-ops-admin';
 const SALE = {
   clientSaleId: 'phone-sale-0001',
   lines: [
@@ -163,6 +167,34 @@ const joinedCampaign = async (mock: Mock) => {
     '/v1/stores/st-alhaji-musa/campaigns/campaign-1/join',
     {},
     'join-key',
+  );
+};
+const HOLD = {
+  amountKobo: 8_650_000,
+  note: 'Malt sales five times baseline; hold bonuses pending a visit',
+};
+const held = (mock: Mock) =>
+  call(
+    mock,
+    'post',
+    '/v1/ops/fraud-cases/case-1/hold',
+    HOLD,
+    'hold-key',
+    FRAUD,
+  );
+const releaseRequested = async (mock: Mock) => {
+  await held(mock);
+  const body = {
+    action: 'release_hold',
+    note: 'Field visit found a wholesale buyer, not fraud',
+  };
+  await call(
+    mock,
+    'post',
+    '/v1/ops/fraud-cases/case-1/actions',
+    body,
+    'request-key',
+    FRAUD,
   );
 };
 const makeSale = (mock: Mock) =>
@@ -425,6 +457,42 @@ const EXAMPLES: Record<
     path: '/v1/suppliers/sup-northern-star/reps',
     token: DISTRIBUTOR,
   },
+  listFraudCases: { path: '/v1/ops/fraud-cases?status=open', token: SUPPORT },
+  getFraudCase: { path: '/v1/ops/fraud-cases/case-1', token: SUPPORT },
+  holdFraudCase: {
+    path: '/v1/ops/fraud-cases/case-1/hold',
+    body: HOLD,
+    token: FRAUD,
+  },
+  requestFraudAction: {
+    path: '/v1/ops/fraud-cases/case-1/actions',
+    body: {
+      action: 'clawback',
+      amountKobo: 4_000_000,
+      note: 'Phone farm confirmed by field visit',
+    },
+    token: FRAUD,
+    setup: held,
+  },
+  approveFraudAction: {
+    path: '/v1/ops/fraud-cases/case-1/actions/approve',
+    body: {},
+    token: FINANCE,
+    setup: releaseRequested,
+  },
+  rejectFraudAction: {
+    path: '/v1/ops/fraud-cases/case-1/actions/reject',
+    body: { note: 'Wait for the second visit' },
+    token: ADMIN,
+    setup: releaseRequested,
+  },
+  listPayoutRuns: { path: '/v1/ops/payout-runs', token: FINANCE },
+  approvePayoutRun: {
+    path: '/v1/ops/payout-runs/run-2026-12-05/approve',
+    body: {},
+    token: FINANCE,
+  },
+  listAuditLog: { path: '/v1/ops/audit-log', token: ADMIN, setup: held },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
 
@@ -2727,6 +2795,183 @@ describe('distributor portal', () => {
       (await get(mock, 'settlements', 'sup-northern-star', MERCHANT)).status,
     ).toBe(403);
     expect((await get(mock, 'reps', 'sup-nope')).status).toBe(404);
+  });
+});
+
+describe('ops: fraud cases, payout runs and the audit log', () => {
+  const kase = async (mock: Mock) =>
+    (
+      await call(
+        mock,
+        'get',
+        '/v1/ops/fraud-cases/case-1',
+        undefined,
+        'k',
+        SUPPORT,
+      )
+    ).body;
+  const act = (
+    mock: Mock,
+    path: string,
+    body: unknown,
+    key: string,
+    token: string,
+  ) =>
+    call(mock, 'post', `/v1/ops/fraud-cases/case-1/${path}`, body, key, token);
+
+  it('lets support see a case but never hold, release or approve', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const open = await kase(mock);
+    expect(open).toMatchObject({
+      storeName: 'Dala Mini Mart',
+      status: 'open',
+      heldKobo: 0,
+    });
+    expect(open.flags.map((f: { rule: string }) => f.rule)).toEqual([
+      'product_weekly_sales_above_baseline',
+      'phone_rewarded_at_too_many_stores',
+    ]);
+    expect((await act(mock, 'hold', HOLD, 's1', SUPPORT)).status).toBe(403);
+    await held(mock);
+    const release = { action: 'release_hold', note: 'Looks fine to me' };
+    expect((await act(mock, 'actions', release, 's2', SUPPORT)).status).toBe(
+      403,
+    );
+    await act(mock, 'actions', release, 's3', FRAUD);
+    expect((await act(mock, 'actions/approve', {}, 's4', SUPPORT)).status).toBe(
+      403,
+    );
+    expect((await kase(mock)).status).toBe('holding');
+    expect(
+      (await call(mock, 'get', '/v1/ops/fraud-cases', undefined, 'k', MERCHANT))
+        .status,
+    ).toBe(403);
+  });
+
+  it('claws back only after a second, different person approves', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await held(mock);
+    const tooMuch = {
+      action: 'clawback',
+      amountKobo: 9_000_000,
+      note: 'Phone farm confirmed',
+    };
+    expect((await act(mock, 'actions', tooMuch, 'c0', FRAUD)).body.error).toBe(
+      'invalid_amount',
+    );
+    await act(
+      mock,
+      'actions',
+      { ...tooMuch, amountKobo: 4_000_000 },
+      'c1',
+      FRAUD,
+    );
+    expect(
+      (
+        await act(
+          mock,
+          'actions',
+          { action: 'release_hold', note: 'again' },
+          'c2',
+          FRAUD,
+        )
+      ).body.error,
+    ).toBe('action_pending');
+    const self = await act(mock, 'actions/approve', {}, 'c3', FRAUD);
+    expect(self.status).toBe(403);
+    expect(self.body.error).toBe('same_person');
+    const done = (await act(mock, 'actions/approve', {}, 'c4', FINANCE)).body;
+    expect(done).toMatchObject({
+      status: 'clawed_back',
+      clawedBackKobo: 4_000_000,
+      heldKobo: 0,
+      pending: null,
+    });
+    expect(
+      done.decisions.map((d: { action: string; approvedBy: string | null }) => [
+        d.action,
+        d.approvedBy,
+      ]),
+    ).toEqual([
+      ['hold', null],
+      ['clawback', 'u-halima'],
+    ]);
+    const log = (
+      await call(mock, 'get', '/v1/ops/audit-log', undefined, 'k', ADMIN)
+    ).body.items;
+    expect(
+      log.map(
+        (e: { action: string; actorName: string }) =>
+          `${e.action} by ${e.actorName}`,
+      ),
+    ).toEqual([
+      'fraud.approve.clawback by Halima Garba',
+      'fraud.request.clawback by Bashir Lawal',
+      'fraud.hold by Bashir Lawal',
+    ]);
+    expect(
+      (await call(mock, 'get', '/v1/ops/audit-log', undefined, 'k', FRAUD))
+        .status,
+    ).toBe(403);
+  });
+
+  it('keeps the hold when a release is rejected, and clears it when one is approved', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await releaseRequested(mock);
+    expect(
+      (await act(mock, 'actions/reject', { note: '' }, 'r0', ADMIN)).status,
+    ).toBe(400);
+    const rejected = (
+      await act(
+        mock,
+        'actions/reject',
+        { note: 'Wait for the second visit' },
+        'r1',
+        ADMIN,
+      )
+    ).body;
+    expect(rejected).toMatchObject({
+      status: 'holding',
+      heldKobo: HOLD.amountKobo,
+      pending: null,
+    });
+    await act(
+      mock,
+      'actions',
+      { action: 'release_hold', note: 'Second visit cleared it' },
+      'r2',
+      FRAUD,
+    );
+    expect(
+      (await act(mock, 'actions/approve', {}, 'r3', ADMIN)).body,
+    ).toMatchObject({ status: 'cleared', heldKobo: 0 });
+    expect((await act(mock, 'hold', HOLD, 'r4', FRAUD)).status).toBe(409);
+  });
+
+  it('sends a payout run to the bank only after two different approvers, leaving held money out', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await held(mock);
+    const run = (
+      await call(mock, 'get', '/v1/ops/payout-runs', undefined, 'k', FINANCE)
+    ).body.items[0];
+    expect(run).toMatchObject({
+      id: 'run-2026-12-05',
+      totalKobo: 3_320_075_000,
+      heldKobo: HOLD.amountKobo,
+      status: 'awaiting_approval',
+    });
+    const url = '/v1/ops/payout-runs/run-2026-12-05/approve';
+    expect(
+      (await call(mock, 'post', url, {}, 'p1', FINANCE)).body,
+    ).toMatchObject({ status: 'awaiting_approval', approvals: ['u-halima'] });
+    expect((await call(mock, 'post', url, {}, 'p2', FINANCE)).body.error).toBe(
+      'already_approved',
+    );
+    expect((await call(mock, 'post', url, {}, 'p3', SUPPORT)).status).toBe(403);
+    expect((await call(mock, 'post', url, {}, 'p4', ADMIN)).body.status).toBe(
+      'sent',
+    );
+    expect((await call(mock, 'post', url, {}, 'p5', ADMIN)).status).toBe(409);
   });
 });
 

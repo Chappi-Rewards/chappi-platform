@@ -17,7 +17,8 @@
     {"name": "Payments", "description": "Shop accounts, collections and payouts."},
     {"name": "Bills and airtime", "description": "Airtime, data and bills through the aggregator."},
     {"name": "Credit rail", "description": "Merchant credit through the licensed finance partner."},
-    {"name": "Campaigns", "description": "Brand campaigns, funded from the brand wallet."}
+    {"name": "Campaigns", "description": "Brand campaigns, funded from the brand wallet."},
+    {"name": "Fraud and risk", "description": "Flags, cases, holds and claw-backs."}
   ],
   "paths": {
     "/v1/me": {
@@ -1165,6 +1166,194 @@
         },
         "description": "A rep earns SHOP_ACTIVATION_BONUS_KOBO for each shop that makes its first verified sale."
       }
+    },
+    "/v1/ops/fraud-cases": {
+      "get": {
+        "tags": ["Fraud and risk"],
+        "operationId": "listFraudCases",
+        "summary": "Stores flagged by the fraud limits and scores",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {"$ref": "#/components/schemas/FraudCaseStatus"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FraudCaseList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/fraud-cases/{caseId}": {
+      "get": {
+        "tags": ["Fraud and risk"],
+        "operationId": "getFraudCase",
+        "summary": "One case with its flags and every decision",
+        "parameters": [{"name": "caseId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FraudCase"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/ops/fraud-cases/{caseId}/hold": {
+      "post": {
+        "tags": ["Fraud and risk"],
+        "operationId": "holdFraudCase",
+        "summary": "Hold the store's campaign bonuses while the case is open",
+        "parameters": [
+          {"name": "caseId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FraudCase"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        },
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CaseHold"}}}}
+      }
+    },
+    "/v1/ops/fraud-cases/{caseId}/actions": {
+      "post": {
+        "tags": ["Fraud and risk"],
+        "operationId": "requestFraudAction",
+        "summary": "Ask to release the hold or claw back bonuses",
+        "parameters": [
+          {"name": "caseId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FraudCase"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CaseActionRequest"}}}
+        },
+        "description": "Moves money, so it waits for a second person: the request records who asked, and a different person approves it."
+      }
+    },
+    "/v1/ops/fraud-cases/{caseId}/actions/approve": {
+      "post": {
+        "tags": ["Fraud and risk"],
+        "operationId": "approveFraudAction",
+        "summary": "A second person approves the pending action, which then runs",
+        "parameters": [
+          {"name": "caseId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FraudCase"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/fraud-cases/{caseId}/actions/reject": {
+      "post": {
+        "tags": ["Fraud and risk"],
+        "operationId": "rejectFraudAction",
+        "summary": "A second person rejects the pending action",
+        "parameters": [
+          {"name": "caseId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FraudCase"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        },
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CaseNote"}}}}
+      }
+    },
+    "/v1/ops/payout-runs": {
+      "get": {
+        "tags": ["Payments"],
+        "operationId": "listPayoutRuns",
+        "summary": "Daily payout runs, newest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PayoutRunList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/payout-runs/{runId}/approve": {
+      "post": {
+        "tags": ["Payments"],
+        "operationId": "approvePayoutRun",
+        "summary": "Approve a payout run; it goes to the bank after two different approvers",
+        "parameters": [
+          {"name": "runId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PayoutRun"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/audit-log": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "listAuditLog",
+        "summary": "Every action taken by a person in the Ops console, newest first",
+        "parameters": [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AuditPage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
     }
   },
   "components": {
@@ -1212,7 +1401,7 @@
       },
       "Role": {
         "type": "string",
-        "enum": ["shopper", "merchant_owner", "merchant_staff", "field_agent", "distributor", "brand", "ops"]
+        "enum": ["shopper", "merchant_owner", "merchant_staff", "field_agent", "distributor", "brand", "ops_support", "ops_fraud", "ops_finance", "ops_admin"]
       },
       "Me": {
         "type": "object",
@@ -2307,6 +2496,126 @@
         "type": "object",
         "required": ["items"],
         "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/SupplierRep"}}}
+      },
+      "FraudCaseStatus": {"type": "string", "enum": ["open", "holding", "cleared", "clawed_back"]},
+      "FraudFlag": {
+        "type": "object",
+        "required": ["rule", "detail"],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "enum": [
+              "product_weekly_sales_above_baseline",
+              "phone_rewarded_at_too_many_stores",
+              "shopper_unit_limit",
+              "anomaly_score"
+            ]
+          },
+          "detail": {"type": "string", "description": "For ops staff, in English"}
+        }
+      },
+      "CaseDecision": {
+        "type": "object",
+        "required": ["action", "amountKobo", "requestedBy", "approvedBy", "outcome", "note", "at"],
+        "properties": {
+          "action": {"type": "string", "enum": ["hold", "release_hold", "clawback"]},
+          "amountKobo": {"type": ["integer", "null"]},
+          "requestedBy": {"$ref": "#/components/schemas/Id"},
+          "approvedBy": {"type": ["string", "null"]},
+          "outcome": {"type": "string", "enum": ["done", "pending", "rejected"]},
+          "note": {"type": "string"},
+          "at": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "FraudCase": {
+        "type": "object",
+        "required": [
+          "id",
+          "storeId",
+          "storeName",
+          "city",
+          "openedAt",
+          "flags",
+          "status",
+          "heldKobo",
+          "clawedBackKobo",
+          "pending",
+          "decisions"
+        ],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "storeName": {"type": "string"},
+          "city": {"$ref": "#/components/schemas/City"},
+          "openedAt": {"$ref": "#/components/schemas/Timestamp"},
+          "flags": {"type": "array", "items": {"$ref": "#/components/schemas/FraudFlag"}},
+          "status": {"$ref": "#/components/schemas/FraudCaseStatus"},
+          "heldKobo": {"$ref": "#/components/schemas/Kobo"},
+          "clawedBackKobo": {"$ref": "#/components/schemas/Kobo"},
+          "pending": {"oneOf": [{"$ref": "#/components/schemas/CaseDecision"}, {"type": "null"}]},
+          "decisions": {"type": "array", "items": {"$ref": "#/components/schemas/CaseDecision"}}
+        }
+      },
+      "FraudCaseList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/FraudCase"}}}
+      },
+      "CaseHold": {
+        "type": "object",
+        "required": ["amountKobo", "note"],
+        "properties": {
+          "amountKobo": {"$ref": "#/components/schemas/Kobo", "minimum": 1},
+          "note": {"type": "string", "minLength": 3}
+        }
+      },
+      "CaseActionRequest": {
+        "type": "object",
+        "required": ["action", "note"],
+        "properties": {
+          "action": {"type": "string", "enum": ["release_hold", "clawback"]},
+          "amountKobo": {"type": "integer", "minimum": 1, "description": "Claw-back only"},
+          "note": {"type": "string", "minLength": 3}
+        }
+      },
+      "CaseNote": {"type": "object", "required": ["note"], "properties": {"note": {"type": "string", "minLength": 3}}},
+      "PayoutRun": {
+        "type": "object",
+        "required": ["id", "forDate", "stores", "totalKobo", "heldKobo", "status", "approvals"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "forDate": {"type": "string", "format": "date"},
+          "stores": {"type": "integer", "minimum": 0},
+          "totalKobo": {"$ref": "#/components/schemas/Kobo"},
+          "heldKobo": {"$ref": "#/components/schemas/Kobo", "description": "Left out of the run by open fraud holds"},
+          "status": {"type": "string", "enum": ["awaiting_approval", "sent"]},
+          "approvals": {"type": "array", "items": {"$ref": "#/components/schemas/Id"}}
+        }
+      },
+      "PayoutRunList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/PayoutRun"}}}
+      },
+      "AuditEntry": {
+        "type": "object",
+        "required": ["at", "actorId", "actorName", "action", "target", "detail"],
+        "properties": {
+          "at": {"$ref": "#/components/schemas/Timestamp"},
+          "actorId": {"$ref": "#/components/schemas/Id"},
+          "actorName": {"type": "string"},
+          "action": {"type": "string"},
+          "target": {"type": "string"},
+          "detail": {"type": "string"}
+        }
+      },
+      "AuditPage": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/AuditEntry"}},
+          "nextCursor": {"type": ["string", "null"]}
+        }
       }
     }
   }
