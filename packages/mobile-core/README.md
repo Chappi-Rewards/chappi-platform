@@ -49,6 +49,12 @@ as on the web.
 `compressPhoto` passes that plan to an `ImageCompressor` adapter (expo-image-manipulator in U01).
 The limits are passed in until they are added to `packages/config/params.ts`.
 
+## Storybook
+
+`pnpm storybook:build` from the root builds the web and mobile Storybooks; CI runs it on every
+pull request. Mobile components render through react-native-web in a 390 point phone frame,
+with the same language toolbar and Pseudo pack as the web.
+
 ## Tests
 
 Components are tested through react-native-web with server rendering; the root Vitest config
