@@ -39,4 +39,11 @@ Every component takes `status`: `ready`, `loading`, `empty`, `error` or `offline
 - `LanguagePicker`: every installed pack by its own name, the current one marked; choosing one
   switches the app at once and saves the choice through the translator.
 
-Storybook follows in U00-2c.
+## Storybook
+
+`pnpm storybook:build` from the root builds it, and CI runs the same command on every pull
+request. `pnpm --filter @chappi/ui storybook` runs it locally on port 6006. Each component has a
+story showing it in all five states side by side. The toolbar's globe switches language pack;
+the Pseudo pack is built from English with doubled vowels in brackets, so any word that does not
+change when Pseudo is chosen was written outside a language pack. The Language switch story is
+the demo screen for live switching.
