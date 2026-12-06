@@ -92,6 +92,14 @@ const acceptedRestock = async (mock: Mock) => {
     DISTRIBUTOR,
   );
 };
+const AIRTIME = {
+  clientPurchaseId: 'phone-bill-0001',
+  billerId: 'mtn-airtime',
+  customerId: '+2348030000002',
+  amountKobo: 100000,
+  payWith: 'points',
+  approval: { method: 'pin', pin: '1357' },
+};
 const makeSale = (mock: Mock) =>
   call(mock, 'post', '/v1/stores/st-alhaji-musa/sales', SALE);
 
@@ -223,6 +231,19 @@ const EXAMPLES: Record<
   setPayoutAccount: {
     path: '/v1/stores/st-alhaji-musa/payout-account',
     body: { bankCode: '232', accountNumber: '0123457788' },
+  },
+  listBillers: { path: '/v1/bills/billers?kind=electricity' },
+  buyBill: {
+    path: '/v1/bill-purchases',
+    body: AIRTIME,
+    token: SHOPPER,
+    status: 201,
+  },
+  listBillPurchases: {
+    path: '/v1/bill-purchases',
+    token: SHOPPER,
+    setup: (mock) =>
+      call(mock, 'post', '/v1/bill-purchases', AIRTIME, 'bill-setup', SHOPPER),
   },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
@@ -1492,6 +1513,158 @@ describe('wallet, payouts and statements', () => {
         )
       ).status,
     ).toBe(403);
+  });
+});
+
+describe('bills and airtime', () => {
+  const buy = (mock: Mock, body: unknown, key: string, token = SHOPPER) =>
+    call(mock, 'post', '/v1/bill-purchases', body, key, token);
+  const points = async (mock: Mock) =>
+    (await call(mock, 'get', '/v1/me/points', undefined, 'k', SHOPPER)).body
+      .points;
+
+  it('lists billers for the three cities, filtered by kind', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const power = (
+      await call(mock, 'get', '/v1/bills/billers?kind=electricity')
+    ).body.items;
+    expect(power.map((b: { id: string }) => b.id)).toEqual([
+      'aedc',
+      'kaedco',
+      'kedco',
+    ]);
+    expect(
+      (await call(mock, 'get', '/v1/bills/billers')).body.items.length,
+    ).toBeGreaterThan(power.length);
+  });
+
+  it('lets a shopper buy airtime with points after approval, once per clientPurchaseId', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const bought = await buy(mock, AIRTIME, 'b1');
+    expect(bought.status).toBe(201);
+    expect(bought.body).toMatchObject({
+      status: 'successful',
+      pointsUsed: 1000,
+      token: null,
+      reference: 'CHP-BILL-000001',
+    });
+    expect(await points(mock)).toBe(1450);
+    const again = await buy(mock, AIRTIME, 'b2');
+    expect(again.status).toBe(200);
+    expect(await points(mock)).toBe(1450);
+    const noApproval = {
+      ...AIRTIME,
+      clientPurchaseId: 'phone-bill-0002',
+      approval: undefined,
+    };
+    expect((await buy(mock, noApproval, 'b3')).body.error).toBe(
+      'approval_required',
+    );
+    const tooMuch = {
+      ...AIRTIME,
+      clientPurchaseId: 'phone-bill-0003',
+      amountKobo: 200000,
+    };
+    expect((await buy(mock, tooMuch, 'b4')).body.error).toBe(
+      'not_enough_points',
+    );
+    const listed = await call(
+      mock,
+      'get',
+      '/v1/bill-purchases',
+      undefined,
+      'k',
+      SHOPPER,
+    );
+    expect(listed.body.items).toHaveLength(1);
+  });
+
+  it('refuses bad numbers and amounts, and refunds when the biller fails', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const bad = (patch: object, key: string) =>
+      buy(
+        mock,
+        { ...AIRTIME, clientPurchaseId: `phone-bill-${key}`, ...patch },
+        key,
+      );
+    expect((await bad({ customerId: '08030000002' }, 'x1')).body.error).toBe(
+      'invalid_customer',
+    );
+    expect((await bad({ amountKobo: 1000 }, 'x2')).body.error).toBe(
+      'invalid_amount',
+    );
+    expect((await bad({ amountKobo: 100050 }, 'x3')).body.error).toBe(
+      'invalid_amount',
+    );
+    expect((await bad({ billerId: 'nope' }, 'x4')).status).toBe(404);
+    expect((await bad({ payWith: 'store_payout' }, 'x5')).body.error).toBe(
+      'invalid_payment',
+    );
+    const failed = await bad({ customerId: '+2348030000000' }, 'x6');
+    expect(failed.body).toMatchObject({ status: 'refunded', pointsUsed: 0 });
+    expect(await points(mock)).toBe(2450);
+  });
+
+  it('gives an electricity token and charges a store purchase to its next payout', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const power = {
+      clientPurchaseId: 'store-bill-0001',
+      billerId: 'aedc',
+      customerId: '45012345678',
+      amountKobo: 500000,
+      payWith: 'store_payout',
+    };
+    const bought = await buy(mock, power, 's1', MERCHANT);
+    expect(bought.body.token).toMatch(/^[0-9]{20}$/);
+    await buy(
+      mock,
+      {
+        ...power,
+        clientPurchaseId: 'store-bill-0002',
+        customerId: '45012340000',
+      },
+      's2',
+      MERCHANT,
+    );
+    const payout = (
+      await call(mock, 'get', '/v1/stores/st-alhaji-musa/payouts')
+    ).body.items[0];
+    expect(
+      payout.lines.find((l: { kind: string }) => l.kind === 'bill_purchases'),
+    ).toEqual({
+      kind: 'bill_purchases',
+      amountKobo: -500000,
+      count: 1,
+    });
+    expect(
+      (
+        await buy(
+          mock,
+          { ...power, clientPurchaseId: 'store-bill-0003', payWith: 'points' },
+          's3',
+          MERCHANT,
+        )
+      ).body.error,
+    ).toBe('invalid_payment');
+    expect(
+      (
+        await buy(
+          mock,
+          { ...power, clientPurchaseId: 'store-bill-0004' },
+          's4',
+          DISTRIBUTOR,
+        )
+      ).status,
+    ).toBe(403);
+    const theirs = await call(
+      mock,
+      'get',
+      '/v1/bill-purchases',
+      undefined,
+      'k',
+      DISTRIBUTOR,
+    );
+    expect(theirs.body.items).toEqual([]);
   });
 });
 

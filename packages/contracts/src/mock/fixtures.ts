@@ -37,6 +37,7 @@ export interface Seed {
   payoutHistory: (S['Payout'] & { salesKobo: number })[];
   lastMonth: S['MonthlyStatement'];
   heldBonuses: { amountKobo: number; releaseOn: string }[];
+  billPurchases: { owner: string; purchase: S['BillPurchase'] }[];
   phoneCodes: Map<string, string>;
   stores: S['Store'][];
   products: S['Product'][];
@@ -398,6 +399,7 @@ export function seed(now: Date): Seed {
     },
     payoutHistory: pastPayouts(now),
     lastMonth: lastMonthStatement(now),
+    billPurchases: [],
     heldBonuses: [
       {
         amountKobo: 450000,

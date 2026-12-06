@@ -10,6 +10,7 @@ import {
   type S,
   type User,
 } from './reply.js';
+import { billsHandlers } from './bills.js';
 import { ledgerHandlers } from './ledger.js';
 import { ordersHandlers } from './orders.js';
 import { restockHandlers } from './restock.js';
@@ -54,6 +55,7 @@ export const handlers: Record<string, Handler> = {
   ...ordersHandlers,
   ...restockHandlers,
   ...ledgerHandlers,
+  ...billsHandlers,
   getMe: ({ state, user }) => ok(publicMe(recordOf(state, user))),
 
   setMyLanguage: ({ state, body, user }) => {
