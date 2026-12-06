@@ -13,6 +13,7 @@ export default [
   ...tseslint.configs.recommended,
   {
     files: ['apps/**/*.{jsx,tsx}', 'packages/**/*.{jsx,tsx}'],
+    ignores: ['**/*.test.{jsx,tsx}'],
     plugins: { chappi },
     rules: { 'chappi/no-literal-ui-strings': 'error' },
   },

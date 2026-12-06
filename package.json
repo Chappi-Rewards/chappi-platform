@@ -11,7 +11,7 @@
     "typecheck": "turbo run typecheck:workspace",
     "typecheck:workspace": "tsc --noEmit && tsc --noEmit --experimentalDecorators --target ES2022 --module NodeNext --moduleResolution NodeNext --skipLibCheck --strict tests/gateway.test.ts tests/gateway.integration.test.ts tests/retry-policy.test.ts tests/events.integration.test.ts tests/lifecycle.test.ts tests/tracing.integration.test.ts tests/runtime.test.ts tests/telemetry.test.ts && tsc -p tsconfig.interfaces.json --noEmit",
     "boundaries": "depcruise --config .dependency-cruiser.cjs apps packages",
-    "test": "pnpm build:api && node --test tests/*.test.mjs && vitest run tests/gateway.test.ts tests/gateway.integration.test.ts tests/retry-policy.test.ts tests/events.integration.test.ts tests/lifecycle.test.ts tests/tracing.integration.test.ts tests/runtime.test.ts tests/telemetry.test.ts tests/interfaces.test.mts",
+    "test": "pnpm build:api && node --test tests/*.test.mjs && vitest run tests/gateway.test.ts tests/gateway.integration.test.ts tests/retry-policy.test.ts tests/events.integration.test.ts tests/lifecycle.test.ts tests/tracing.integration.test.ts tests/runtime.test.ts tests/telemetry.test.ts tests/interfaces.test.mts packages/ui/src/base.test.tsx",
     "test:coverage": "pnpm build:api && vitest run tests/gateway.test.ts tests/gateway.integration.test.ts tests/retry-policy.test.ts tests/events.integration.test.ts tests/lifecycle.test.ts tests/tracing.integration.test.ts tests/runtime.test.ts tests/telemetry.test.ts --coverage --reporter=verbose",
     "build:api": "tsc --noEmit false --outDir dist",
     "start:api": "node dist/apps/api/src/main.js"

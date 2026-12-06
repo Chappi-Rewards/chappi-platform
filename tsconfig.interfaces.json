@@ -2,7 +2,16 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "resolveJsonModule": true,
-    "types": ["node"]
+    "jsx": "react-jsx",
+    "types": [
+      "node"
+    ]
   },
-  "include": ["packages/ui/src/**/*.mts", "packages/i18n/src/**/*.mts", "tests/interfaces.test.mts"]
+  "include": [
+    "packages/ui/src/**/*.mts",
+    "packages/ui/src/**/*.ts",
+    "packages/ui/src/**/*.tsx",
+    "packages/i18n/src/**/*.mts",
+    "tests/interfaces.test.mts"
+  ]
 }
