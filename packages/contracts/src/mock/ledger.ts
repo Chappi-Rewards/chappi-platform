@@ -3,6 +3,7 @@ import {
   POINT_VALUE_KOBO,
   REWARDS_FEE_BPS,
 } from '../../../config/params.js';
+import { repaymentToday } from './credit.js';
 import { lagosDate, nextDay } from './fixtures.js';
 import {
   error,
@@ -135,6 +136,15 @@ function today(
     kind: 'cap_rebate',
     amountKobo: rebate,
     count: rebate > 0 ? 1 : 0,
+  });
+  const moneyIn = lines
+    .filter((l) => l.amountKobo > 0)
+    .reduce((sum, l) => sum + l.amountKobo, 0);
+  const repaid = repaymentToday(ctx.state.credit.owedKobo, moneyIn);
+  lines.push({
+    kind: 'credit_repayment',
+    amountKobo: -repaid,
+    count: repaid > 0 ? 1 : 0,
   });
   const shown = lines.filter((l) => l.amountKobo !== 0);
   return {

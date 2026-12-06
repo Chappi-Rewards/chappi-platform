@@ -2,6 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   OFFER_CONFIRMATION_EXPIRY_DAYS,
   ONLINE_ORDER_COMMISSION_BPS,
+  CREDIT_REPAYMENT_MAX_PAYOUT_BPS,
+  GROWTH_CREDIT_MAX_KOBO,
+  GROWTH_CREDIT_MAX_MONTHS_OF_SALES,
+  GROWTH_CREDIT_MAX_TERM_MONTHS,
+  MERCHANT_CREDIT_MAX_AVERAGE_PURCHASE_WEEKS,
   MERCHANT_MONTHLY_FEE_CAP_BPS,
   ORDER_ACCEPTANCE_MINUTES,
   POINT_VALUE_KOBO,
@@ -19,6 +24,7 @@ import {
   SAMPLE_SHOPPER_PIN,
   seed,
 } from './mock/fixtures.js';
+import { repaymentToday } from './mock/credit.js';
 import { capRebate } from './mock/ledger.js';
 import { createMockFetch, handlers, routes } from './mock/router.js';
 
@@ -99,6 +105,11 @@ const AIRTIME = {
   amountKobo: 100000,
   payWith: 'points',
   approval: { method: 'pin', pin: '1357' },
+};
+const STOCK_CREDIT = {
+  type: 'stock',
+  product: 'non_interest',
+  consentToShareSalesHistory: true,
 };
 const makeSale = (mock: Mock) =>
   call(mock, 'post', '/v1/stores/st-alhaji-musa/sales', SALE);
@@ -244,6 +255,23 @@ const EXAMPLES: Record<
     token: SHOPPER,
     setup: (mock) =>
       call(mock, 'post', '/v1/bill-purchases', AIRTIME, 'bill-setup', SHOPPER),
+  },
+  getStoreCredit: { path: '/v1/stores/st-alhaji-musa/credit' },
+  applyForCredit: {
+    path: '/v1/stores/st-alhaji-musa/credit/applications',
+    body: STOCK_CREDIT,
+    status: 201,
+  },
+  listCreditApplications: {
+    path: '/v1/stores/st-alhaji-musa/credit/applications',
+    setup: (mock) =>
+      call(
+        mock,
+        'post',
+        '/v1/stores/st-alhaji-musa/credit/applications',
+        STOCK_CREDIT,
+        'credit-setup',
+      ),
   },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
@@ -1669,6 +1697,222 @@ describe('bills and airtime', () => {
       DISTRIBUTOR,
     );
     expect(theirs.body.items).toEqual([]);
+  });
+});
+
+describe('merchant credit', () => {
+  const credit = async (mock: Mock) =>
+    (await call(mock, 'get', '/v1/stores/st-alhaji-musa/credit')).body;
+  const apply = (mock: Mock, body: unknown, key: string) =>
+    call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/credit/applications',
+      body,
+      key,
+    );
+
+  it('approves stock credit up to two weeks of average purchases, only with consent', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const before = await credit(mock);
+    expect(before).toMatchObject({
+      consentGiven: false,
+      owedKobo: 0,
+      repaymentCapBps: CREDIT_REPAYMENT_MAX_PAYOUT_BPS,
+    });
+    expect(before.stockCredit.status).toBe('not_applied');
+    expect(
+      (
+        await apply(
+          mock,
+          { ...STOCK_CREDIT, consentToShareSalesHistory: false },
+          'c0',
+        )
+      ).body.error,
+    ).toBe('consent_required');
+    const approved = await apply(mock, STOCK_CREDIT, 'c1');
+    expect(approved.body).toMatchObject({
+      status: 'approved',
+      product: 'non_interest',
+      limitKobo: 42_000_000 * MERCHANT_CREDIT_MAX_AVERAGE_PURCHASE_WEEKS,
+    });
+    expect((await apply(mock, STOCK_CREDIT, 'c2')).status).toBe(409);
+    const after = await credit(mock);
+    expect(after.consentGiven).toBe(true);
+    expect(after.stockCredit).toMatchObject({
+      status: 'approved',
+      usedKobo: 0,
+    });
+    expect(
+      (
+        await call(
+          mock,
+          'get',
+          '/v1/stores/st-alhaji-musa/credit',
+          undefined,
+          'k',
+          SHOPPER,
+        )
+      ).status,
+    ).toBe(403);
+  });
+
+  it('restocks on stock credit, owes what was delivered and repays at most 20% of a payout', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const onCredit = { ...RESTOCK, payment: 'stock_credit' };
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/stores/st-alhaji-musa/restock-orders',
+          onCredit,
+          'r0',
+        )
+      ).body.error,
+    ).toBe('credit_not_available');
+    await apply(mock, STOCK_CREDIT, 'r1');
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/stores/st-alhaji-musa/restock-orders',
+          onCredit,
+          'r2',
+        )
+      ).status,
+    ).toBe(201);
+    const total = 24 * 34000 + 12 * 29500;
+    expect((await credit(mock)).stockCredit.usedKobo).toBe(total);
+    await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/accept',
+      WINDOW,
+      'r3',
+      DISTRIBUTOR,
+    );
+    const all = {
+      lines: [
+        { productId: 'p-malt', receivedQuantity: 24 },
+        { productId: 'p-milk', receivedQuantity: 12 },
+      ],
+    };
+    await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/confirm-delivery',
+      all,
+      'r4',
+    );
+    expect((await credit(mock)).owedKobo).toBe(total);
+    await ready(mock);
+    await call(
+      mock,
+      'post',
+      '/v1/orders/order-1/handover',
+      { code: '107919' },
+      'r5',
+    );
+    const payout = (
+      await call(mock, 'get', '/v1/stores/st-alhaji-musa/payouts')
+    ).body.items[0];
+    const moneyIn = payout.lines
+      .filter((l: { amountKobo: number }) => l.amountKobo > 0)
+      .reduce(
+        (sum: number, l: { amountKobo: number }) => sum + l.amountKobo,
+        0,
+      );
+    const repayment = payout.lines.find(
+      (l: { kind: string }) => l.kind === 'credit_repayment',
+    ).amountKobo;
+    expect(repayment).toBe(
+      -Math.floor((moneyIn * CREDIT_REPAYMENT_MAX_PAYOUT_BPS) / 10_000),
+    );
+    expect(-repayment).toBeLessThan(total);
+  });
+
+  it('caps repayments at what is owed and at the payout share', () => {
+    expect(repaymentToday(10_000, 1_000_000)).toBe(10_000);
+    expect(repaymentToday(500_000, 1_000_000)).toBe(200_000);
+    expect(repaymentToday(500_000, -50)).toBe(0);
+  });
+
+  it('shows progress to Partner Store and keeps growth credit for Partner Stores', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const view = await credit(mock);
+    expect(view.partnerStore.status).toBe('not_qualified');
+    const unmet = view.partnerStore.rules
+      .filter((r: { met: boolean }) => !r.met)
+      .map((r: { rule: string }) => r.rule);
+    expect(unmet).toEqual(['months_on_chappi', 'average_monthly_redemptions']);
+    expect(view.growthCredit.status).toBe('not_eligible');
+    const growth = {
+      type: 'growth',
+      product: 'conventional',
+      consentToShareSalesHistory: true,
+      requestedKobo: 100_000_000,
+      supplierId: 'sup-arewa-foods',
+    };
+    expect((await apply(mock, growth, 'g0')).body.error).toBe(
+      'not_partner_store',
+    );
+  });
+
+  it('lends growth credit to a Partner Store, paid to an approved supplier, within the cap', async () => {
+    const mock = createMockFetch({ now: () => NOW, partnerStore: true });
+    const view = await credit(mock);
+    expect(view.partnerStore.status).toBe('partner_store');
+    const limit = Math.min(
+      342_000_000 * GROWTH_CREDIT_MAX_MONTHS_OF_SALES,
+      GROWTH_CREDIT_MAX_KOBO,
+    );
+    expect(view.growthCredit).toMatchObject({
+      status: 'not_applied',
+      limitKobo: limit,
+    });
+    const growth = {
+      type: 'growth',
+      product: 'conventional',
+      consentToShareSalesHistory: true,
+      supplierId: 'sup-arewa-foods',
+    };
+    expect(
+      (
+        await apply(
+          mock,
+          { ...growth, requestedKobo: 100_000_000, supplierId: 'sup-nope' },
+          'g1',
+        )
+      ).body.error,
+    ).toBe('supplier_required');
+    const tooMuch = await apply(
+      mock,
+      { ...growth, requestedKobo: limit + 1 },
+      'g2',
+    );
+    expect(tooMuch.body).toMatchObject({
+      status: 'declined',
+      declineReason: 'above_limit',
+    });
+    const ok = await apply(
+      mock,
+      { ...growth, requestedKobo: 300_000_000 },
+      'g3',
+    );
+    expect(ok.body).toMatchObject({
+      status: 'approved',
+      limitKobo: 300_000_000,
+      termMonths: GROWTH_CREDIT_MAX_TERM_MONTHS,
+    });
+    const list = (
+      await call(mock, 'get', '/v1/stores/st-alhaji-musa/credit/applications')
+    ).body.items;
+    expect(list.map((a: { status: string }) => a.status)).toEqual([
+      'approved',
+      'declined',
+    ]);
   });
 });
 

@@ -7,6 +7,7 @@ import {
   REWARDS_FEE_BPS,
 } from '../../../config/params.js';
 import type { components } from '../schema.js';
+import { sampleCredit, type CreditState } from './credit.js';
 
 type S = components['schemas'];
 
@@ -38,6 +39,7 @@ export interface Seed {
   lastMonth: S['MonthlyStatement'];
   heldBonuses: { amountKobo: number; releaseOn: string }[];
   billPurchases: { owner: string; purchase: S['BillPurchase'] }[];
+  credit: CreditState;
   phoneCodes: Map<string, string>;
   stores: S['Store'][];
   products: S['Product'][];
@@ -335,7 +337,7 @@ function lastMonthStatement(now: Date): S['MonthlyStatement'] {
   };
 }
 
-export function seed(now: Date): Seed {
+export function seed(now: Date, partnerStore = false): Seed {
   const product = new Map(SAMPLE_PRODUCTS.map((p) => [p.id, p]));
   const offers = ALHAJI_MUSA_SHELF.map(
     ([productId, priceKobo, stock, days]) => ({
@@ -397,6 +399,7 @@ export function seed(now: Date): Seed {
     payoutHistory: pastPayouts(now),
     lastMonth: lastMonthStatement(now),
     billPurchases: [],
+    credit: sampleCredit(partnerStore),
     heldBonuses: [
       {
         amountKobo: 450000,

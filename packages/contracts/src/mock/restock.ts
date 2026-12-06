@@ -1,4 +1,5 @@
 import { RESTOCK_ROUTING_FEE_BPS } from '../../../config/params.js';
+import { stockCreditAvailable } from './credit.js';
 import {
   error,
   ok,
@@ -150,6 +151,17 @@ export const restockHandlers: Record<string, Handler> = {
         receivedQuantity: null,
       });
     }
+    const totalKobo = lines.reduce((sum, line) => sum + line.lineTotalKobo, 0);
+    if (
+      input.payment === 'stock_credit' &&
+      stockCreditAvailable(ctx.state, storeId) < totalKobo
+    ) {
+      return error(
+        409,
+        'credit_not_available',
+        'Not enough stock credit for this order',
+      );
+    }
     const order: RestockOrder = {
       id: `restock-${ctx.state.restockOrders.length + 1}`,
       clientOrderId: input.clientOrderId,
@@ -158,7 +170,7 @@ export const restockHandlers: Record<string, Handler> = {
       supplierId: supplier.id,
       supplierName: supplier.name,
       lines,
-      totalKobo: lines.reduce((sum, line) => sum + line.lineTotalKobo, 0),
+      totalKobo,
       payment: input.payment,
       status: 'placed',
       deliveryWindow: null,
@@ -292,6 +304,9 @@ export const restockHandlers: Record<string, Handler> = {
       (delivered * RESTOCK_ROUTING_FEE_BPS) / 10_000,
     );
     order.supplierNetKobo = delivered - order.routingFeeKobo;
+    // Goods bought on stock credit become money owed, repaid from payouts.
+    if (order.payment === 'stock_credit')
+      ctx.state.credit.owedKobo += delivered;
     order.status = order.lines.every(
       (line) => line.receivedQuantity === line.quantity,
     )

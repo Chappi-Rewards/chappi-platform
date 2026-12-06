@@ -11,6 +11,7 @@ import {
   type User,
 } from './reply.js';
 import { billsHandlers } from './bills.js';
+import { creditHandlers } from './credit.js';
 import { ledgerHandlers } from './ledger.js';
 import { ordersHandlers } from './orders.js';
 import { restockHandlers } from './restock.js';
@@ -56,6 +57,7 @@ export const handlers: Record<string, Handler> = {
   ...restockHandlers,
   ...ledgerHandlers,
   ...billsHandlers,
+  ...creditHandlers,
   getMe: ({ state, user }) => ok(publicMe(recordOf(state, user))),
 
   setMyLanguage: ({ state, body, user }) => {
@@ -139,6 +141,8 @@ export interface MockOptions {
   now?: () => Date;
   signedIn?: boolean;
   user?: User;
+  // Seed Alhaji Musa Stores as an approved Chappi Partner Store, to show growth credit.
+  partnerStore?: boolean;
 }
 
 // A fetch function that answers from the contract and sample data, with no server.
@@ -149,7 +153,7 @@ export interface MockOptions {
 // a repeated key returns the first reply, and a reused key with a different request is refused.
 export function createMockFetch(options: MockOptions = {}): typeof fetch {
   const now = options.now ?? (() => new Date());
-  const state = seed(now());
+  const state = seed(now(), options.partnerStore);
   const replies = new Map<string, { fingerprint: string; reply: Reply }>();
 
   async function answer(request: Request): Promise<Reply> {
