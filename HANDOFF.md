@@ -1,26 +1,21 @@
 # Handoff
 
 ## What changed
-- U00-2a: packages/ui becomes a React package (`@chappi/ui`) with `I18nProvider`, `useT` and
-  `useLanguage`; screens re-render on a language change without a reload.
-- `Button`, `Field` and `StateView`, each with ready, loading, empty, error and offline states,
-  44 px touch targets and labelled controls.
-- Tokens now carry the design system's full font stacks, so text never falls back to serif.
-- The string lint rule skips test files; component tests run with React server rendering.
+- U00-2b: `Card`, `Table`, `Pill`, `RoutePill` and `LanguagePicker` in packages/ui.
+- Card and Table replace their content with the state view for loading, empty, error and
+  offline; a table with no rows shows the empty state.
+- Table rows open through a button in the first cell, so they work by keyboard and screen reader.
+- LanguagePicker lists every installed pack by its own name and switches the app at once.
 
 ## Decisions
-- U00-2 exceeded the 15-file, 800-line limit (about 1,000 lines). Split into:
-  - U00-2a React base: provider, Button, Field, StateView (this PR).
-  - U00-2b data components: Card, Table, Pill, RoutePill, LanguagePicker.
-  - U00-2c Storybook with every component in its five states and a language switch demo.
-- Dependencies approved by the project owner for U00-2: react, react-dom and their types
-  (this PR); storybook, @storybook/react-vite and vite (U00-2c, which records both in DECISIONS.md).
-- Zobo cannot carry pill text: ink reaches 4.3 to 1 and white 4.05 to 1. It stays a border and
-  dot colour only (applies in U00-2b).
+- U00-2 is split into U00-2a (React base, #13), U00-2b (this PR) and U00-2c (Storybook).
+- Zobo is not a pill fill: ink reaches 4.3 to 1 and white 4.05 to 1, both under 4.5 to 1.
+- Pills tilt and stickers show only on lively surfaces; calm surfaces stay straight.
+- Table paging and CSV export belong to the ops console (U03), which owns the list queries.
 
 ## Open issues
 - Saving the language against the account needs an Identity profile field (BACKLOG).
 - U00-3 needs expo and react-native approved; U00-4 builds the mock API.
 
 ## Next task
-- Review U00-2a; after merge open U00-2b.
+- Review U00-2b after U00-2a merges; then open U00-2c.
