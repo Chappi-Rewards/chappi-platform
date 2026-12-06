@@ -86,6 +86,12 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   a campaign that cannot cover the next reward stops and returns the rest. Results withhold any
   figure drawn from fewer than `PRIVACY_AGGREGATE_MIN_SHOPPERS` shoppers; spend always shows and
   always equals rewards, bonuses and buyer fees.
+- Distributor portal: `/profile`, `/stores`, `/settlements`, `/campaigns` and `/reps` under
+  `GET /v1/suppliers/{supplierId}`, and `PUT /v1/suppliers/{supplierId}/offers/{productId}`. The
+  profile holds every figure brands can see about the distributor; shops show deliveries and
+  sell-through per product; settlements show who paid (the store, or the bank for stock credit),
+  the routing fee and the net, paid the next day; reps earn `SHOP_ACTIVATION_BONUS_KOBO` per shop
+  activated. A distributor sees only its own figures.
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after

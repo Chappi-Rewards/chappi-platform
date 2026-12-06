@@ -42,6 +42,8 @@ export const PHONE_REWARDED_STORES_PER_DAY = 2;
 export const MERCHANT_PRODUCT_WEEKLY_SALES_MULTIPLIER = 3;
 export const MERCHANT_BASELINE_WEEKS = 4;
 export const BONUS_HOLD_DAYS = 7;
+// docs/spec/model.md: Distributors, rule 5; paid to a field agent or distributor rep on the shop's first verified sale.
+export const SHOP_ACTIVATION_BONUS_KOBO = 500000;
 export const MONTHLY_STORE_AUDIT_BPS = 200;
 export const MISSED_ORDER_CONFIRMATIONS_BEFORE_HIDE = 3;
 export const OFFER_CONFIRMATION_EXPIRY_DAYS = 7;

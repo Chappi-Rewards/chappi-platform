@@ -1,5 +1,6 @@
 import { RESTOCK_ROUTING_FEE_BPS } from '../../../config/params.js';
 import { stockCreditAvailable } from './credit.js';
+import { lagosDate } from './fixtures.js';
 import {
   error,
   ok,
@@ -307,6 +308,7 @@ export const restockHandlers: Record<string, Handler> = {
     // Goods bought on stock credit become money owed, repaid from payouts.
     if (order.payment === 'stock_credit')
       ctx.state.credit.owedKobo += delivered;
+    ctx.state.deliveredOn.set(order.id, lagosDate(ctx.now));
     order.status = order.lines.every(
       (line) => line.receivedQuantity === line.quantity,
     )

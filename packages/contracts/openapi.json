@@ -1051,6 +1051,120 @@
           "401": {"$ref": "#/components/responses/Unauthorised"}
         }
       }
+    },
+    "/v1/suppliers/{supplierId}/profile": {
+      "get": {
+        "tags": ["Supply routing"],
+        "operationId": "getSupplierProfile",
+        "summary": "The distributor's scorecard: every figure about it that brands can see",
+        "parameters": [{"name": "supplierId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupplierProfile"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        },
+        "description": "The same data both ways: any figure a brand sees about this distributor is shown here first. No distributor sees another's figures."
+      }
+    },
+    "/v1/suppliers/{supplierId}/stores": {
+      "get": {
+        "tags": ["Supply routing"],
+        "operationId": "listSupplierStores",
+        "summary": "Shops served, with deliveries and sell-through per product",
+        "parameters": [{"name": "supplierId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupplierStoreList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/suppliers/{supplierId}/settlements": {
+      "get": {
+        "tags": ["Supply routing"],
+        "operationId": "listSupplierSettlements",
+        "summary": "Payments for delivered orders, the routing fee and the net paid",
+        "parameters": [{"name": "supplierId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SettlementList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        },
+        "description": "Paid the next day for every delivered order; stock credit orders are paid by the bank partner."
+      }
+    },
+    "/v1/suppliers/{supplierId}/offers/{productId}": {
+      "put": {
+        "tags": ["Supply routing"],
+        "operationId": "setSupplierOffer",
+        "summary": "Set a price and minimum order for a catalogue product",
+        "parameters": [
+          {"name": "supplierId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"name": "productId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupplierOfferInput"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupplierOffer"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/suppliers/{supplierId}/campaigns": {
+      "get": {
+        "tags": ["Supply routing"],
+        "operationId": "listSupplierCampaigns",
+        "summary": "Brand campaigns on products it carries, in its territory, shown before they start",
+        "parameters": [{"name": "supplierId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupplierCampaignList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/suppliers/{supplierId}/reps": {
+      "get": {
+        "tags": ["Supply routing"],
+        "operationId": "listSupplierReps",
+        "summary": "The distributor's sales reps, the shops each brought onto Chappi and the bonuses earned",
+        "parameters": [{"name": "supplierId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupplierRepList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        },
+        "description": "A rep earns SHOP_ACTIVATION_BONUS_KOBO for each shop that makes its first verified sale."
+      }
     }
   },
   "components": {
@@ -2063,6 +2177,136 @@
         "type": "object",
         "required": ["items"],
         "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/ShopperOffer"}}}
+      },
+      "SupplierProfile": {
+        "type": "object",
+        "required": [
+          "supplierId",
+          "name",
+          "categories",
+          "areas",
+          "storesServed",
+          "ordersDelivered",
+          "deliveredKobo",
+          "fillRateBps",
+          "disputedOrders",
+          "routingFeesKobo"
+        ],
+        "properties": {
+          "supplierId": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "categories": {"type": "array", "items": {"type": "string"}},
+          "areas": {"type": "array", "items": {"type": "string"}},
+          "storesServed": {"type": "integer", "minimum": 0},
+          "ordersDelivered": {"type": "integer", "minimum": 0},
+          "deliveredKobo": {"$ref": "#/components/schemas/Kobo"},
+          "fillRateBps": {
+            "type": ["integer", "null"],
+            "description": "Units delivered as a share of units ordered; null before the first delivery"
+          },
+          "disputedOrders": {"type": "integer", "minimum": 0},
+          "routingFeesKobo": {"$ref": "#/components/schemas/Kobo"}
+        }
+      },
+      "SupplierStoreProduct": {
+        "type": "object",
+        "required": ["productId", "name", "unitsDelivered", "unitsSold"],
+        "properties": {
+          "productId": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "unitsDelivered": {"type": "integer", "minimum": 0},
+          "unitsSold": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Verified sales of the product at the store since its first delivery"
+          }
+        }
+      },
+      "SupplierStore": {
+        "type": "object",
+        "required": ["storeId", "name", "city", "area", "landmark", "orders", "deliveredKobo", "lastDeliveredOn", "products"],
+        "properties": {
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "city": {"$ref": "#/components/schemas/City"},
+          "area": {"type": "string"},
+          "landmark": {"type": "string"},
+          "orders": {"type": "integer", "minimum": 0},
+          "deliveredKobo": {"$ref": "#/components/schemas/Kobo"},
+          "lastDeliveredOn": {"type": ["string", "null"], "format": "date"},
+          "products": {"type": "array", "items": {"$ref": "#/components/schemas/SupplierStoreProduct"}}
+        }
+      },
+      "SupplierStoreList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/SupplierStore"}}}
+      },
+      "Settlement": {
+        "type": "object",
+        "required": ["restockOrderId", "storeName", "deliveredKobo", "routingFeeKobo", "netKobo", "paidBy", "paidOn"],
+        "properties": {
+          "restockOrderId": {"$ref": "#/components/schemas/Id"},
+          "storeName": {"type": "string"},
+          "deliveredKobo": {"$ref": "#/components/schemas/Kobo"},
+          "routingFeeKobo": {"$ref": "#/components/schemas/Kobo"},
+          "netKobo": {"$ref": "#/components/schemas/Kobo"},
+          "paidBy": {"type": "string", "enum": ["store", "bank_stock_credit"]},
+          "paidOn": {"type": "string", "format": "date"}
+        }
+      },
+      "SettlementList": {
+        "type": "object",
+        "required": ["items", "deliveredKobo", "routingFeesKobo", "netKobo"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/Settlement"}},
+          "deliveredKobo": {"$ref": "#/components/schemas/Kobo"},
+          "routingFeesKobo": {"$ref": "#/components/schemas/Kobo"},
+          "netKobo": {"$ref": "#/components/schemas/Kobo"}
+        }
+      },
+      "SupplierOfferInput": {
+        "type": "object",
+        "required": ["priceKobo", "minimumQuantity"],
+        "properties": {
+          "priceKobo": {"$ref": "#/components/schemas/Kobo", "minimum": 1},
+          "minimumQuantity": {"type": "integer", "minimum": 1}
+        }
+      },
+      "SupplierCampaign": {
+        "type": "object",
+        "required": ["campaignId", "brandName", "name", "productIds", "startsOn", "endsOn", "status", "storesJoined"],
+        "properties": {
+          "campaignId": {"$ref": "#/components/schemas/Id"},
+          "brandName": {"type": "string"},
+          "name": {"type": "string"},
+          "productIds": {"type": "array", "items": {"$ref": "#/components/schemas/Id"}},
+          "startsOn": {"type": "string", "format": "date"},
+          "endsOn": {"type": "string", "format": "date"},
+          "status": {"type": "string", "enum": ["scheduled", "live", "paused"]},
+          "storesJoined": {"type": "integer", "minimum": 0, "description": "Of the shops this distributor serves"}
+        }
+      },
+      "SupplierCampaignList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/SupplierCampaign"}}}
+      },
+      "SupplierRep": {
+        "type": "object",
+        "required": ["id", "name", "shopsBrought", "shopsActivated", "bonusEarnedKobo"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "shopsBrought": {"type": "integer", "minimum": 0},
+          "shopsActivated": {"type": "integer", "minimum": 0},
+          "bonusEarnedKobo": {"$ref": "#/components/schemas/Kobo"}
+        }
+      },
+      "SupplierRepList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/SupplierRep"}}}
       }
     }
   }
