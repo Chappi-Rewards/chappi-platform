@@ -16,6 +16,8 @@
     "packages/i18n/src/**/*.mts",
     "tests/interfaces.test.mts",
     "packages/mobile-core/src/**/*.ts",
-    "packages/mobile-core/src/**/*.tsx"
+    "packages/mobile-core/src/**/*.tsx",
+    "packages/mobile-core/.storybook/*.ts",
+    "packages/mobile-core/.storybook/*.tsx"
   ]
 }
