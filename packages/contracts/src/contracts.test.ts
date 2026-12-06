@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   OFFER_CONFIRMATION_EXPIRY_DAYS,
+  ONLINE_ORDER_COMMISSION_BPS,
+  ORDER_ACCEPTANCE_MINUTES,
+  RESTOCK_ROUTING_FEE_BPS,
   SALE_QR_EXPIRY_MINUTES,
   TRANSACTION_PIN_LOCK_MINUTES,
   TRANSACTION_PIN_MAX_ATTEMPTS,
@@ -23,12 +26,67 @@ const NOW = new Date('2026-12-06T08:00:00Z');
 type Mock = typeof fetch;
 const MERCHANT = 'mock-merchant';
 const SHOPPER = 'mock-shopper';
+const DISTRIBUTOR = 'mock-distributor';
 const SALE = {
   clientSaleId: 'phone-sale-0001',
   lines: [
     { productId: 'p-malt', quantity: 2 },
     { productId: 'p-noodles', quantity: 3 },
   ],
+};
+const ORDER = {
+  clientOrderId: 'phone-order-0001',
+  storeId: 'st-alhaji-musa',
+  fulfilment: 'pickup',
+  lines: [
+    { productId: 'p-milk', quantity: 2 },
+    { productId: 'p-water', quantity: 4 },
+  ],
+};
+const placeOrder = (mock: Mock) =>
+  call(mock, 'post', '/v1/orders', ORDER, 'order-key', SHOPPER);
+const accepted = async (mock: Mock) => {
+  await placeOrder(mock);
+  await call(mock, 'post', '/v1/orders/order-1/accept', {}, 'accept-key');
+};
+const ready = async (mock: Mock) => {
+  await accepted(mock);
+  await call(
+    mock,
+    'post',
+    '/v1/orders/order-1/ready',
+    { unavailableProductIds: [] },
+    'ready-key',
+  );
+};
+const RESTOCK = {
+  clientOrderId: 'phone-restock-0001',
+  supplierId: 'sup-northern-star',
+  payment: 'pay_on_delivery',
+  lines: [
+    { productId: 'p-malt', quantity: 24 },
+    { productId: 'p-milk', quantity: 12 },
+  ],
+};
+const WINDOW = { from: '2026-12-07T09:00:00Z', to: '2026-12-07T13:00:00Z' };
+const placeRestock = (mock: Mock) =>
+  call(
+    mock,
+    'post',
+    '/v1/stores/st-alhaji-musa/restock-orders',
+    RESTOCK,
+    'restock-key',
+  );
+const acceptedRestock = async (mock: Mock) => {
+  await placeRestock(mock);
+  await call(
+    mock,
+    'post',
+    '/v1/restock-orders/restock-1/accept',
+    WINDOW,
+    'accept-restock',
+    DISTRIBUTOR,
+  );
 };
 const makeSale = (mock: Mock) =>
   call(mock, 'post', '/v1/stores/st-alhaji-musa/sales', SALE);
@@ -83,6 +141,76 @@ const EXAMPLES: Record<
     body: { token: 'qr-sale-1', payWithPoints: false },
     token: SHOPPER,
     setup: makeSale,
+  },
+  placeOrder: { path: '/v1/orders', body: ORDER, token: SHOPPER, status: 201 },
+  listMyOrders: { path: '/v1/me/orders', token: SHOPPER, setup: placeOrder },
+  listStoreOrders: {
+    path: '/v1/stores/st-alhaji-musa/orders?status=placed',
+    setup: placeOrder,
+  },
+  getOrder: { path: '/v1/orders/order-1', setup: placeOrder },
+  acceptOrder: {
+    path: '/v1/orders/order-1/accept',
+    body: {},
+    setup: placeOrder,
+  },
+  markOrderReady: {
+    path: '/v1/orders/order-1/ready',
+    body: { unavailableProductIds: ['p-water'] },
+    setup: accepted,
+  },
+  handOverOrder: {
+    path: '/v1/orders/order-1/handover',
+    body: { code: '107919' },
+    setup: ready,
+  },
+  cancelOrder: {
+    path: '/v1/orders/order-1/cancel',
+    body: { reason: 'shop_closed' },
+    setup: placeOrder,
+  },
+  listStoreSuppliers: { path: '/v1/stores/st-alhaji-musa/suppliers' },
+  listSupplierOffers: { path: '/v1/suppliers/sup-northern-star/offers' },
+  placeRestockOrder: {
+    path: '/v1/stores/st-alhaji-musa/restock-orders',
+    body: RESTOCK,
+    status: 201,
+  },
+  listStoreRestockOrders: {
+    path: '/v1/stores/st-alhaji-musa/restock-orders',
+    setup: placeRestock,
+  },
+  listSupplierRestockOrders: {
+    path: '/v1/suppliers/sup-northern-star/restock-orders?status=placed',
+    token: DISTRIBUTOR,
+    setup: placeRestock,
+  },
+  getRestockOrder: {
+    path: '/v1/restock-orders/restock-1',
+    token: DISTRIBUTOR,
+    setup: placeRestock,
+  },
+  acceptRestockOrder: {
+    path: '/v1/restock-orders/restock-1/accept',
+    body: WINDOW,
+    token: DISTRIBUTOR,
+    setup: placeRestock,
+  },
+  declineRestockOrder: {
+    path: '/v1/restock-orders/restock-1/decline',
+    body: { reason: 'Malt out of stock until Thursday' },
+    token: DISTRIBUTOR,
+    setup: placeRestock,
+  },
+  confirmRestockDelivery: {
+    path: '/v1/restock-orders/restock-1/confirm-delivery',
+    body: {
+      lines: [
+        { productId: 'p-malt', receivedQuantity: 24 },
+        { productId: 'p-milk', receivedQuantity: 12 },
+      ],
+    },
+    setup: acceptedRestock,
   },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
@@ -625,6 +753,526 @@ describe('sales, verification and redemption', () => {
       (await call(mock, 'post', '/v1/sale-claims', claim, 'f1', SHOPPER)).body
         .status,
     ).toBe('verified');
+  });
+});
+
+describe('online orders for pickup', () => {
+  function clock() {
+    let now = NOW.getTime();
+    return {
+      now: () => new Date(now),
+      advanceMinutes: (m: number) => (now += m * 60_000),
+    };
+  }
+  const stockOf = async (mock: Mock, productId: string) =>
+    (
+      await call(
+        mock,
+        'get',
+        '/v1/stores/st-alhaji-musa/offers?includeHidden=true',
+      )
+    ).body.items.find(
+      (o: { product: { id: string } }) => o.product.id === productId,
+    ).stock;
+
+  it('places an order, holds payment, shows the commission and holds the stock', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const placed = await placeOrder(mock);
+    expect(placed.status).toBe(201);
+    expect(placed.body).toMatchObject({
+      status: 'placed',
+      paymentStatus: 'held',
+      totalKobo: 2 * 35000 + 4 * 15000,
+      commissionKobo: Math.floor(
+        ((2 * 35000 + 4 * 15000) * ONLINE_ORDER_COMMISSION_BPS) / 10_000,
+      ),
+      handoverCode: '107919',
+    });
+    expect(Date.parse(placed.body.acceptBy) - NOW.getTime()).toBe(
+      ORDER_ACCEPTANCE_MINUTES * 60_000,
+    );
+    expect(await stockOf(mock, 'p-milk')).toBe(4);
+    const again = await call(
+      mock,
+      'post',
+      '/v1/orders',
+      ORDER,
+      'order-key-2',
+      SHOPPER,
+    );
+    expect(again.status).toBe(200);
+    expect(again.body.id).toBe('order-1');
+    const store = await call(mock, 'get', '/v1/orders/order-1');
+    expect(store.body.handoverCode).toBeNull();
+    const tooMany = {
+      ...ORDER,
+      clientOrderId: 'phone-order-0002',
+      lines: [{ productId: 'p-milk', quantity: 9 }],
+    };
+    expect(
+      (await call(mock, 'post', '/v1/orders', tooMany, 'order-key-3', SHOPPER))
+        .body.error,
+    ).toBe('out_of_stock');
+    expect(
+      (await call(mock, 'post', '/v1/orders', ORDER, 'order-key-4')).status,
+    ).toBe(403);
+  });
+
+  it('runs accept, ready and handover, turning the order into a verified sale with points', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await accepted(mock);
+    const partial = await call(
+      mock,
+      'post',
+      '/v1/orders/order-1/ready',
+      { unavailableProductIds: ['p-water'] },
+      'r1',
+    );
+    expect(partial.body).toMatchObject({
+      status: 'ready',
+      totalKobo: 70000,
+      commissionKobo: 2800,
+    });
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/orders/order-1/handover',
+          { code: '000000' },
+          'h0',
+        )
+      ).status,
+    ).toBe(400);
+    const done = await call(
+      mock,
+      'post',
+      '/v1/orders/order-1/handover',
+      { code: '107919' },
+      'h1',
+    );
+    expect(done.body).toMatchObject({
+      status: 'handed_over',
+      paymentStatus: 'released',
+      saleId: 'sale-1',
+      pointsEarned: 7,
+    });
+    const sale = await call(mock, 'get', '/v1/sales/sale-1');
+    expect(sale.body).toMatchObject({
+      status: 'verified',
+      verification: 'order_handover',
+      shopperId: 'u-aisha',
+    });
+    expect(
+      (await call(mock, 'get', '/v1/me/points', undefined, 'k', SHOPPER)).body
+        .points,
+    ).toBe(2457);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/orders/order-1/cancel',
+          { reason: 'other' },
+          'c1',
+        )
+      ).status,
+    ).toBe(409);
+    const mine = await call(
+      mock,
+      'get',
+      '/v1/me/orders',
+      undefined,
+      'k',
+      SHOPPER,
+    );
+    expect(mine.body.items[0].status).toBe('handed_over');
+  });
+
+  it('cancels and refunds an order the store did not accept in time, and returns the stock', async () => {
+    const time = clock();
+    const mock = createMockFetch({ now: time.now });
+    await placeOrder(mock);
+    time.advanceMinutes(ORDER_ACCEPTANCE_MINUTES + 1);
+    expect(
+      (await call(mock, 'post', '/v1/orders/order-1/accept', {}, 'late'))
+        .status,
+    ).toBe(409);
+    const order = await call(
+      mock,
+      'get',
+      '/v1/orders/order-1',
+      undefined,
+      'k',
+      SHOPPER,
+    );
+    expect(order.body).toMatchObject({
+      status: 'cancelled',
+      cancelReason: 'not_accepted_in_time',
+      paymentStatus: 'refunded',
+    });
+    expect(await stockOf(mock, 'p-milk')).toBe(6);
+    const inbox = await call(
+      mock,
+      'get',
+      '/v1/stores/st-alhaji-musa/orders?status=placed',
+    );
+    expect(inbox.body.items).toHaveLength(0);
+  });
+
+  it('lets the shopper cancel only before the store accepts', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await accepted(mock);
+    const late = await call(
+      mock,
+      'post',
+      '/v1/orders/order-1/cancel',
+      { reason: 'shopper_request' },
+      's1',
+      SHOPPER,
+    );
+    expect(late.status).toBe(409);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/orders/order-1/cancel',
+          { reason: 'nope' },
+          's2',
+        )
+      ).status,
+    ).toBe(400);
+    const byStore = await call(
+      mock,
+      'post',
+      '/v1/orders/order-1/cancel',
+      { reason: 'out_of_stock' },
+      's3',
+    );
+    expect(byStore.body).toMatchObject({
+      status: 'cancelled',
+      paymentStatus: 'refunded',
+    });
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/orders/order-1/ready',
+          { unavailableProductIds: [] },
+          's4',
+        )
+      ).status,
+    ).toBe(409);
+    expect((await call(mock, 'get', '/v1/orders/order-9')).status).toBe(404);
+  });
+
+  it('refuses to mark ready with nothing left or unknown lines', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await accepted(mock);
+    const all = { unavailableProductIds: ['p-milk', 'p-water'] };
+    expect(
+      (await call(mock, 'post', '/v1/orders/order-1/ready', all, 'n1')).status,
+    ).toBe(409);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/orders/order-1/ready',
+          { unavailableProductIds: ['p-rice'] },
+          'n2',
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (await call(mock, 'post', '/v1/orders/order-1/ready', {}, 'n3')).status,
+    ).toBe(400);
+  });
+});
+
+describe('restock routing', () => {
+  const stockOf = async (mock: Mock, productId: string) =>
+    (
+      await call(
+        mock,
+        'get',
+        '/v1/stores/st-alhaji-musa/offers?includeHidden=true',
+      )
+    ).body.items.find(
+      (o: { product: { id: string } }) => o.product.id === productId,
+    ).stock;
+
+  it('lists the distributors that serve the store and their prices', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const suppliers = await call(
+      mock,
+      'get',
+      '/v1/stores/st-alhaji-musa/suppliers',
+    );
+    expect(suppliers.body.items.map((s: { name: string }) => s.name)).toEqual([
+      'Northern Star Distribution',
+      'Arewa Foods Distribution',
+    ]);
+    expect(
+      (await call(mock, 'get', '/v1/stores/st-barka/suppliers')).status,
+    ).toBe(403);
+    const offers = await call(
+      mock,
+      'get',
+      '/v1/suppliers/sup-arewa-foods/offers',
+    );
+    expect(
+      offers.body.items.map((o: { product: { id: string } }) => o.product.id),
+    ).toEqual(['p-rice', 'p-noodles']);
+    expect(
+      (await call(mock, 'get', '/v1/suppliers/sup-nope/offers')).status,
+    ).toBe(404);
+  });
+
+  it('routes an order to the distributor, who accepts with a window, and pays on what was delivered', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const placed = await placeRestock(mock);
+    expect(placed.status).toBe(201);
+    expect(placed.body).toMatchObject({
+      status: 'placed',
+      totalKobo: 24 * 34000 + 12 * 29500,
+      routingFeeKobo: null,
+    });
+    const again = await call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/restock-orders',
+      RESTOCK,
+      'restock-key-2',
+    );
+    expect(again.body.id).toBe('restock-1');
+    const inbox = await call(
+      mock,
+      'get',
+      '/v1/suppliers/sup-northern-star/restock-orders',
+      undefined,
+      'k',
+      DISTRIBUTOR,
+    );
+    expect(inbox.body.items).toHaveLength(1);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/restock-orders/restock-1/accept',
+          WINDOW,
+          'a0',
+        )
+      ).status,
+    ).toBe(403);
+    const past = { from: '2026-12-01T09:00:00Z', to: '2026-12-01T10:00:00Z' };
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/restock-orders/restock-1/accept',
+          past,
+          'a1',
+          DISTRIBUTOR,
+        )
+      ).status,
+    ).toBe(400);
+    const accepted = await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/accept',
+      WINDOW,
+      'a2',
+      DISTRIBUTOR,
+    );
+    expect(accepted.body).toMatchObject({
+      status: 'accepted',
+      deliveryWindow: { from: '2026-12-07T09:00:00.000Z' },
+    });
+    const short = {
+      lines: [
+        { productId: 'p-malt', receivedQuantity: 24 },
+        { productId: 'p-milk', receivedQuantity: 10 },
+      ],
+    };
+    const confirmed = await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/confirm-delivery',
+      short,
+      'd1',
+    );
+    const delivered = 24 * 34000 + 10 * 29500;
+    const fee = Math.floor((delivered * RESTOCK_ROUTING_FEE_BPS) / 10_000);
+    expect(confirmed.body).toMatchObject({
+      status: 'disputed',
+      deliveredKobo: delivered,
+      routingFeeKobo: fee,
+      supplierNetKobo: delivered - fee,
+    });
+    expect(await stockOf(mock, 'p-malt')).toBe(48 + 24);
+    expect(await stockOf(mock, 'p-milk')).toBe(6 + 10);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/restock-orders/restock-1/confirm-delivery',
+          short,
+          'd2',
+        )
+      ).status,
+    ).toBe(409);
+  });
+
+  it('marks a full delivery delivered and refuses bad confirmations', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await placeRestock(mock);
+    const full = {
+      lines: [
+        { productId: 'p-malt', receivedQuantity: 24 },
+        { productId: 'p-milk', receivedQuantity: 12 },
+      ],
+    };
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/restock-orders/restock-1/confirm-delivery',
+          full,
+          'f0',
+        )
+      ).status,
+    ).toBe(409);
+    await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/accept',
+      WINDOW,
+      'f1',
+      DISTRIBUTOR,
+    );
+    const over = {
+      lines: [
+        { productId: 'p-malt', receivedQuantity: 30 },
+        { productId: 'p-milk', receivedQuantity: 12 },
+      ],
+    };
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/restock-orders/restock-1/confirm-delivery',
+          over,
+          'f2',
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/restock-orders/restock-1/confirm-delivery',
+          { lines: [] },
+          'f3',
+        )
+      ).status,
+    ).toBe(400);
+    const done = await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/confirm-delivery',
+      full,
+      'f4',
+    );
+    expect(done.body.status).toBe('delivered');
+  });
+
+  it('enforces minimum quantities, the serving distributor and decline reasons', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const small = {
+      ...RESTOCK,
+      clientOrderId: 'phone-restock-0002',
+      lines: [{ productId: 'p-malt', quantity: 6 }],
+    };
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/stores/st-alhaji-musa/restock-orders',
+          small,
+          'm1',
+        )
+      ).body.error,
+    ).toBe('below_minimum');
+    const wrong = {
+      ...RESTOCK,
+      clientOrderId: 'phone-restock-0003',
+      lines: [{ productId: 'p-rice', quantity: 2 }],
+    };
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/stores/st-alhaji-musa/restock-orders',
+          wrong,
+          'm2',
+        )
+      ).status,
+    ).toBe(400);
+    await placeRestock(mock);
+    const declined = await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/decline',
+      { reason: 'Truck down' },
+      'm3',
+      DISTRIBUTOR,
+    );
+    expect(declined.body).toMatchObject({
+      status: 'declined',
+      declineReason: 'Truck down',
+      routingFeeKobo: null,
+    });
+    const store = await call(
+      mock,
+      'get',
+      '/v1/stores/st-alhaji-musa/restock-orders?status=declined',
+    );
+    expect(store.body.items).toHaveLength(1);
+    expect(
+      (
+        await call(
+          mock,
+          'get',
+          '/v1/restock-orders/restock-1',
+          undefined,
+          'k',
+          SHOPPER,
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await call(
+          mock,
+          'get',
+          '/v1/suppliers/sup-arewa-foods/restock-orders',
+          undefined,
+          'k',
+          DISTRIBUTOR,
+        )
+      ).status,
+    ).toBe(403);
   });
 });
 

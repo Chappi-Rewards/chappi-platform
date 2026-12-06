@@ -11,7 +11,9 @@
     { "name": "Offers and stock", "description": "Stores and each store's prices and stock." },
     { "name": "Catalogue", "description": "The master product catalogue." },
     { "name": "Verification", "description": "Sales and their proof." },
-    { "name": "Ledger", "description": "Points, wallets and statements." }
+    { "name": "Ledger", "description": "Points, wallets and statements." },
+    {"name": "Orders", "description": "Online orders, collected at the store."},
+    {"name": "Supply routing", "description": "Distributors and restock orders."}
   ],
   "paths": {
     "/v1/me": {
@@ -230,6 +232,366 @@
           "403": {"$ref": "#/components/responses/Forbidden"}
         }
       }
+    },
+    "/v1/orders": {
+      "post": {
+        "tags": ["Orders"],
+        "operationId": "placeOrder",
+        "summary": "The shopper orders from one store for pickup",
+        "description": "Payment is held until handover. The store must accept within ORDER_ACCEPTANCE_MINUTES or the order is cancelled and refunded.",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewOrder"}}}},
+        "responses": {
+          "201": {
+            "description": "The order, with the shopper's handover code",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}
+          },
+          "200": {
+            "description": "The order already placed with this clientOrderId",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/me/orders": {
+      "get": {
+        "tags": ["Orders"],
+        "operationId": "listMyOrders",
+        "summary": "The shopper's orders, newest first",
+        "parameters": [{"$ref": "#/components/parameters/Cursor"}, {"$ref": "#/components/parameters/Limit"}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderPage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/stores/{storeId}/orders": {
+      "get": {
+        "tags": ["Orders"],
+        "operationId": "listStoreOrders",
+        "summary": "A store's order inbox, newest first",
+        "parameters": [
+          {"$ref": "#/components/parameters/StoreId"},
+          {"name": "status", "in": "query", "required": false, "schema": {"$ref": "#/components/schemas/OrderStatus"}},
+          {"$ref": "#/components/parameters/Cursor"},
+          {"$ref": "#/components/parameters/Limit"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderPage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/orders/{orderId}": {
+      "get": {
+        "tags": ["Orders"],
+        "operationId": "getOrder",
+        "summary": "One order; only the shopper sees the handover code",
+        "parameters": [{"name": "orderId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/orders/{orderId}/accept": {
+      "post": {
+        "tags": ["Orders"],
+        "operationId": "acceptOrder",
+        "summary": "The store accepts the order",
+        "parameters": [
+          {"name": "orderId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/orders/{orderId}/ready": {
+      "post": {
+        "tags": ["Orders"],
+        "operationId": "markOrderReady",
+        "summary": "The order is packed; items the store does not have are removed and refunded",
+        "parameters": [
+          {"name": "orderId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderReady"}}}},
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/orders/{orderId}/handover": {
+      "post": {
+        "tags": ["Orders"],
+        "operationId": "handOverOrder",
+        "summary": "The shopper shows their code at the counter; the order becomes a verified sale",
+        "parameters": [
+          {"name": "orderId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HandoverCode"}}}},
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/orders/{orderId}/cancel": {
+      "post": {
+        "tags": ["Orders"],
+        "operationId": "cancelOrder",
+        "summary": "Cancel and refund: the store before handover, the shopper before the store accepts",
+        "parameters": [
+          {"name": "orderId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderCancel"}}}},
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/stores/{storeId}/suppliers": {
+      "get": {
+        "tags": ["Supply routing"],
+        "operationId": "listStoreSuppliers",
+        "summary": "The distributors that serve this store, each for its own brands and area",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupplierList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/suppliers/{supplierId}/offers": {
+      "get": {
+        "tags": ["Supply routing"],
+        "operationId": "listSupplierOffers",
+        "summary": "A distributor's prices and minimum order quantities",
+        "parameters": [{"name": "supplierId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupplierOfferList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/stores/{storeId}/restock-orders": {
+      "post": {
+        "tags": ["Supply routing"],
+        "operationId": "placeRestockOrder",
+        "summary": "The store reorders from one of its distributors",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}, {"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewRestockOrder"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "The restock order",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RestockOrder"}}}
+          },
+          "200": {
+            "description": "The order already placed with this clientOrderId",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RestockOrder"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      },
+      "get": {
+        "tags": ["Supply routing"],
+        "operationId": "listStoreRestockOrders",
+        "summary": "A store's restock orders, newest first",
+        "parameters": [
+          {"$ref": "#/components/parameters/StoreId"},
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {"$ref": "#/components/schemas/RestockStatus"}
+          },
+          {"$ref": "#/components/parameters/Cursor"},
+          {"$ref": "#/components/parameters/Limit"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RestockOrderPage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/suppliers/{supplierId}/restock-orders": {
+      "get": {
+        "tags": ["Supply routing"],
+        "operationId": "listSupplierRestockOrders",
+        "summary": "A distributor's order inbox, newest first",
+        "parameters": [
+          {"name": "supplierId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {"$ref": "#/components/schemas/RestockStatus"}
+          },
+          {"$ref": "#/components/parameters/Cursor"},
+          {"$ref": "#/components/parameters/Limit"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RestockOrderPage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/restock-orders/{restockOrderId}": {
+      "get": {
+        "tags": ["Supply routing"],
+        "operationId": "getRestockOrder",
+        "summary": "One restock order, for the store or its distributor",
+        "parameters": [{"name": "restockOrderId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RestockOrder"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/restock-orders/{restockOrderId}/accept": {
+      "post": {
+        "tags": ["Supply routing"],
+        "operationId": "acceptRestockOrder",
+        "summary": "The distributor accepts and sets a delivery window",
+        "parameters": [
+          {"name": "restockOrderId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeliveryWindow"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RestockOrder"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/restock-orders/{restockOrderId}/decline": {
+      "post": {
+        "tags": ["Supply routing"],
+        "operationId": "declineRestockOrder",
+        "summary": "The distributor declines, with a reason the store sees",
+        "parameters": [
+          {"name": "restockOrderId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RestockDecline"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RestockOrder"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/restock-orders/{restockOrderId}/confirm-delivery": {
+      "post": {
+        "tags": ["Supply routing"],
+        "operationId": "confirmRestockDelivery",
+        "summary": "The store confirms what arrived; stock is added and the distributor is paid for what was delivered",
+        "description": "A short delivery is recorded as disputed. The routing fee is charged on delivered goods only.",
+        "parameters": [
+          {"name": "restockOrderId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeliveryConfirmation"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RestockOrder"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
     }
   },
   "components": {
@@ -421,7 +783,7 @@
           "lines": {"type": "array", "items": {"$ref": "#/components/schemas/SaleLine"}},
           "totalKobo": {"$ref": "#/components/schemas/Kobo"},
           "status": {"type": "string", "enum": ["pending", "verified", "unverified", "flagged"]},
-          "verification": {"type": ["string", "null"], "enum": ["qr", "phone_code", null]},
+          "verification": {"type": ["string", "null"], "enum": ["qr", "phone_code", "order_handover", null]},
           "qr": {"oneOf": [{"$ref": "#/components/schemas/SaleQr"}, {"type": "null"}]},
           "shopperId": {"type": ["string", "null"]},
           "pointsEarned": {"type": "integer", "minimum": 0, "description": "Points the shopper earns once the sale is verified, on the part not paid with points"},
@@ -474,6 +836,212 @@
         "type": "object",
         "required": ["points", "valueKobo"],
         "properties": {"points": {"type": "integer", "minimum": 0}, "valueKobo": {"$ref": "#/components/schemas/Kobo"}}
+      },
+      "OrderStatus": {"type": "string", "enum": ["placed", "accepted", "ready", "handed_over", "cancelled"]},
+      "CancelReason": {"type": "string", "enum": ["not_accepted_in_time", "out_of_stock", "shop_closed", "shopper_request", "other"]},
+      "NewOrder": {
+        "type": "object",
+        "required": ["clientOrderId", "storeId", "lines", "fulfilment"],
+        "properties": {
+          "clientOrderId": {"type": "string", "minLength": 8, "maxLength": 64},
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "lines": {"type": "array", "items": {"$ref": "#/components/schemas/NewSaleLine"}},
+          "fulfilment": {"type": "string", "enum": ["pickup"], "description": "Delivery arrives in a later slice"}
+        }
+      },
+      "Order": {
+        "type": "object",
+        "required": [
+          "id",
+          "clientOrderId",
+          "storeId",
+          "storeName",
+          "shopperId",
+          "lines",
+          "totalKobo",
+          "commissionKobo",
+          "fulfilment",
+          "status",
+          "paymentStatus",
+          "acceptBy",
+          "handoverCode",
+          "cancelReason",
+          "saleId",
+          "pointsEarned",
+          "placedAt"
+        ],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "clientOrderId": {"type": "string"},
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "storeName": {"type": "string"},
+          "shopperId": {"$ref": "#/components/schemas/Id"},
+          "lines": {"type": "array", "items": {"$ref": "#/components/schemas/SaleLine"}},
+          "totalKobo": {"$ref": "#/components/schemas/Kobo"},
+          "commissionKobo": {
+            "$ref": "#/components/schemas/Kobo",
+            "description": "Chappi's commission, shown to the store before it accepts"
+          },
+          "fulfilment": {"type": "string", "enum": ["pickup"]},
+          "status": {"$ref": "#/components/schemas/OrderStatus"},
+          "paymentStatus": {"type": "string", "enum": ["held", "released", "refunded"]},
+          "acceptBy": {"$ref": "#/components/schemas/Timestamp"},
+          "handoverCode": {"type": ["string", "null"], "description": "Shown only to the shopper"},
+          "cancelReason": {"oneOf": [{"$ref": "#/components/schemas/CancelReason"}, {"type": "null"}]},
+          "saleId": {"type": ["string", "null"], "description": "The verified sale made at handover"},
+          "pointsEarned": {"type": "integer", "minimum": 0},
+          "placedAt": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "OrderPage": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/Order"}},
+          "nextCursor": {"type": ["string", "null"]}
+        }
+      },
+      "OrderReady": {
+        "type": "object",
+        "required": ["unavailableProductIds"],
+        "properties": {"unavailableProductIds": {"type": "array", "items": {"$ref": "#/components/schemas/Id"}}}
+      },
+      "HandoverCode": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string", "pattern": "^[0-9]{6}$"}}},
+      "OrderCancel": {
+        "type": "object",
+        "required": ["reason"],
+        "properties": {"reason": {"$ref": "#/components/schemas/CancelReason"}}
+      },
+      "Supplier": {
+        "type": "object",
+        "required": ["id", "name", "categories", "areas"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "categories": {"type": "array", "items": {"type": "string"}},
+          "areas": {"type": "array", "items": {"type": "string"}}
+        }
+      },
+      "SupplierList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Supplier"}}}
+      },
+      "SupplierOffer": {
+        "type": "object",
+        "required": ["supplierId", "product", "priceKobo", "minimumQuantity"],
+        "properties": {
+          "supplierId": {"$ref": "#/components/schemas/Id"},
+          "product": {"$ref": "#/components/schemas/Product"},
+          "priceKobo": {"$ref": "#/components/schemas/Kobo"},
+          "minimumQuantity": {"type": "integer", "minimum": 1}
+        }
+      },
+      "SupplierOfferList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/SupplierOffer"}}}
+      },
+      "RestockStatus": {"type": "string", "enum": ["placed", "accepted", "declined", "delivered", "disputed"]},
+      "NewRestockOrder": {
+        "type": "object",
+        "required": ["clientOrderId", "supplierId", "lines", "payment"],
+        "properties": {
+          "clientOrderId": {"type": "string", "minLength": 8, "maxLength": 64},
+          "supplierId": {"$ref": "#/components/schemas/Id"},
+          "lines": {"type": "array", "items": {"$ref": "#/components/schemas/NewSaleLine"}},
+          "payment": {
+            "type": "string",
+            "enum": ["pay_on_delivery", "stock_credit"],
+            "description": "Stock credit is offered by the finance partner"
+          }
+        }
+      },
+      "RestockLine": {
+        "type": "object",
+        "required": ["productId", "name", "quantity", "unitPriceKobo", "lineTotalKobo", "receivedQuantity"],
+        "properties": {
+          "productId": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "quantity": {"type": "integer", "minimum": 1},
+          "unitPriceKobo": {"$ref": "#/components/schemas/Kobo"},
+          "lineTotalKobo": {"$ref": "#/components/schemas/Kobo"},
+          "receivedQuantity": {"type": ["integer", "null"], "minimum": 0}
+        }
+      },
+      "DeliveryWindow": {
+        "type": "object",
+        "required": ["from", "to"],
+        "properties": {"from": {"$ref": "#/components/schemas/Timestamp"}, "to": {"$ref": "#/components/schemas/Timestamp"}}
+      },
+      "RestockOrder": {
+        "type": "object",
+        "required": [
+          "id",
+          "clientOrderId",
+          "storeId",
+          "storeName",
+          "supplierId",
+          "supplierName",
+          "lines",
+          "totalKobo",
+          "payment",
+          "status",
+          "deliveryWindow",
+          "declineReason",
+          "deliveredKobo",
+          "routingFeeKobo",
+          "supplierNetKobo",
+          "placedAt"
+        ],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "clientOrderId": {"type": "string"},
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "storeName": {"type": "string"},
+          "supplierId": {"$ref": "#/components/schemas/Id"},
+          "supplierName": {"type": "string"},
+          "lines": {"type": "array", "items": {"$ref": "#/components/schemas/RestockLine"}},
+          "totalKobo": {"$ref": "#/components/schemas/Kobo"},
+          "payment": {"type": "string", "enum": ["pay_on_delivery", "stock_credit"]},
+          "status": {"$ref": "#/components/schemas/RestockStatus"},
+          "deliveryWindow": {"oneOf": [{"$ref": "#/components/schemas/DeliveryWindow"}, {"type": "null"}]},
+          "declineReason": {"type": ["string", "null"]},
+          "deliveredKobo": {"type": ["integer", "null"], "description": "Value of the goods the store confirmed it received"},
+          "routingFeeKobo": {"type": ["integer", "null"], "description": "Charged to the distributor on delivered goods"},
+          "supplierNetKobo": {"type": ["integer", "null"], "description": "What the distributor is paid after the routing fee"},
+          "placedAt": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "RestockOrderPage": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/RestockOrder"}},
+          "nextCursor": {"type": ["string", "null"]}
+        }
+      },
+      "RestockDecline": {
+        "type": "object",
+        "required": ["reason"],
+        "properties": {"reason": {"type": "string", "minLength": 3, "maxLength": 200}}
+      },
+      "DeliveryConfirmation": {
+        "type": "object",
+        "required": ["lines"],
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["productId", "receivedQuantity"],
+              "properties": {
+                "productId": {"$ref": "#/components/schemas/Id"},
+                "receivedQuantity": {"type": "integer", "minimum": 0}
+              }
+            }
+          }
+        }
       }
     }
   }

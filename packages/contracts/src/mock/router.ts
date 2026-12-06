@@ -1,6 +1,6 @@
 import { OFFER_CONFIRMATION_EXPIRY_DAYS } from '../../../config/params.js';
 import contract from '../../openapi.json' with { type: 'json' };
-import { seed } from './fixtures.js';
+import { seed, type Seed } from './fixtures.js';
 import {
   error,
   ok,
@@ -10,6 +10,8 @@ import {
   type S,
   type User,
 } from './reply.js';
+import { ordersHandlers } from './orders.js';
+import { restockHandlers } from './restock.js';
 import { salesHandlers } from './sales.js';
 
 const DAY_MS = 86_400_000;
@@ -25,6 +27,20 @@ function matches(product: S['Product'], words: string | null): boolean {
     .every((w) => text.includes(w));
 }
 
+const TOKENS: Record<string, User> = {
+  'mock-merchant': 'merchant',
+  'mock-shopper': 'shopper',
+  'mock-distributor': 'distributor',
+};
+
+function recordOf(state: Seed, user: User): S['Me'] {
+  return user === 'shopper'
+    ? state.shopper
+    : user === 'distributor'
+      ? state.distributor
+      : state.me;
+}
+
 // The shopper record also holds mock-only fields (points, PIN); only contract fields go out.
 function publicMe(shopper: S['Me']): S['Me'] {
   const { id, phone, name, roles, language, storeIds } = shopper;
@@ -34,8 +50,9 @@ function publicMe(shopper: S['Me']): S['Me'] {
 // One handler per operationId in openapi.json. A test fails if any operation lacks one.
 export const handlers: Record<string, Handler> = {
   ...salesHandlers,
-  getMe: ({ state, user }) =>
-    ok(user === 'shopper' ? publicMe(state.shopper) : state.me),
+  ...ordersHandlers,
+  ...restockHandlers,
+  getMe: ({ state, user }) => ok(publicMe(recordOf(state, user))),
 
   setMyLanguage: ({ state, body, user }) => {
     const language = (body as { language?: unknown } | null)?.language;
@@ -49,9 +66,9 @@ export const handlers: Record<string, Handler> = {
         'language must be a pack code such as en or ha',
       );
     }
-    const me = user === 'shopper' ? state.shopper : state.me;
+    const me = recordOf(state, user);
     me.language = language;
-    return ok(user === 'shopper' ? publicMe(state.shopper) : me);
+    return ok(publicMe(me));
   },
 
   getStore: ({ state, params }) => {
@@ -121,7 +138,8 @@ export interface MockOptions {
 }
 
 // A fetch function that answers from the contract and sample data, with no server.
-// The bearer token picks the user: mock-merchant (Alhaji Musa Stores) or mock-shopper (Aisha),
+// The bearer token picks the user: mock-merchant (Alhaji Musa Stores), mock-shopper (Aisha) or
+// mock-distributor (Northern Star),
 // so a merchant app and a shopper app can share one mock and see each other's actions. Each call
 // to createMockFetch starts from fresh data. Writes need an Idempotency-Key, as at the gateway:
 // a repeated key returns the first reply, and a reused key with a different request is refused.
@@ -153,12 +171,7 @@ export function createMockFetch(options: MockOptions = {}): typeof fetch {
     );
     const text = WRITE_METHODS.has(method) ? await request.text() : '';
     const token = request.headers.get('Authorization')?.replace(/^Bearer /, '');
-    const user: User =
-      token === 'mock-shopper'
-        ? 'shopper'
-        : token === 'mock-merchant'
-          ? 'merchant'
-          : (options.user ?? 'merchant');
+    const user: User = TOKENS[token ?? ''] ?? options.user ?? 'merchant';
     const run = () => {
       let body: unknown = null;
       try {
