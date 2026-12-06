@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   OFFER_CONFIRMATION_EXPIRY_DAYS,
   ONLINE_ORDER_COMMISSION_BPS,
+  CAMPAIGN_HOLDOUT_BPS,
   CAMPAIGN_MIN_REWARDS_SHARE_BPS,
   CAMPAIGN_SETUP_FEE_KOBO,
   CREDIT_REPAYMENT_MAX_PAYOUT_BPS,
@@ -12,6 +13,7 @@ import {
   MERCHANT_MONTHLY_FEE_CAP_BPS,
   ORDER_ACCEPTANCE_MINUTES,
   POINT_VALUE_KOBO,
+  PRIVACY_AGGREGATE_MIN_SHOPPERS,
   REWARDS_FEE_BPS,
   VERIFIED_BUYER_FEE_KOBO,
   RESTOCK_ROUTING_FEE_BPS,
@@ -29,6 +31,7 @@ import {
 } from './mock/fixtures.js';
 import { repaymentToday } from './mock/credit.js';
 import { capRebate } from './mock/ledger.js';
+import { pickHoldout } from './mock/rewards.js';
 import { createMockFetch, handlers, routes } from './mock/router.js';
 
 const root = contract as unknown as {
@@ -149,6 +152,16 @@ const launched = async (mock: Mock) => {
     {},
     'launch-key',
     BRAND,
+  );
+};
+const joinedCampaign = async (mock: Mock) => {
+  await launched(mock);
+  await call(
+    mock,
+    'post',
+    '/v1/stores/st-alhaji-musa/campaigns/campaign-1/join',
+    {},
+    'join-key',
   );
 };
 const makeSale = (mock: Mock) =>
@@ -366,6 +379,25 @@ const EXAMPLES: Record<
     setup: launched,
   },
   getBrandWallet: { path: '/v1/brand/wallet', token: BRAND },
+  listStoreCampaigns: {
+    path: '/v1/stores/st-alhaji-musa/campaigns',
+    setup: launched,
+  },
+  joinCampaign: {
+    path: '/v1/stores/st-alhaji-musa/campaigns/campaign-1/join',
+    body: {},
+    setup: launched,
+  },
+  getCampaignResults: {
+    path: '/v1/campaigns/campaign-1/results',
+    token: BRAND,
+    setup: joinedCampaign,
+  },
+  listShopperOffers: {
+    path: '/v1/offers',
+    token: SHOPPER,
+    setup: joinedCampaign,
+  },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
 
@@ -2171,6 +2203,275 @@ describe('brand campaigns', () => {
     expect((await call(mock, 'get', '/v1/campaigns/campaign-1')).status).toBe(
       404,
     );
+  });
+});
+
+describe('campaign rewards and results', () => {
+  const maltSale = async (
+    mock: Mock,
+    id: string,
+    quantity: number,
+    phone?: string,
+  ) => {
+    const body = {
+      clientSaleId: `malt-sale-${id}`,
+      lines: [{ productId: 'p-malt', quantity }],
+    };
+    const sale = (
+      await call(
+        mock,
+        'post',
+        '/v1/stores/st-alhaji-musa/sales',
+        body,
+        `ms-${id}`,
+      )
+    ).body;
+    if (!phone) {
+      return (
+        await call(
+          mock,
+          'post',
+          '/v1/sale-claims',
+          { token: sale.qr.token, payWithPoints: false },
+          `mc-${id}`,
+          SHOPPER,
+        )
+      ).body;
+    }
+    await call(
+      mock,
+      'post',
+      `/v1/sales/${sale.id}/phone-code`,
+      { phone },
+      `mp-${id}`,
+    );
+    return (
+      await call(
+        mock,
+        'post',
+        `/v1/sales/${sale.id}/phone-code/confirm`,
+        { code: SAMPLE_PHONE_CODE },
+        `mv-${id}`,
+      )
+    ).body;
+  };
+  const results = async (mock: Mock) =>
+    (
+      await call(
+        mock,
+        'get',
+        '/v1/campaigns/campaign-1/results',
+        undefined,
+        'k',
+        BRAND,
+      )
+    ).body;
+  const perUnit = 60 * POINT_VALUE_KOBO + 2500;
+
+  it('invites matched stores, which join in one tap, and shows shoppers the offer', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await launched(mock);
+    const invited = (
+      await call(mock, 'get', '/v1/stores/st-alhaji-musa/campaigns')
+    ).body.items;
+    expect(invited).toEqual([
+      expect.objectContaining({
+        campaignId: 'campaign-1',
+        joined: false,
+        merchantBonusPerUnitKobo: 2500,
+      }),
+    ]);
+    expect(
+      (await call(mock, 'get', '/v1/offers', undefined, 'k', SHOPPER)).body
+        .items,
+    ).toEqual([]);
+    const join = await call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/campaigns/campaign-1/join',
+      {},
+      'j1',
+    );
+    expect(join.body.joined).toBe(true);
+    const offers = (
+      await call(mock, 'get', '/v1/offers', undefined, 'k', SHOPPER)
+    ).body.items;
+    expect(offers).toEqual([
+      expect.objectContaining({
+        brandName: 'Sunrise Beverages',
+        shopperPointsPerUnit: 60,
+        storeIds: ['st-alhaji-musa'],
+      }),
+    ]);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/stores/st-alhaji-musa/campaigns/campaign-9/join',
+          {},
+          'j2',
+        )
+      ).status,
+    ).toBe(404);
+  });
+
+  it('rewards a verified sale: brand points, a held bonus and one buyer fee a day', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await joinedCampaign(mock);
+    const sale = await maltSale(mock, '1', 2);
+    expect(sale).toMatchObject({
+      status: 'verified',
+      pointsEarned: 8,
+      brandPointsEarned: 120,
+    });
+    expect(
+      (await call(mock, 'get', '/v1/me/points', undefined, 'k', SHOPPER)).body
+        .points,
+    ).toBe(2450 + 8 + 120);
+    const store = (
+      await call(mock, 'get', '/v1/stores/st-alhaji-musa/campaigns')
+    ).body.items[0];
+    expect(store).toMatchObject({
+      unitsSold: 2,
+      bonusEarnedKobo: 5000,
+      bonusHeldKobo: 5000,
+    });
+    expect(
+      (await call(mock, 'get', '/v1/stores/st-alhaji-musa/wallet')).body
+        .heldBonusKobo,
+    ).toBe(450000 + 5000);
+    const more = await maltSale(mock, '2', 5);
+    expect(more.brandPointsEarned).toBe(60);
+    const r = await results(mock);
+    expect(r).toMatchObject({
+      buyerFeesKobo: VERIFIED_BUYER_FEE_KOBO,
+      merchantBonusesKobo: 3 * 2500,
+      storesJoined: 1,
+    });
+    expect(r.spentKobo).toBe(3 * perUnit + VERIFIED_BUYER_FEE_KOBO);
+    expect(r.spentKobo).toBe(
+      r.shopperRewardsKobo + r.merchantBonusesKobo + r.buyerFeesKobo,
+    );
+    expect(r.total).toEqual({
+      shoppers: null,
+      suppressed: true,
+      verifiedUnits: null,
+      buyerDays: null,
+    });
+    expect(r.costPerBuyerDayKobo).toBeNull();
+    expect(
+      (await call(mock, 'get', '/v1/campaigns/campaign-1/results')).status,
+    ).toBe(404);
+  });
+
+  it('pays nothing to a store that has not joined', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await launched(mock);
+    expect((await maltSale(mock, '1', 2)).brandPointsEarned).toBe(0);
+    expect((await results(mock)).spentKobo).toBe(0);
+  });
+
+  it('stops the campaign when the wallet cannot cover the next reward and returns the rest', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const small = { ...CAMPAIGN, budgetKobo: 30000 };
+    await call(mock, 'post', '/v1/campaigns', small, 'x1', BRAND);
+    await call(
+      mock,
+      'post',
+      '/v1/campaigns/campaign-1/certificate',
+      { certificateNumber: 'FCCPC-2026-0412' },
+      'x2',
+      BRAND,
+    );
+    await call(
+      mock,
+      'post',
+      '/v1/campaigns/campaign-1/launch',
+      {},
+      'x3',
+      BRAND,
+    );
+    await call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/campaigns/campaign-1/join',
+      {},
+      'x4',
+    );
+    await maltSale(mock, '1', 2);
+    const second = await maltSale(mock, '2', 1, '+2348030010001');
+    expect(second.brandPointsEarned).toBe(0);
+    const c = (
+      await call(mock, 'get', '/v1/campaigns/campaign-1', undefined, 'k', BRAND)
+    ).body;
+    expect(c).toMatchObject({
+      status: 'exhausted',
+      spentKobo: 2 * perUnit + VERIFIED_BUYER_FEE_KOBO,
+    });
+    expect(c.refundedKobo).toBe(30000 - c.spentKobo);
+  });
+
+  it('shows figures only once at least 20 shoppers stand behind them', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await joinedCampaign(mock);
+    for (let i = 1; i <= PRIVACY_AGGREGATE_MIN_SHOPPERS; i += 1) {
+      await maltSale(
+        mock,
+        String(i),
+        1,
+        `+23480300${String(10000 + i).padStart(5, '0')}`,
+      );
+    }
+    const r = await results(mock);
+    expect(r.total).toEqual({
+      shoppers: 20,
+      suppressed: false,
+      verifiedUnits: 20,
+      buyerDays: 20,
+    });
+    expect(r).toMatchObject({
+      newShoppers: 20,
+      repeatShoppers: 0,
+      costPerBuyerDayKobo: Math.floor(r.spentKobo / 20),
+    });
+    expect(r.byArea).toEqual([
+      {
+        city: 'abuja',
+        area: 'Nyanya',
+        shoppers: 20,
+        suppressed: false,
+        verifiedUnits: 20,
+        buyerDays: 20,
+      },
+    ]);
+    expect(r.byDay[0]).toMatchObject({ date: '2026-12-06', suppressed: false });
+  });
+
+  it('holds out a tenth of matched stores, never the same store twice in a row', () => {
+    const stores = Array.from({ length: 25 }, (_, i) => `st-${i}`);
+    const first = pickHoldout('campaign-1', stores, []);
+    expect(first).toHaveLength(
+      Math.floor((25 * CAMPAIGN_HOLDOUT_BPS) / 10_000),
+    );
+    const next = pickHoldout('campaign-2', stores, first);
+    expect(next.some((id) => first.includes(id))).toBe(false);
+    expect(pickHoldout('campaign-3', ['st-a'], [])).toEqual([]);
+  });
+
+  it('pays a released bonus once, on the day its hold ends', async () => {
+    let now = NOW.getTime();
+    const mock = createMockFetch({ now: () => new Date(now) });
+    const line = async () =>
+      (
+        await call(mock, 'get', '/v1/stores/st-alhaji-musa/payouts')
+      ).body.items[0].lines.find(
+        (l: { kind: string }) => l.kind === 'bonuses_released',
+      );
+    now += 3 * 86_400_000;
+    expect((await line()).amountKobo).toBe(450000);
+    now += 86_400_000;
+    expect(await line()).toBeUndefined();
   });
 });
 

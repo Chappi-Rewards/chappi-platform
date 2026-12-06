@@ -781,6 +781,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stores/{storeId}/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Campaigns the store is matched to, with what it earns */
+        get: operations["listStoreCampaigns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stores/{storeId}/campaigns/{campaignId}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The store joins a campaign in one tap */
+        post: operations["joinCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campaigns/{campaignId}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the brand's money bought, within the privacy minimum
+         * @description Any figure drawn from fewer than PRIVACY_AGGREGATE_MIN_SHOPPERS shoppers is withheld: its numbers are null and suppressed is true. Spend is always shown.
+         */
+        get: operations["getCampaignResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live brand offers and the stores giving them */
+        get: operations["listShopperOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -896,6 +967,8 @@ export interface components {
             shopperId: string | null;
             /** @description Points the shopper earns once the sale is verified, on the part not paid with points */
             pointsEarned: number;
+            /** @description Brand-funded campaign points, added when the sale is verified */
+            brandPointsEarned: number;
             pointsRedeemed: number;
             redeemedKobo: components["schemas"]["Kobo"];
             /** @description What the shopper still pays after points */
@@ -1325,6 +1398,80 @@ export interface components {
             balanceKobo: components["schemas"]["Kobo"];
             /** @description Budget still unspent in scheduled, live and paused campaigns */
             committedKobo: components["schemas"]["Kobo"];
+        };
+        StoreCampaign: {
+            campaignId: components["schemas"]["Id"];
+            brandName: string;
+            name: string;
+            productIds: components["schemas"]["Id"][];
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+            /** @enum {string} */
+            status: "scheduled" | "live" | "paused" | "ended" | "exhausted";
+            shopperPointsPerUnit: number;
+            merchantBonusPerUnitKobo: components["schemas"]["Kobo"];
+            joined: boolean;
+            unitsSold: number;
+            bonusEarnedKobo: components["schemas"]["Kobo"];
+            /** @description Bonus still in its hold before it joins a payout */
+            bonusHeldKobo: components["schemas"]["Kobo"];
+        };
+        StoreCampaignList: {
+            items: components["schemas"]["StoreCampaign"][];
+        };
+        ResultsGroup: {
+            shoppers: number | null;
+            suppressed: boolean;
+            verifiedUnits: number | null;
+            buyerDays: number | null;
+        };
+        ResultsDay: {
+            shoppers: number | null;
+            suppressed: boolean;
+            verifiedUnits: number | null;
+            buyerDays: number | null;
+            /** Format: date */
+            date: string;
+        };
+        ResultsArea: {
+            shoppers: number | null;
+            suppressed: boolean;
+            verifiedUnits: number | null;
+            buyerDays: number | null;
+            city: components["schemas"]["City"];
+            area: string;
+        };
+        CampaignResults: {
+            campaignId: components["schemas"]["Id"];
+            minimumShoppers: number;
+            total: components["schemas"]["ResultsGroup"];
+            newShoppers: number | null;
+            repeatShoppers: number | null;
+            byDay: components["schemas"]["ResultsDay"][];
+            byArea: components["schemas"]["ResultsArea"][];
+            storesJoined: number;
+            shopperRewardsKobo: components["schemas"]["Kobo"];
+            merchantBonusesKobo: components["schemas"]["Kobo"];
+            buyerFeesKobo: components["schemas"]["Kobo"];
+            spentKobo: components["schemas"]["Kobo"];
+            remainingKobo: components["schemas"]["Kobo"];
+            /** @description Withheld with the totals below the privacy minimum */
+            costPerBuyerDayKobo: number | null;
+        };
+        ShopperOffer: {
+            campaignId: components["schemas"]["Id"];
+            brandName: string;
+            name: string;
+            product: components["schemas"]["Product"];
+            shopperPointsPerUnit: number;
+            /** Format: date */
+            endsOn: string;
+            storeIds: components["schemas"]["Id"][];
+        };
+        ShopperOfferList: {
+            items: components["schemas"]["ShopperOffer"][];
         };
     };
     responses: {
@@ -2857,6 +3004,106 @@ export interface operations {
             };
             401: components["responses"]["Unauthorised"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listStoreCampaigns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: components["parameters"]["StoreId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreCampaignList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    joinCampaign: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                storeId: components["parameters"]["StoreId"];
+                campaignId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreCampaign"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getCampaignResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignResults"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listShopperOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopperOfferList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
         };
     };
 }

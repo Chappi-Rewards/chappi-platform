@@ -6,3 +6,4 @@ Params: add photo upload limits (longest edge in pixels, JPEG quality) to docs/s
 Mock API: hide a store's offers after MISSED_ORDER_CONFIRMATIONS_BEFORE_HIDE orders go unaccepted, until it counts stock (U00-4c).
 Params: the store's commission on bills and airtime it sells, from the aggregator agreement, so payouts can show it (U00-4f).
 Mock API: run the other seven campaign types (instant discount, bundle, trial, repeat purchase, sell-through target, stocking, display) as Campaigns builds them (U00-4h).
+Mock API: seed a live Sunrise Malt campaign with two weeks of rewards across 20 or more shoppers, so Brand Hub screens show results from the start (U00-4i).

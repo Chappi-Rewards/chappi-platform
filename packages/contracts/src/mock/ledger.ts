@@ -86,7 +86,7 @@ function today(
   const salesKobo = sales.reduce((sum, s) => sum + s.totalKobo, 0);
   const pointsGiven = sales.reduce((sum, s) => sum + s.pointsEarned, 0);
   const redeemed = sales.filter((s) => s.redeemedKobo > 0);
-  const released = ctx.state.heldBonuses.filter((b) => b.releaseOn <= date);
+  const released = ctx.state.heldBonuses.filter((b) => b.releaseOn === date);
   const orderTotal = orders.reduce((sum, o) => sum + o.totalKobo, 0);
   // Bills a store sold from its payout today; refunded purchases cost nothing.
   const bills = ctx.state.billPurchases
