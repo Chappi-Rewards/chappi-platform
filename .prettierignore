@@ -1,0 +1,2 @@
+# Generated from packages/contracts/openapi.json; pnpm typecheck checks it is current.
+packages/contracts/src/schema.d.ts
