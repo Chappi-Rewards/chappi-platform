@@ -15,7 +15,8 @@
     {"name": "Orders", "description": "Online orders, collected at the store."},
     {"name": "Supply routing", "description": "Distributors and restock orders."},
     {"name": "Payments", "description": "Shop accounts, collections and payouts."},
-    {"name": "Bills and airtime", "description": "Airtime, data and bills through the aggregator."}
+    {"name": "Bills and airtime", "description": "Airtime, data and bills through the aggregator."},
+    {"name": "Credit rail", "description": "Merchant credit through the licensed finance partner."}
   ],
   "paths": {
     "/v1/me": {
@@ -741,6 +742,62 @@
           "401": {"$ref": "#/components/responses/Unauthorised"}
         }
       }
+    },
+    "/v1/stores/{storeId}/credit": {
+      "get": {
+        "tags": ["Credit rail"],
+        "operationId": "getStoreCredit",
+        "summary": "Stock credit, growth credit, money owed, and progress to Chappi Partner Store",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StoreCredit"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/stores/{storeId}/credit/applications": {
+      "post": {
+        "tags": ["Credit rail"],
+        "operationId": "applyForCredit",
+        "summary": "Apply for stock or growth credit; the finance partner decides from the store's Chappi history",
+        "description": "Applying needs consent to share the store's sales history with the finance partner. Growth credit is for Chappi Partner Stores only and is paid to an approved supplier.",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}, {"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewCreditApplication"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "The decided application",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CreditApplication"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      },
+      "get": {
+        "tags": ["Credit rail"],
+        "operationId": "listCreditApplications",
+        "summary": "The store's credit applications, newest first",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CreditApplicationList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
     }
   },
   "components": {
@@ -1403,6 +1460,108 @@
           "items": {"type": "array", "items": {"$ref": "#/components/schemas/BillPurchase"}},
           "nextCursor": {"type": ["string", "null"]}
         }
+      },
+      "CreditProduct": {
+        "type": "string",
+        "enum": ["conventional", "non_interest"],
+        "description": "non_interest is cost-plus (murabaha) financing through The Alternative Bank"
+      },
+      "PartnerStoreRule": {
+        "type": "object",
+        "required": ["rule", "met", "current", "target"],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "enum": [
+              "months_on_chappi",
+              "verified_sale_every_week",
+              "average_monthly_sales",
+              "average_monthly_redemptions",
+              "fraud_flag_rate",
+              "order_acceptance_rate",
+              "stock_checks_on_time",
+              "no_missed_repayment"
+            ],
+            "description": "Apps show each rule with their own translated text"
+          },
+          "met": {"type": "boolean"},
+          "current": {"type": "integer", "description": "Count, kobo, or basis points, as the rule measures"},
+          "target": {"type": "integer"}
+        }
+      },
+      "PartnerStoreStatus": {
+        "type": "object",
+        "required": ["status", "rules"],
+        "properties": {
+          "status": {"type": "string", "enum": ["not_qualified", "awaiting_approval", "partner_store"]},
+          "rules": {"type": "array", "items": {"$ref": "#/components/schemas/PartnerStoreRule"}}
+        }
+      },
+      "CreditLine": {
+        "type": "object",
+        "required": ["status", "product", "limitKobo", "usedKobo"],
+        "properties": {
+          "status": {"type": "string", "enum": ["not_applied", "approved", "declined", "not_eligible"]},
+          "product": {"oneOf": [{"$ref": "#/components/schemas/CreditProduct"}, {"type": "null"}]},
+          "limitKobo": {"type": ["integer", "null"]},
+          "usedKobo": {"$ref": "#/components/schemas/Kobo"}
+        }
+      },
+      "StoreCredit": {
+        "type": "object",
+        "required": ["storeId", "consentGiven", "stockCredit", "growthCredit", "owedKobo", "repaymentCapBps", "partnerStore"],
+        "properties": {
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "consentGiven": {"type": "boolean", "description": "Consent to share sales history with the finance partner"},
+          "stockCredit": {"$ref": "#/components/schemas/CreditLine"},
+          "growthCredit": {"$ref": "#/components/schemas/CreditLine"},
+          "owedKobo": {"$ref": "#/components/schemas/Kobo", "description": "Repaid from payouts"},
+          "repaymentCapBps": {"type": "integer", "description": "No payout loses more than this share to repayments"},
+          "partnerStore": {"$ref": "#/components/schemas/PartnerStoreStatus"}
+        }
+      },
+      "NewCreditApplication": {
+        "type": "object",
+        "required": ["type", "product", "consentToShareSalesHistory"],
+        "properties": {
+          "type": {"type": "string", "enum": ["stock", "growth"]},
+          "product": {"$ref": "#/components/schemas/CreditProduct"},
+          "consentToShareSalesHistory": {"type": "boolean"},
+          "requestedKobo": {"type": "integer", "minimum": 1, "description": "Growth credit only"},
+          "supplierId": {"type": "string", "description": "Growth credit only: the approved supplier the partner pays"}
+        }
+      },
+      "CreditApplication": {
+        "type": "object",
+        "required": [
+          "id",
+          "storeId",
+          "type",
+          "product",
+          "status",
+          "limitKobo",
+          "termMonths",
+          "supplierId",
+          "declineReason",
+          "decidedAt"
+        ],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "type": {"type": "string", "enum": ["stock", "growth"]},
+          "product": {"$ref": "#/components/schemas/CreditProduct"},
+          "status": {"type": "string", "enum": ["approved", "declined"]},
+          "limitKobo": {"type": ["integer", "null"]},
+          "termMonths": {"type": ["integer", "null"], "description": "Growth credit only"},
+          "supplierId": {"type": ["string", "null"]},
+          "declineReason": {"type": ["string", "null"]},
+          "decidedAt": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "CreditApplicationList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/CreditApplication"}}}
       }
     }
   }

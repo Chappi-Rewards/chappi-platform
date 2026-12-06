@@ -63,6 +63,14 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   with points after a PIN or fingerprint approval; a store pays from its next payout, shown as a
   `bill_purchases` line. A customer number ending in `0000` makes the mock aggregator fail, so
   apps can show the refund.
+- Credit rail: `GET /v1/stores/{storeId}/credit`, `POST` and `GET /v1/stores/{storeId}/credit/applications`.
+  Stock credit is approved up to `MERCHANT_CREDIT_MAX_AVERAGE_PURCHASE_WEEKS` of average purchases,
+  conventional or non-interest, only with consent to share sales history. Restock on stock credit
+  must fit the available credit; delivered goods become money owed, repaid from payouts at no more
+  than `CREDIT_REPAYMENT_MAX_PAYOUT_BPS` of the money in. Growth credit is for Chappi Partner
+  Stores only, paid to an approved supplier, within `GROWTH_CREDIT_MAX_MONTHS_OF_SALES` of sales
+  and `GROWTH_CREDIT_MAX_KOBO`. The store sees its progress against every Partner Store rule.
+  `MockOptions.partnerStore` seeds Alhaji Musa Stores as an approved Partner Store.
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after

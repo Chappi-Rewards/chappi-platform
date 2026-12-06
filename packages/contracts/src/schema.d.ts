@@ -600,6 +600,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stores/{storeId}/credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock credit, growth credit, money owed, and progress to Chappi Partner Store */
+        get: operations["getStoreCredit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stores/{storeId}/credit/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The store's credit applications, newest first */
+        get: operations["listCreditApplications"];
+        put?: never;
+        /**
+         * Apply for stock or growth credit; the finance partner decides from the store's Chappi history
+         * @description Applying needs consent to share the store's sales history with the finance partner. Growth credit is for Chappi Partner Stores only and is paid to an approved supplier.
+         */
+        post: operations["applyForCredit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1009,6 +1047,74 @@ export interface components {
         BillPurchasePage: {
             items: components["schemas"]["BillPurchase"][];
             nextCursor: string | null;
+        };
+        /**
+         * @description non_interest is cost-plus (murabaha) financing through The Alternative Bank
+         * @enum {string}
+         */
+        CreditProduct: "conventional" | "non_interest";
+        PartnerStoreRule: {
+            /**
+             * @description Apps show each rule with their own translated text
+             * @enum {string}
+             */
+            rule: "months_on_chappi" | "verified_sale_every_week" | "average_monthly_sales" | "average_monthly_redemptions" | "fraud_flag_rate" | "order_acceptance_rate" | "stock_checks_on_time" | "no_missed_repayment";
+            met: boolean;
+            /** @description Count, kobo, or basis points, as the rule measures */
+            current: number;
+            target: number;
+        };
+        PartnerStoreStatus: {
+            /** @enum {string} */
+            status: "not_qualified" | "awaiting_approval" | "partner_store";
+            rules: components["schemas"]["PartnerStoreRule"][];
+        };
+        CreditLine: {
+            /** @enum {string} */
+            status: "not_applied" | "approved" | "declined" | "not_eligible";
+            product: components["schemas"]["CreditProduct"] | null;
+            limitKobo: number | null;
+            usedKobo: components["schemas"]["Kobo"];
+        };
+        StoreCredit: {
+            storeId: components["schemas"]["Id"];
+            /** @description Consent to share sales history with the finance partner */
+            consentGiven: boolean;
+            stockCredit: components["schemas"]["CreditLine"];
+            growthCredit: components["schemas"]["CreditLine"];
+            /** @description Repaid from payouts */
+            owedKobo: components["schemas"]["Kobo"];
+            /** @description No payout loses more than this share to repayments */
+            repaymentCapBps: number;
+            partnerStore: components["schemas"]["PartnerStoreStatus"];
+        };
+        NewCreditApplication: {
+            /** @enum {string} */
+            type: "stock" | "growth";
+            product: components["schemas"]["CreditProduct"];
+            consentToShareSalesHistory: boolean;
+            /** @description Growth credit only */
+            requestedKobo?: number;
+            /** @description Growth credit only: the approved supplier the partner pays */
+            supplierId?: string;
+        };
+        CreditApplication: {
+            id: components["schemas"]["Id"];
+            storeId: components["schemas"]["Id"];
+            /** @enum {string} */
+            type: "stock" | "growth";
+            product: components["schemas"]["CreditProduct"];
+            /** @enum {string} */
+            status: "approved" | "declined";
+            limitKobo: number | null;
+            /** @description Growth credit only */
+            termMonths: number | null;
+            supplierId: string | null;
+            declineReason: string | null;
+            decidedAt: components["schemas"]["Timestamp"];
+        };
+        CreditApplicationList: {
+            items: components["schemas"]["CreditApplication"][];
         };
     };
     responses: {
@@ -2196,6 +2302,90 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             423: components["responses"]["Locked"];
+        };
+    };
+    getStoreCredit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: components["parameters"]["StoreId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreCredit"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listCreditApplications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: components["parameters"]["StoreId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditApplicationList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    applyForCredit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                storeId: components["parameters"]["StoreId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCreditApplication"];
+            };
+        };
+        responses: {
+            /** @description The decided application */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditApplication"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
 }
