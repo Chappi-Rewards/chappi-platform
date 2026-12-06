@@ -40,7 +40,13 @@ export function StateView({ status, message, onRetry }: StateViewProps) {
       <View style={[styles.dot, { backgroundColor: DOT[status] }]} />
       <Text style={styles.message}>{message ?? t(MESSAGE[status])}</Text>
       {onRetry && (status === 'error' || status === 'offline') ? (
-        <Button kind="secondary" label={t('action.retry')} onPress={onRetry} />
+        <View>
+          <Button
+            kind="secondary"
+            label={t('action.retry')}
+            onPress={onRetry}
+          />
+        </View>
       ) : null}
     </View>
   );

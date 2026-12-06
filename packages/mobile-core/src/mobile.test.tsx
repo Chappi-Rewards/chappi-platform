@@ -8,6 +8,7 @@ import {
   Card,
   Field,
   I18nProvider,
+  nativeFamily,
   Pill,
   StateView,
   textStyle,
@@ -42,12 +43,22 @@ function render(element: ReactElement, translator = new Translator()): string {
 }
 
 describe('theme', () => {
-  it('maps every type style to a loaded font family per weight', () => {
-    expect(textStyle('body').fontFamily).toBe('Lato_400Regular');
-    expect(textStyle('title').fontFamily).toBe('Lato_700Bold');
-    expect(textStyle('pill-label').fontFamily).toBe('Lato_900Black');
-    expect(textStyle('headline').fontFamily).toBe('Poppins_700Bold');
-    expect(textStyle('display-m').fontFamily).toBe('Poppins_800ExtraBold');
+  it('maps every weight to the font family the app loads', () => {
+    expect(nativeFamily('text', 400)).toBe('Lato_400Regular');
+    expect(nativeFamily('text', 700)).toBe('Lato_700Bold');
+    expect(nativeFamily('text', 900)).toBe('Lato_900Black');
+    expect(nativeFamily('display', 700)).toBe('Poppins_700Bold');
+    expect(nativeFamily('display', 800)).toBe('Poppins_800ExtraBold');
+  });
+
+  it('gives the web a font stack and weight, since per-weight families exist only on phones', () => {
+    expect(textStyle('title')).toMatchObject({
+      fontWeight: '700',
+      fontSize: 20,
+      lineHeight: 26,
+    });
+    expect(textStyle('title').fontFamily).toMatch(/^Lato,/);
+    expect(textStyle('display-m').fontFamily).toMatch(/^Poppins,/);
     expect(textStyle('caption').letterSpacing).toBeCloseTo(0.96);
   });
 });
