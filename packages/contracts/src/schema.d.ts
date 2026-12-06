@@ -852,6 +852,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/suppliers/{supplierId}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The distributor's scorecard: every figure about it that brands can see
+         * @description The same data both ways: any figure a brand sees about this distributor is shown here first. No distributor sees another's figures.
+         */
+        get: operations["getSupplierProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suppliers/{supplierId}/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shops served, with deliveries and sell-through per product */
+        get: operations["listSupplierStores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suppliers/{supplierId}/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payments for delivered orders, the routing fee and the net paid
+         * @description Paid the next day for every delivered order; stock credit orders are paid by the bank partner.
+         */
+        get: operations["listSupplierSettlements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suppliers/{supplierId}/offers/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a price and minimum order for a catalogue product */
+        put: operations["setSupplierOffer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suppliers/{supplierId}/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Brand campaigns on products it carries, in its territory, shown before they start */
+        get: operations["listSupplierCampaigns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suppliers/{supplierId}/reps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The distributor's sales reps, the shops each brought onto Chappi and the bonuses earned
+         * @description A rep earns SHOP_ACTIVATION_BONUS_KOBO for each shop that makes its first verified sale.
+         */
+        get: operations["listSupplierReps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1472,6 +1583,89 @@ export interface components {
         };
         ShopperOfferList: {
             items: components["schemas"]["ShopperOffer"][];
+        };
+        SupplierProfile: {
+            supplierId: components["schemas"]["Id"];
+            name: string;
+            categories: string[];
+            areas: string[];
+            storesServed: number;
+            ordersDelivered: number;
+            deliveredKobo: components["schemas"]["Kobo"];
+            /** @description Units delivered as a share of units ordered; null before the first delivery */
+            fillRateBps: number | null;
+            disputedOrders: number;
+            routingFeesKobo: components["schemas"]["Kobo"];
+        };
+        SupplierStoreProduct: {
+            productId: components["schemas"]["Id"];
+            name: string;
+            unitsDelivered: number;
+            /** @description Verified sales of the product at the store since its first delivery */
+            unitsSold: number;
+        };
+        SupplierStore: {
+            storeId: components["schemas"]["Id"];
+            name: string;
+            city: components["schemas"]["City"];
+            area: string;
+            landmark: string;
+            orders: number;
+            deliveredKobo: components["schemas"]["Kobo"];
+            /** Format: date */
+            lastDeliveredOn: string | null;
+            products: components["schemas"]["SupplierStoreProduct"][];
+        };
+        SupplierStoreList: {
+            items: components["schemas"]["SupplierStore"][];
+        };
+        Settlement: {
+            restockOrderId: components["schemas"]["Id"];
+            storeName: string;
+            deliveredKobo: components["schemas"]["Kobo"];
+            routingFeeKobo: components["schemas"]["Kobo"];
+            netKobo: components["schemas"]["Kobo"];
+            /** @enum {string} */
+            paidBy: "store" | "bank_stock_credit";
+            /** Format: date */
+            paidOn: string;
+        };
+        SettlementList: {
+            items: components["schemas"]["Settlement"][];
+            deliveredKobo: components["schemas"]["Kobo"];
+            routingFeesKobo: components["schemas"]["Kobo"];
+            netKobo: components["schemas"]["Kobo"];
+        };
+        SupplierOfferInput: {
+            priceKobo: components["schemas"]["Kobo"];
+            minimumQuantity: number;
+        };
+        SupplierCampaign: {
+            campaignId: components["schemas"]["Id"];
+            brandName: string;
+            name: string;
+            productIds: components["schemas"]["Id"][];
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+            /** @enum {string} */
+            status: "scheduled" | "live" | "paused";
+            /** @description Of the shops this distributor serves */
+            storesJoined: number;
+        };
+        SupplierCampaignList: {
+            items: components["schemas"]["SupplierCampaign"][];
+        };
+        SupplierRep: {
+            id: components["schemas"]["Id"];
+            name: string;
+            shopsBrought: number;
+            shopsActivated: number;
+            bonusEarnedKobo: components["schemas"]["Kobo"];
+        };
+        SupplierRepList: {
+            items: components["schemas"]["SupplierRep"][];
         };
     };
     responses: {
@@ -3104,6 +3298,165 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorised"];
+        };
+    };
+    getSupplierProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierProfile"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSupplierStores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierStoreList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSupplierSettlements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setSupplierOffer: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                supplierId: components["schemas"]["Id"];
+                productId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierOfferInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOffer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSupplierCampaigns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierCampaignList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSupplierReps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierRepList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

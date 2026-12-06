@@ -7,3 +7,4 @@ Mock API: hide a store's offers after MISSED_ORDER_CONFIRMATIONS_BEFORE_HIDE ord
 Params: the store's commission on bills and airtime it sells, from the aggregator agreement, so payouts can show it (U00-4f).
 Mock API: run the other seven campaign types (instant discount, bundle, trial, repeat purchase, sell-through target, stocking, display) as Campaigns builds them (U00-4h).
 Mock API: seed a live Sunrise Malt campaign with two weeks of rewards across 20 or more shoppers, so Brand Hub screens show results from the start (U00-4i).
+Mock API: delivery jobs offered to distributors on their routes (Chappi Retail and online-order deliveries), with the Delivery service in Phase 2 (U00-4j).

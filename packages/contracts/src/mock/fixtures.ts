@@ -9,6 +9,7 @@ import {
 import type { components } from '../schema.js';
 import { sampleBrand, type BrandState } from './campaigns.js';
 import { sampleCredit, type CreditState } from './credit.js';
+import { SAMPLE_REPS, type RepState } from './distributor.js';
 import type { RewardRecord } from './rewards.js';
 
 type S = components['schemas'];
@@ -48,6 +49,8 @@ export interface Seed {
   campaignJoins: string[];
   holdouts: Map<string, string[]>;
   rewards: RewardRecord[];
+  reps: RepState[];
+  deliveredOn: Map<string, string>;
   phoneCodes: Map<string, string>;
   stores: S['Store'][];
   products: S['Product'][];
@@ -421,6 +424,8 @@ export function seed(now: Date, partnerStore = false): Seed {
     campaignJoins: [],
     holdouts: new Map(),
     rewards: [],
+    reps: structuredClone(SAMPLE_REPS),
+    deliveredOn: new Map(),
     heldBonuses: [
       {
         amountKobo: 450000,

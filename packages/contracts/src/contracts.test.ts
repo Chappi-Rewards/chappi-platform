@@ -15,6 +15,7 @@ import {
   POINT_VALUE_KOBO,
   PRIVACY_AGGREGATE_MIN_SHOPPERS,
   REWARDS_FEE_BPS,
+  SHOP_ACTIVATION_BONUS_KOBO,
   VERIFIED_BUYER_FEE_KOBO,
   RESTOCK_ROUTING_FEE_BPS,
   SALE_QR_EXPIRY_MINUTES,
@@ -397,6 +398,32 @@ const EXAMPLES: Record<
     path: '/v1/offers',
     token: SHOPPER,
     setup: joinedCampaign,
+  },
+  getSupplierProfile: {
+    path: '/v1/suppliers/sup-northern-star/profile',
+    token: DISTRIBUTOR,
+  },
+  listSupplierStores: {
+    path: '/v1/suppliers/sup-northern-star/stores',
+    token: DISTRIBUTOR,
+  },
+  listSupplierSettlements: {
+    path: '/v1/suppliers/sup-northern-star/settlements',
+    token: DISTRIBUTOR,
+  },
+  setSupplierOffer: {
+    path: '/v1/suppliers/sup-northern-star/offers/p-soap',
+    body: { priceKobo: 52000, minimumQuantity: 12 },
+    token: DISTRIBUTOR,
+  },
+  listSupplierCampaigns: {
+    path: '/v1/suppliers/sup-northern-star/campaigns',
+    token: DISTRIBUTOR,
+    setup: launched,
+  },
+  listSupplierReps: {
+    path: '/v1/suppliers/sup-northern-star/reps',
+    token: DISTRIBUTOR,
   },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
@@ -2472,6 +2499,234 @@ describe('campaign rewards and results', () => {
     expect((await line()).amountKobo).toBe(450000);
     now += 86_400_000;
     expect(await line()).toBeUndefined();
+  });
+});
+
+describe('distributor portal', () => {
+  const get = async (
+    mock: Mock,
+    what: string,
+    supplier = 'sup-northern-star',
+    token = DISTRIBUTOR,
+  ) =>
+    call(
+      mock,
+      'get',
+      `/v1/suppliers/${supplier}/${what}`,
+      undefined,
+      'k',
+      token,
+    );
+  const SHORT = {
+    lines: [
+      { productId: 'p-malt', receivedQuantity: 24 },
+      { productId: 'p-milk', receivedQuantity: 10 },
+    ],
+  };
+
+  it('shows the distributor its own scorecard, shops and settlements after a delivery', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    expect((await get(mock, 'profile')).body).toMatchObject({
+      storesServed: 1,
+      ordersDelivered: 0,
+      fillRateBps: null,
+    });
+    await acceptedRestock(mock);
+    await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/confirm-delivery',
+      SHORT,
+      'd1',
+    );
+    const delivered = 24 * 34000 + 10 * 29500;
+    const fee = Math.floor((delivered * RESTOCK_ROUTING_FEE_BPS) / 10_000);
+    expect((await get(mock, 'profile')).body).toMatchObject({
+      ordersDelivered: 1,
+      deliveredKobo: delivered,
+      fillRateBps: Math.floor((34 * 10_000) / 36),
+      disputedOrders: 1,
+      routingFeesKobo: fee,
+    });
+    const settlements = (await get(mock, 'settlements')).body;
+    expect(settlements.items).toEqual([
+      {
+        restockOrderId: 'restock-1',
+        storeName: 'Alhaji Musa Stores',
+        deliveredKobo: delivered,
+        routingFeeKobo: fee,
+        netKobo: delivered - fee,
+        paidBy: 'store',
+        paidOn: '2026-12-07',
+      },
+    ]);
+    expect(settlements).toMatchObject({
+      deliveredKobo: delivered,
+      routingFeesKobo: fee,
+      netKobo: delivered - fee,
+    });
+    await makeSale(mock);
+    await call(
+      mock,
+      'post',
+      '/v1/sale-claims',
+      { token: 'qr-sale-1', payWithPoints: false },
+      'd2',
+      SHOPPER,
+    );
+    const store = (await get(mock, 'stores')).body.items[0];
+    expect(store).toMatchObject({
+      storeId: 'st-alhaji-musa',
+      orders: 1,
+      deliveredKobo: delivered,
+      lastDeliveredOn: '2026-12-06',
+    });
+    expect(store.products).toEqual([
+      {
+        productId: 'p-malt',
+        name: 'Sunrise Malt 330 ml',
+        unitsDelivered: 24,
+        unitsSold: 2,
+      },
+      {
+        productId: 'p-milk',
+        name: 'Dairyland Evaporated Milk 160 g',
+        unitsDelivered: 10,
+        unitsSold: 0,
+      },
+    ]);
+  });
+
+  it('marks stock credit orders as paid by the bank', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/credit/applications',
+      STOCK_CREDIT,
+      'b1',
+    );
+    await call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/restock-orders',
+      { ...RESTOCK, payment: 'stock_credit' },
+      'b2',
+    );
+    await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/accept',
+      WINDOW,
+      'b3',
+      DISTRIBUTOR,
+    );
+    await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/confirm-delivery',
+      SHORT,
+      'b4',
+    );
+    expect((await get(mock, 'settlements')).body.items[0].paidBy).toBe(
+      'bank_stock_credit',
+    );
+  });
+
+  it('maps a catalogue product into the price list', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const url = '/v1/suppliers/sup-northern-star/offers';
+    const set = await call(
+      mock,
+      'put',
+      `${url}/p-soap`,
+      { priceKobo: 52000, minimumQuantity: 12 },
+      'o1',
+      DISTRIBUTOR,
+    );
+    expect(set.body).toMatchObject({
+      priceKobo: 52000,
+      minimumQuantity: 12,
+      product: { id: 'p-soap' },
+    });
+    await call(
+      mock,
+      'put',
+      `${url}/p-malt`,
+      { priceKobo: 33500, minimumQuantity: 24 },
+      'o2',
+      DISTRIBUTOR,
+    );
+    const list = (await call(mock, 'get', url)).body.items;
+    expect(
+      list.find((o: { product: { id: string } }) => o.product.id === 'p-malt')
+        .priceKobo,
+    ).toBe(33500);
+    expect(list).toHaveLength(4);
+    expect(
+      (
+        await call(
+          mock,
+          'put',
+          `${url}/p-tomato`,
+          { priceKobo: 1000, minimumQuantity: 1 },
+          'o3',
+          DISTRIBUTOR,
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await call(
+          mock,
+          'put',
+          `${url}/p-soap`,
+          { priceKobo: 0, minimumQuantity: 1 },
+          'o4',
+          DISTRIBUTOR,
+        )
+      ).status,
+    ).toBe(400);
+  });
+
+  it('shows campaigns in its territory before they start, and the shops that joined', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await launched(mock);
+    expect((await get(mock, 'campaigns')).body.items[0]).toMatchObject({
+      campaignId: 'campaign-1',
+      status: 'live',
+      storesJoined: 0,
+    });
+    await call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/campaigns/campaign-1/join',
+      {},
+      'cj',
+    );
+    expect((await get(mock, 'campaigns')).body.items[0].storesJoined).toBe(1);
+  });
+
+  it('counts rep bonuses on activated shops only', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const reps = (await get(mock, 'reps')).body.items;
+    expect(reps[0]).toEqual({
+      id: 'rep-sani',
+      name: 'Sani Musa',
+      shopsBrought: 3,
+      shopsActivated: 2,
+      bonusEarnedKobo: 2 * SHOP_ACTIVATION_BONUS_KOBO,
+    });
+    expect(reps[1]).toMatchObject({ shopsActivated: 0, bonusEarnedKobo: 0 });
+  });
+
+  it('never shows one distributor the figures of another', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    expect((await get(mock, 'profile', 'sup-arewa-foods')).status).toBe(403);
+    expect(
+      (await get(mock, 'settlements', 'sup-northern-star', MERCHANT)).status,
+    ).toBe(403);
+    expect((await get(mock, 'reps', 'sup-nope')).status).toBe(404);
   });
 });
 
