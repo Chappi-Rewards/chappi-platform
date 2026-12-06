@@ -1,9 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OFFER_CONFIRMATION_EXPIRY_DAYS } from '../../config/params.js';
+import {
+  OFFER_CONFIRMATION_EXPIRY_DAYS,
+  SALE_QR_EXPIRY_MINUTES,
+  TRANSACTION_PIN_LOCK_MINUTES,
+  TRANSACTION_PIN_MAX_ATTEMPTS,
+} from '../../config/params.js';
 import contract from '../openapi.json' with { type: 'json' };
 import { problems, type Schema } from './check.js';
 import { apiMode, createApi } from './client.js';
-import { seed } from './mock/fixtures.js';
+import {
+  SAMPLE_PHONE_CODE,
+  SAMPLE_SHOPPER_PIN,
+  seed,
+} from './mock/fixtures.js';
 import { createMockFetch, handlers, routes } from './mock/router.js';
 
 const root = contract as unknown as {
@@ -11,9 +20,31 @@ const root = contract as unknown as {
 };
 const NOW = new Date('2026-12-06T08:00:00Z');
 
+type Mock = typeof fetch;
+const MERCHANT = 'mock-merchant';
+const SHOPPER = 'mock-shopper';
+const SALE = {
+  clientSaleId: 'phone-sale-0001',
+  lines: [
+    { productId: 'p-malt', quantity: 2 },
+    { productId: 'p-noodles', quantity: 3 },
+  ],
+};
+const makeSale = (mock: Mock) =>
+  call(mock, 'post', '/v1/stores/st-alhaji-musa/sales', SALE);
+
 // One working request per operation. A new route in the contract fails this test until it has
 // an example here and a handler in the mock.
-const EXAMPLES: Record<string, { path: string; body?: unknown }> = {
+const EXAMPLES: Record<
+  string,
+  {
+    path: string;
+    body?: unknown;
+    token?: string;
+    status?: number;
+    setup?: (mock: Mock) => Promise<unknown>;
+  }
+> = {
   getMe: { path: '/v1/me' },
   setMyLanguage: { path: '/v1/me/language', body: { language: 'ha' } },
   getStore: { path: '/v1/stores/st-alhaji-musa' },
@@ -21,6 +52,39 @@ const EXAMPLES: Record<string, { path: string; body?: unknown }> = {
     path: '/v1/stores/st-alhaji-musa/offers?includeHidden=true',
   },
   searchProducts: { path: '/v1/catalogue/products?barcode=2000000000015' },
+  createSale: {
+    path: '/v1/stores/st-alhaji-musa/sales',
+    body: SALE,
+    status: 201,
+  },
+  listStoreSales: { path: '/v1/stores/st-alhaji-musa/sales', setup: makeSale },
+  getSale: { path: '/v1/sales/sale-1', setup: makeSale },
+  sendSalePhoneCode: {
+    path: '/v1/sales/sale-1/phone-code',
+    body: { phone: '+2348030000002' },
+    setup: makeSale,
+  },
+  confirmSalePhoneCode: {
+    path: '/v1/sales/sale-1/phone-code/confirm',
+    body: { code: SAMPLE_PHONE_CODE },
+    setup: async (mock) => {
+      await makeSale(mock);
+      await call(
+        mock,
+        'post',
+        '/v1/sales/sale-1/phone-code',
+        { phone: '+2348030000002' },
+        'code-key-1',
+      );
+    },
+  },
+  claimSale: {
+    path: '/v1/sale-claims',
+    body: { token: 'qr-sale-1', payWithPoints: false },
+    token: SHOPPER,
+    setup: makeSale,
+  },
+  getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
 
 type Operation = {
@@ -37,19 +101,19 @@ function operation(path: string, method: string): Operation {
 }
 
 async function call(
-  mock: typeof fetch,
+  mock: Mock,
   method: string,
   path: string,
   body?: unknown,
   key = 'key-12345',
+  token = MERCHANT,
 ) {
-  const init: RequestInit = { method: method.toUpperCase() };
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+  const init: RequestInit = { method: method.toUpperCase(), headers };
   if (body !== undefined) {
     init.body = JSON.stringify(body);
-    init.headers = {
-      'Content-Type': 'application/json',
-      'Idempotency-Key': key,
-    };
+    headers['Content-Type'] = 'application/json';
+    headers['Idempotency-Key'] = key.padEnd(8, '-');
   }
   const response = await mock(`http://mock.chappi${path}`, init);
   return { status: response.status, body: await response.json() };
@@ -68,16 +132,20 @@ describe('mock server', () => {
         methods as Record<string, { operationId: string }>,
       )) {
         const example = EXAMPLES[op.operationId];
+        const mock = createMockFetch({ now: () => NOW });
+        await example.setup?.(mock);
         const reply = await call(
-          createMockFetch({ now: () => NOW }),
+          mock,
           method,
           example.path,
           example.body,
+          'example-key',
+          example.token,
         );
-        expect(reply.status, op.operationId).toBe(200);
-        const schema = operation(template, method).responses['200'].content![
-          'application/json'
-        ].schema;
+        const status = example.status ?? 200;
+        expect(reply.status, op.operationId).toBe(status);
+        const schema = operation(template, method).responses[String(status)]
+          .content!['application/json'].schema;
         expect(problems(reply.body, schema, root), op.operationId).toEqual([]);
       }
     }
@@ -231,6 +299,295 @@ describe('mock server', () => {
       '/v1/catalogue/products?q=kano&limit=5',
     );
     expect(byWords.body.items).toHaveLength(1);
+  });
+});
+
+describe('sales, verification and redemption', () => {
+  function clock() {
+    let now = NOW.getTime();
+    return {
+      now: () => new Date(now),
+      advanceMinutes: (m: number) => (now += m * 60_000),
+    };
+  }
+  const stock = async (mock: Mock, productId: string) =>
+    (
+      await call(
+        mock,
+        'get',
+        '/v1/stores/st-alhaji-musa/offers?includeHidden=true',
+      )
+    ).body.items.find(
+      (o: { product: { id: string } }) => o.product.id === productId,
+    ).stock;
+  const points = async (mock: Mock) =>
+    (await call(mock, 'get', '/v1/me/points', undefined, 'k', SHOPPER)).body
+      .points;
+
+  it('prices the sale from the store offers, issues a 15 minute QR and records a resent sale once', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const sale = await makeSale(mock);
+    expect(sale.status).toBe(201);
+    expect(sale.body.totalKobo).toBe(2 * 40000 + 3 * 25000);
+    expect(sale.body.pointsEarned).toBe(15);
+    expect(sale.body.status).toBe('pending');
+    expect(Date.parse(sale.body.qr.expiresAt) - NOW.getTime()).toBe(
+      SALE_QR_EXPIRY_MINUTES * 60_000,
+    );
+    const resent = await call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/sales',
+      SALE,
+      'another-key',
+    );
+    expect(resent.status).toBe(200);
+    expect(resent.body.id).toBe(sale.body.id);
+    expect(
+      (await call(mock, 'get', '/v1/stores/st-alhaji-musa/sales')).body.items,
+    ).toHaveLength(1);
+    const bad = {
+      clientSaleId: 'phone-sale-0002',
+      lines: [{ productId: 'p-nope', quantity: 1 }],
+    };
+    expect(
+      (await call(mock, 'post', '/v1/stores/st-alhaji-musa/sales', bad, 'k3'))
+        .status,
+    ).toBe(400);
+    expect(
+      (await call(mock, 'post', '/v1/stores/st-barka/sales', SALE, 'k4'))
+        .status,
+    ).toBe(403);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/stores/st-alhaji-musa/sales',
+          SALE,
+          'k5',
+          SHOPPER,
+        )
+      ).status,
+    ).toBe(403);
+  });
+
+  it('verifies when the shopper scans, gives points, reduces stock and refuses a second scan', async () => {
+    const time = clock();
+    const mock = createMockFetch({ now: time.now });
+    await makeSale(mock);
+    expect(await points(mock)).toBe(2450);
+    const claim = { token: 'qr-sale-1', payWithPoints: false };
+    expect(
+      (await call(mock, 'post', '/v1/sale-claims', claim, 'c0')).status,
+    ).toBe(403);
+    const claimed = await call(
+      mock,
+      'post',
+      '/v1/sale-claims',
+      claim,
+      'c1',
+      SHOPPER,
+    );
+    expect(claimed.body).toMatchObject({
+      status: 'verified',
+      verification: 'qr',
+      shopperId: 'u-aisha',
+      qr: null,
+    });
+    expect(await points(mock)).toBe(2465);
+    expect(await stock(mock, 'p-malt')).toBe(46);
+    expect(
+      (await call(mock, 'post', '/v1/sale-claims', claim, 'c2', SHOPPER))
+        .status,
+    ).toBe(409);
+    expect(
+      (await call(mock, 'get', '/v1/sales/sale-1', undefined, 'k', SHOPPER))
+        .status,
+    ).toBe(200);
+    await call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/sales',
+      { ...SALE, clientSaleId: 'phone-sale-0009' },
+      'c3',
+    );
+    time.advanceMinutes(SALE_QR_EXPIRY_MINUTES + 1);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/sale-claims',
+          { token: 'qr-sale-2', payWithPoints: false },
+          'c4',
+          SHOPPER,
+        )
+      ).status,
+    ).toBe(410);
+    expect(
+      (await call(mock, 'get', '/v1/sales/sale-2', undefined, 'k', SHOPPER))
+        .status,
+    ).toBe(404);
+  });
+
+  it('verifies a shopper without the app by a phone code', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await makeSale(mock);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/sales/sale-1/phone-code/confirm',
+          { code: SAMPLE_PHONE_CODE },
+          'p0',
+        )
+      ).status,
+    ).toBe(409);
+    const sent = await call(
+      mock,
+      'post',
+      '/v1/sales/sale-1/phone-code',
+      { phone: '+2348030000002' },
+      'p1',
+    );
+    expect(sent.body.sentTo).toBe('+234803****002');
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/sales/sale-1/phone-code',
+          { phone: '0803' },
+          'p2',
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/sales/sale-1/phone-code/confirm',
+          { code: '000000' },
+          'p3',
+        )
+      ).status,
+    ).toBe(400);
+    const done = await call(
+      mock,
+      'post',
+      '/v1/sales/sale-1/phone-code/confirm',
+      { code: SAMPLE_PHONE_CODE },
+      'p4',
+    );
+    expect(done.body).toMatchObject({
+      status: 'verified',
+      verification: 'phone_code',
+      shopperId: 'u-aisha',
+    });
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/sales/sale-1/phone-code',
+          { phone: '+2348030000002' },
+          'p5',
+        )
+      ).status,
+    ).toBe(409);
+  });
+
+  it('pays with points after a correct PIN, oldest balance first, down to what the sale costs', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await makeSale(mock);
+    const claim = { token: 'qr-sale-1', payWithPoints: true };
+    expect(
+      (await call(mock, 'post', '/v1/sale-claims', claim, 'r0', SHOPPER)).body
+        .error,
+    ).toBe('approval_required');
+    const paid = await call(
+      mock,
+      'post',
+      '/v1/sale-claims',
+      { ...claim, approval: { method: 'pin', pin: SAMPLE_SHOPPER_PIN } },
+      'r1',
+      SHOPPER,
+    );
+    expect(paid.body).toMatchObject({
+      pointsRedeemed: 1550,
+      redeemedKobo: 155000,
+      amountDueKobo: 0,
+    });
+    expect(await points(mock)).toBe(2450 - 1550 + 15);
+  });
+
+  it('locks the PIN after the allowed wrong attempts', async () => {
+    const time = clock();
+    const mock = createMockFetch({ now: time.now });
+    await makeSale(mock);
+    const wrong = {
+      token: 'qr-sale-1',
+      payWithPoints: true,
+      approval: { method: 'pin', pin: '0000' },
+    };
+    for (let i = 1; i < TRANSACTION_PIN_MAX_ATTEMPTS; i += 1) {
+      expect(
+        (await call(mock, 'post', '/v1/sale-claims', wrong, `w${i}`, SHOPPER))
+          .status,
+      ).toBe(400);
+    }
+    expect(
+      (await call(mock, 'post', '/v1/sale-claims', wrong, 'w-last', SHOPPER))
+        .status,
+    ).toBe(423);
+    const right = {
+      ...wrong,
+      approval: { method: 'pin', pin: SAMPLE_SHOPPER_PIN },
+    };
+    expect(
+      (await call(mock, 'post', '/v1/sale-claims', right, 'w-right', SHOPPER))
+        .status,
+    ).toBe(423);
+    time.advanceMinutes(TRANSACTION_PIN_LOCK_MINUTES - SALE_QR_EXPIRY_MINUTES);
+    expect(TRANSACTION_PIN_LOCK_MINUTES).toBeGreaterThan(
+      SALE_QR_EXPIRY_MINUTES,
+    );
+    await call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/sales',
+      { ...SALE, clientSaleId: 'phone-sale-0003' },
+      'w-new',
+    );
+    time.advanceMinutes(SALE_QR_EXPIRY_MINUTES);
+    const after = await call(
+      mock,
+      'post',
+      '/v1/sale-claims',
+      { ...right, token: 'qr-sale-2' },
+      'w-after',
+      SHOPPER,
+    );
+    expect(after.status).toBe(200);
+    expect(after.body.amountDueKobo).toBe(0);
+    expect((await call(mock, 'get', '/v1/me/points')).status).toBe(403);
+  });
+
+  it('accepts a fingerprint approval made on the phone', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await makeSale(mock);
+    const claim = {
+      token: 'qr-sale-1',
+      payWithPoints: true,
+      approval: { method: 'fingerprint' },
+    };
+    expect(
+      (await call(mock, 'post', '/v1/sale-claims', claim, 'f1', SHOPPER)).body
+        .status,
+    ).toBe('verified');
   });
 });
 

@@ -1,28 +1,22 @@
 # Handoff
 
 ## What changed
-- U00-4a: packages/contracts holds the OpenAPI 3.1 contract, generated types, a typed client
-  and a mock API, with the first slice: the signed-in user and their saved language, stores,
-  store offers and catalogue search.
-- `createMockFetch` answers every contract route from seeded sample data with no server, and
-  enforces Idempotency-Key on writes like the gateway. `pnpm --filter @chappi/contracts mock`
-  serves it over HTTP for web apps.
-- `createApi({ mode })` with `apiMode()` is the one switch from mocks to the real API.
-- `pnpm typecheck` fails if the generated types drift from the contract.
+- U00-4b: the contract's sales slice, following the in-store sale and redemption flows. The till
+  records a sale and gets a single-use QR; the shopper scans it to earn points, or pays with
+  points after a PIN or fingerprint approval; a shopper without the app is verified by phone code.
+- A sale resent with the same clientSaleId is recorded once, as offline sync needs.
+- The mock now has a sample shopper (Aisha Bello, 2,450 points) beside the merchant, chosen by
+  the bearer token, so two apps can share one mock.
 
 ## Decisions
-- U00-4 is split by service, one contract slice per PR, each with handlers, fixtures and tests:
-  4a foundation (this PR); 4b sales, verification and redemption; 4c online orders and restock;
-  4d wallet, payouts, statements and bills; 4e campaigns and Brand Hub; 4f distributors and
-  delivery jobs; 4g fraud, support, field and ops.
-- Dependencies needing the owner's approval: openapi-fetch (typed client, runtime) and
-  openapi-typescript (type generation, development only).
-- Error replies are `{ error, message }`; T03 should adopt the same shape at the gateway.
-- `PUT /v1/me/language` is the contract for the language preference in BACKLOG; Identity builds it.
+- The phone-code window uses SALE_QR_EXPIRY_MINUTES; the spec gives the code no separate expiry.
+- A sale paid partly with points still earns points on its full total in the mock. The spec does
+  not say whether points paid count; Ledger (T-task) must settle it. Added to BACKLOG.
+- A fingerprint approval is checked on the phone; the API records only the method.
 
 ## Open issues
-- #19 lands U00-2b to U00-3c on main; this PR is stacked on it.
-- react-native-web (#16) and the two contract tools above await approval.
+- #19 lands U00-2b to U00-3c on main; #20 (U00-4a) is stacked on it, and this PR on #20.
+- react-native-web (#16), openapi-fetch and openapi-typescript (#20) await approval.
 
 ## Next task
-- Review U00-4a; then U00-4b sales, verification and redemption.
+- Review U00-4b; then U00-4c online orders and restock.
