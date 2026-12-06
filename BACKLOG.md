@@ -5,3 +5,4 @@ Identity: store each user's chosen language on their profile, read by LanguagePr
 Params: add photo upload limits (longest edge in pixels, JPEG quality) to docs/spec/params.md and params.ts; mobile-core compressPhoto takes them (U00-3b).
 Mock API: hide a store's offers after MISSED_ORDER_CONFIRMATIONS_BEFORE_HIDE orders go unaccepted, until it counts stock (U00-4c).
 Params: the store's commission on bills and airtime it sells, from the aggregator agreement, so payouts can show it (U00-4f).
+Params: add the launch parameters new in docs/spec/params.md (Chappi Partner Store qualification and standard, growth credit limits, campaign holdout, placement attribution window) to params.ts with tests, in the credit and campaign tasks that use them.

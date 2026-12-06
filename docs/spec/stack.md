@@ -42,7 +42,7 @@ The full build specification, covering every player, channel, service, flow, par
 
 | Layer | Choice | Why |
 | --- | --- | --- |
-| Backend | TypeScript on Node.js LTS, NestJS modules | One language across backend and web, strict typing, a deep hiring pool in Lagos |
+| Backend | TypeScript on Node.js LTS, NestJS modules | One language across backend and web, strict typing, a deep hiring pool in Nigeria |
 | API | REST with OpenAPI 3.1; typed clients generated for every app; signed webhooks | Partners and apps work from one contract |
 | Main database | PostgreSQL 16 with PostGIS on MTN Cloud: two servers, Lagos AZ 1 and AZ 2, under Patroni, with synchronous replication, automatic failover and encrypted pgBackRest backups with point-in-time recovery to MTN Object Storage; one schema per service | Strong transactions for the ledger, location queries for nearby stock |
 | Cache and counters | Redis in the MTN Kubernetes cluster, short-lived data only | One-time codes, rate limits, sessions, buyer-day counting |

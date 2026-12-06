@@ -29,6 +29,10 @@ Chappi earns from day one, from every side of the network, and earns more with e
 | Promoted listings | Merchants and brands | Per day or per click, by category | Phase 2 | Catalogue products and searches |
 | Pro plan | Merchant | ₦5,000 a month | Phase 2 | Merchants |
 | Sell-out reports | Brands and distributors | ₦150,000 a month per category | Phase 2 | Catalogue coverage |
+| Supply chain view | Brands | ₦350,000 a month per category, including the sell-out report | Phase 2 | Routed restock orders and verified sales in the same stores |
+| Managed campaigns, brief in, sales out | Brands | 10% of the rewards actually paid in the campaign, on top of the verified buyer fee | Phase 3 | A record of verified incremental sales per brand |
+| Sales lift studies | Brands | ₦1.5 million per study | Phase 3 | Enough stores in both the test and comparison areas |
+| ARCON and FCCPC filing | Smaller brands | The regulator's fee plus ₦25,000 per filing | Phase 2 | Brand Hub |
 | Credit referral | Finance partner | 1% of credit disbursed | Phase 2 | Merchant sales history |
 | Supply margin | Merchant, through the stock price | 6% or more | Phase 3 | Supplied categories |
 | Chappi Stores | Shoppers, at the shelf | Store margin | After Gate 2 | Stores |
