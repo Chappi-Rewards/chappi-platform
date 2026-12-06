@@ -12,6 +12,9 @@ export default defineConfig({
     },
   },
   test: {
+    // The integration tests share one PostgreSQL database and one Redis, and their relay
+    // workers read the same outboxes; running files in parallel let them interfere.
+    fileParallelism: false,
     coverage: {
       provider: 'v8',
       include: ['apps/api/**/*.{ts,tsx,js,mjs,cjs}'],
