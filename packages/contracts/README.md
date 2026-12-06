@@ -23,8 +23,8 @@ a different request returns 409. `pnpm --filter @chappi/contracts mock` serves t
 HTTP on port 4010 (`MOCK_API_PORT`).
 
 The bearer token picks who is calling: `mock-merchant` is Musa Abdullahi of Alhaji Musa Stores,
-`mock-shopper` is Aisha Bello and `mock-distributor` is Ibrahim Sani of Northern Star
-Distribution, so the apps can share one mock and see each other's actions (a sale made at the
+`mock-shopper` is Aisha Bello, `mock-distributor` is Ibrahim Sani of Northern Star
+Distribution and `mock-brand` is Ngozi Eze of Sunrise Beverages, so the apps can share one mock and see each other's actions (a sale made at the
 till and claimed by the shopper; a restock placed by the store and accepted by the distributor). With no token
 the mock uses `MockOptions.user`, which defaults to the merchant.
 
@@ -71,6 +71,12 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   Stores only, paid to an approved supplier, within `GROWTH_CREDIT_MAX_MONTHS_OF_SALES` of sales
   and `GROWTH_CREDIT_MAX_KOBO`. The store sees its progress against every Partner Store rule.
   `MockOptions.partnerStore` seeds Alhaji Musa Stores as an approved Partner Store.
+- Campaigns: `POST` and `GET /v1/campaigns`, `GET /v1/campaigns/{id}`, and `/certificate`,
+  `/launch`, `/pause`, `/resume` and `/end` on a campaign; `GET /v1/brand/wallet`. A draft carries
+  a forecast of matched stores and buyer-days, and is refused below `MIN_REWARD_PER_BUYER_DAY_KOBO`.
+  Launch needs the FCCPC certificate and moves the budget and `CAMPAIGN_SETUP_FEE_KOBO` out of the
+  brand wallet; ending returns what is unspent. Sunrise Beverages owns Sunrise Malt and starts
+  with ₦6,370,400 in its wallet. The mock runs points on purchase campaigns.
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after

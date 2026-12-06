@@ -16,7 +16,8 @@
     {"name": "Supply routing", "description": "Distributors and restock orders."},
     {"name": "Payments", "description": "Shop accounts, collections and payouts."},
     {"name": "Bills and airtime", "description": "Airtime, data and bills through the aggregator."},
-    {"name": "Credit rail", "description": "Merchant credit through the licensed finance partner."}
+    {"name": "Credit rail", "description": "Merchant credit through the licensed finance partner."},
+    {"name": "Campaigns", "description": "Brand campaigns, funded from the brand wallet."}
   ],
   "paths": {
     "/v1/me": {
@@ -798,6 +799,188 @@
           "404": {"$ref": "#/components/responses/NotFound"}
         }
       }
+    },
+    "/v1/campaigns": {
+      "post": {
+        "tags": ["Campaigns"],
+        "operationId": "createCampaign",
+        "summary": "The brand builds a campaign; Campaigns forecasts matched stores and buyer-days",
+        "description": "Refused if rewards per expected buyer-day fall below MIN_REWARD_PER_BUYER_DAY_KOBO or below CAMPAIGN_MIN_REWARDS_SHARE_BPS of spend.",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewCampaign"}}}},
+        "responses": {
+          "201": {
+            "description": "The draft campaign with its forecast",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Campaign"}}}
+          },
+          "200": {
+            "description": "The campaign already created with this clientCampaignId",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Campaign"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      },
+      "get": {
+        "tags": ["Campaigns"],
+        "operationId": "listCampaigns",
+        "summary": "The brand's campaigns, newest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CampaignList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/campaigns/{campaignId}": {
+      "get": {
+        "tags": ["Campaigns"],
+        "operationId": "getCampaign",
+        "summary": "One campaign",
+        "parameters": [{"name": "campaignId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Campaign"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/campaigns/{campaignId}/certificate": {
+      "post": {
+        "tags": ["Campaigns"],
+        "operationId": "addCampaignCertificate",
+        "summary": "Record the FCCPC certificate; no campaign goes live without one",
+        "parameters": [
+          {"name": "campaignId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Campaign"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        },
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FccpcCertificate"}}}
+        }
+      }
+    },
+    "/v1/campaigns/{campaignId}/launch": {
+      "post": {
+        "tags": ["Campaigns"],
+        "operationId": "launchCampaign",
+        "summary": "Fund the campaign from the brand wallet and schedule it",
+        "parameters": [
+          {"name": "campaignId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Campaign"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        },
+        "description": "Moves the budget and the setup fee (CAMPAIGN_SETUP_FEE_KOBO) out of the brand wallet. Needs the FCCPC certificate. Starts at once if its first day has come."
+      }
+    },
+    "/v1/campaigns/{campaignId}/pause": {
+      "post": {
+        "tags": ["Campaigns"],
+        "operationId": "pauseCampaign",
+        "summary": "Pause a live campaign; no rewards are paid while paused",
+        "parameters": [
+          {"name": "campaignId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Campaign"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/campaigns/{campaignId}/resume": {
+      "post": {
+        "tags": ["Campaigns"],
+        "operationId": "resumeCampaign",
+        "summary": "Resume a paused campaign",
+        "parameters": [
+          {"name": "campaignId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Campaign"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/campaigns/{campaignId}/end": {
+      "post": {
+        "tags": ["Campaigns"],
+        "operationId": "endCampaign",
+        "summary": "End the campaign and return any unspent budget to the brand wallet",
+        "parameters": [
+          {"name": "campaignId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Campaign"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/brand/wallet": {
+      "get": {
+        "tags": ["Campaigns"],
+        "operationId": "getBrandWallet",
+        "summary": "The brand's prefunded wallet at the bank partner",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BrandWallet"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
     }
   },
   "components": {
@@ -1562,6 +1745,128 @@
         "type": "object",
         "required": ["items"],
         "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/CreditApplication"}}}
+      },
+      "CampaignType": {
+        "type": "string",
+        "enum": [
+          "points_on_purchase",
+          "instant_discount",
+          "bundle",
+          "trial",
+          "repeat_purchase",
+          "sell_through_target",
+          "stocking",
+          "display"
+        ]
+      },
+      "NewCampaign": {
+        "type": "object",
+        "required": [
+          "clientCampaignId",
+          "name",
+          "type",
+          "productIds",
+          "cities",
+          "startsOn",
+          "endsOn",
+          "shopperPointsPerUnit",
+          "merchantBonusPerUnitKobo",
+          "budgetKobo"
+        ],
+        "properties": {
+          "clientCampaignId": {"type": "string", "minLength": 8, "maxLength": 64},
+          "name": {"type": "string", "minLength": 3, "maxLength": 80},
+          "type": {"$ref": "#/components/schemas/CampaignType"},
+          "productIds": {"type": "array", "items": {"$ref": "#/components/schemas/Id"}},
+          "cities": {"type": "array", "items": {"$ref": "#/components/schemas/City"}},
+          "startsOn": {"type": "string", "format": "date"},
+          "endsOn": {"type": "string", "format": "date"},
+          "shopperPointsPerUnit": {"type": "integer", "minimum": 0},
+          "merchantBonusPerUnitKobo": {"$ref": "#/components/schemas/Kobo", "minimum": 0},
+          "budgetKobo": {"$ref": "#/components/schemas/Kobo", "minimum": 1}
+        }
+      },
+      "CampaignForecast": {
+        "type": "object",
+        "required": ["matchedStores", "expectedBuyerDays", "rewardPerBuyerDayKobo", "rewardsShareBps"],
+        "properties": {
+          "matchedStores": {"type": "integer", "minimum": 0, "description": "Stores with the product in stock in the chosen cities"},
+          "expectedBuyerDays": {"type": "integer", "minimum": 0},
+          "rewardPerBuyerDayKobo": {"$ref": "#/components/schemas/Kobo"},
+          "rewardsShareBps": {"type": "integer", "description": "Rewards as a share of spend; at least CAMPAIGN_MIN_REWARDS_SHARE_BPS"}
+        }
+      },
+      "Campaign": {
+        "type": "object",
+        "required": [
+          "id",
+          "clientCampaignId",
+          "brandId",
+          "brandName",
+          "name",
+          "type",
+          "productIds",
+          "cities",
+          "startsOn",
+          "endsOn",
+          "shopperPointsPerUnit",
+          "merchantBonusPerUnitKobo",
+          "budgetKobo",
+          "setupFeeKobo",
+          "status",
+          "fccpcCertificate",
+          "forecast",
+          "spentKobo",
+          "refundedKobo",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "clientCampaignId": {"type": "string"},
+          "brandId": {"$ref": "#/components/schemas/Id"},
+          "brandName": {"type": "string"},
+          "name": {"type": "string"},
+          "type": {"$ref": "#/components/schemas/CampaignType"},
+          "productIds": {"type": "array", "items": {"$ref": "#/components/schemas/Id"}},
+          "cities": {"type": "array", "items": {"$ref": "#/components/schemas/City"}},
+          "startsOn": {"type": "string", "format": "date"},
+          "endsOn": {"type": "string", "format": "date"},
+          "shopperPointsPerUnit": {"type": "integer", "minimum": 0},
+          "merchantBonusPerUnitKobo": {"$ref": "#/components/schemas/Kobo"},
+          "budgetKobo": {"$ref": "#/components/schemas/Kobo"},
+          "setupFeeKobo": {"$ref": "#/components/schemas/Kobo", "description": "Charged at launch, shown before"},
+          "status": {"type": "string", "enum": ["draft", "scheduled", "live", "paused", "ended", "exhausted"]},
+          "fccpcCertificate": {"type": ["string", "null"]},
+          "forecast": {"$ref": "#/components/schemas/CampaignForecast"},
+          "spentKobo": {"$ref": "#/components/schemas/Kobo"},
+          "refundedKobo": {"type": ["integer", "null"], "description": "Unspent budget returned to the brand wallet at the end"},
+          "createdAt": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "CampaignList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Campaign"}}}
+      },
+      "FccpcCertificate": {
+        "type": "object",
+        "required": ["certificateNumber"],
+        "properties": {"certificateNumber": {"type": "string", "minLength": 4, "maxLength": 40}}
+      },
+      "BrandWallet": {
+        "type": "object",
+        "required": ["brandId", "bankName", "accountNumber", "accountName", "balanceKobo", "committedKobo"],
+        "properties": {
+          "brandId": {"$ref": "#/components/schemas/Id"},
+          "bankName": {"type": "string"},
+          "accountNumber": {"type": "string", "pattern": "^[0-9]{10}$", "description": "The brand transfers here to fund campaigns"},
+          "accountName": {"type": "string"},
+          "balanceKobo": {"$ref": "#/components/schemas/Kobo"},
+          "committedKobo": {
+            "$ref": "#/components/schemas/Kobo",
+            "description": "Budget still unspent in scheduled, live and paused campaigns"
+          }
+        }
       }
     }
   }

@@ -11,6 +11,7 @@ import {
   type User,
 } from './reply.js';
 import { billsHandlers } from './bills.js';
+import { campaignHandlers } from './campaigns.js';
 import { creditHandlers } from './credit.js';
 import { ledgerHandlers } from './ledger.js';
 import { ordersHandlers } from './orders.js';
@@ -34,14 +35,14 @@ const TOKENS: Record<string, User> = {
   'mock-merchant': 'merchant',
   'mock-shopper': 'shopper',
   'mock-distributor': 'distributor',
+  'mock-brand': 'brand',
 };
 
 function recordOf(state: Seed, user: User): S['Me'] {
-  return user === 'shopper'
-    ? state.shopper
-    : user === 'distributor'
-      ? state.distributor
-      : state.me;
+  if (user === 'shopper') return state.shopper;
+  if (user === 'distributor') return state.distributor;
+  if (user === 'brand') return state.brandUser;
+  return state.me;
 }
 
 // The shopper record also holds mock-only fields (points, PIN); only contract fields go out.
@@ -58,6 +59,7 @@ export const handlers: Record<string, Handler> = {
   ...ledgerHandlers,
   ...billsHandlers,
   ...creditHandlers,
+  ...campaignHandlers,
   getMe: ({ state, user }) => ok(publicMe(recordOf(state, user))),
 
   setMyLanguage: ({ state, body, user }) => {
@@ -146,9 +148,9 @@ export interface MockOptions {
 }
 
 // A fetch function that answers from the contract and sample data, with no server.
-// The bearer token picks the user: mock-merchant (Alhaji Musa Stores), mock-shopper (Aisha) or
-// mock-distributor (Northern Star),
-// so a merchant app and a shopper app can share one mock and see each other's actions. Each call
+// The bearer token picks the user: mock-merchant (Alhaji Musa Stores), mock-shopper (Aisha),
+// mock-distributor (Northern Star) or mock-brand (Sunrise Beverages), so the apps can share one
+// mock and see each other's actions. Each call
 // to createMockFetch starts from fresh data. Writes need an Idempotency-Key, as at the gateway:
 // a repeated key returns the first reply, and a reused key with a different request is refused.
 export function createMockFetch(options: MockOptions = {}): typeof fetch {
