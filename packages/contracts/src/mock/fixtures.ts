@@ -22,6 +22,10 @@ export interface Seed {
   };
   sales: S['Sale'][];
   orders: S['Order'][];
+  distributor: S['Me'] & { supplierId: string };
+  suppliers: (S['Supplier'] & { storeIds: string[] })[];
+  supplierOffers: S['SupplierOffer'][];
+  restockOrders: S['RestockOrder'][];
   phoneCodes: Map<string, string>;
   stores: S['Store'][];
   products: S['Product'][];
@@ -143,6 +147,34 @@ export const SAMPLE_STORES: S['Store'][] = [
   },
 ];
 
+// Each store is served by one distributor per category; Northern Star serves Alhaji Musa
+// Stores for drinks and dairy, Arewa Foods for grains and noodles.
+export const SAMPLE_SUPPLIERS: (S['Supplier'] & { storeIds: string[] })[] = [
+  {
+    id: 'sup-northern-star',
+    name: 'Northern Star Distribution',
+    categories: ['Drinks', 'Dairy'],
+    areas: ['Nyanya', 'Karu', 'Mararaba'],
+    storeIds: ['st-alhaji-musa'],
+  },
+  {
+    id: 'sup-arewa-foods',
+    name: 'Arewa Foods Distribution',
+    categories: ['Grains', 'Noodles and pasta'],
+    areas: ['Nyanya', 'Kugbo'],
+    storeIds: ['st-alhaji-musa'],
+  },
+];
+
+// Supplier, product, price in kobo and minimum order quantity.
+const SAMPLE_SUPPLIER_SHELF: [string, string, number, number][] = [
+  ['sup-northern-star', 'p-malt', 34000, 24],
+  ['sup-northern-star', 'p-milk', 29500, 12],
+  ['sup-northern-star', 'p-water', 11000, 20],
+  ['sup-arewa-foods', 'p-rice', 860000, 2],
+  ['sup-arewa-foods', 'p-noodles', 21000, 40],
+];
+
 // Price in kobo, stock, and days since the merchant last confirmed it.
 const ALHAJI_MUSA_SHELF: [string, number, number, number][] = [
   ['p-malt', 40000, 48, 0],
@@ -189,6 +221,25 @@ export function seed(now: Date): Seed {
     },
     sales: [],
     orders: [],
+    distributor: {
+      id: 'u-northern-star',
+      phone: '+2348030000003',
+      name: 'Ibrahim Sani',
+      roles: ['distributor'],
+      language: null,
+      storeIds: [],
+      supplierId: 'sup-northern-star',
+    },
+    suppliers: structuredClone(SAMPLE_SUPPLIERS),
+    supplierOffers: SAMPLE_SUPPLIER_SHELF.map(
+      ([supplierId, productId, priceKobo, minimumQuantity]) => ({
+        supplierId,
+        product: product.get(productId)!,
+        priceKobo,
+        minimumQuantity,
+      }),
+    ),
+    restockOrders: [],
     phoneCodes: new Map(),
     stores: structuredClone(SAMPLE_STORES),
     products: structuredClone(SAMPLE_PRODUCTS),

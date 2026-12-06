@@ -337,6 +337,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stores/{storeId}/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The distributors that serve this store, each for its own brands and area */
+        get: operations["listStoreSuppliers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suppliers/{supplierId}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A distributor's prices and minimum order quantities */
+        get: operations["listSupplierOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stores/{storeId}/restock-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A store's restock orders, newest first */
+        get: operations["listStoreRestockOrders"];
+        put?: never;
+        /** The store reorders from one of its distributors */
+        post: operations["placeRestockOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suppliers/{supplierId}/restock-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A distributor's order inbox, newest first */
+        get: operations["listSupplierRestockOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/restock-orders/{restockOrderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One restock order, for the store or its distributor */
+        get: operations["getRestockOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/restock-orders/{restockOrderId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The distributor accepts and sets a delivery window */
+        post: operations["acceptRestockOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/restock-orders/{restockOrderId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The distributor declines, with a reason the store sees */
+        post: operations["declineRestockOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/restock-orders/{restockOrderId}/confirm-delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The store confirms what arrived; stock is added and the distributor is paid for what was delivered
+         * @description A short delivery is recorded as disputed. The routing fee is charged on delivered goods only.
+         */
+        post: operations["confirmRestockDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -538,6 +678,83 @@ export interface components {
         };
         OrderCancel: {
             reason: components["schemas"]["CancelReason"];
+        };
+        Supplier: {
+            id: components["schemas"]["Id"];
+            name: string;
+            categories: string[];
+            areas: string[];
+        };
+        SupplierList: {
+            items: components["schemas"]["Supplier"][];
+        };
+        SupplierOffer: {
+            supplierId: components["schemas"]["Id"];
+            product: components["schemas"]["Product"];
+            priceKobo: components["schemas"]["Kobo"];
+            minimumQuantity: number;
+        };
+        SupplierOfferList: {
+            items: components["schemas"]["SupplierOffer"][];
+        };
+        /** @enum {string} */
+        RestockStatus: "placed" | "accepted" | "declined" | "delivered" | "disputed";
+        NewRestockOrder: {
+            clientOrderId: string;
+            supplierId: components["schemas"]["Id"];
+            lines: components["schemas"]["NewSaleLine"][];
+            /**
+             * @description Stock credit is offered by the finance partner
+             * @enum {string}
+             */
+            payment: "pay_on_delivery" | "stock_credit";
+        };
+        RestockLine: {
+            productId: components["schemas"]["Id"];
+            name: string;
+            quantity: number;
+            unitPriceKobo: components["schemas"]["Kobo"];
+            lineTotalKobo: components["schemas"]["Kobo"];
+            receivedQuantity: number | null;
+        };
+        DeliveryWindow: {
+            from: components["schemas"]["Timestamp"];
+            to: components["schemas"]["Timestamp"];
+        };
+        RestockOrder: {
+            id: components["schemas"]["Id"];
+            clientOrderId: string;
+            storeId: components["schemas"]["Id"];
+            storeName: string;
+            supplierId: components["schemas"]["Id"];
+            supplierName: string;
+            lines: components["schemas"]["RestockLine"][];
+            totalKobo: components["schemas"]["Kobo"];
+            /** @enum {string} */
+            payment: "pay_on_delivery" | "stock_credit";
+            status: components["schemas"]["RestockStatus"];
+            deliveryWindow: components["schemas"]["DeliveryWindow"] | null;
+            declineReason: string | null;
+            /** @description Value of the goods the store confirmed it received */
+            deliveredKobo: number | null;
+            /** @description Charged to the distributor on delivered goods */
+            routingFeeKobo: number | null;
+            /** @description What the distributor is paid after the routing fee */
+            supplierNetKobo: number | null;
+            placedAt: components["schemas"]["Timestamp"];
+        };
+        RestockOrderPage: {
+            items: components["schemas"]["RestockOrder"][];
+            nextCursor: string | null;
+        };
+        RestockDecline: {
+            reason: string;
+        };
+        DeliveryConfirmation: {
+            lines: {
+                productId: components["schemas"]["Id"];
+                receivedQuantity: number;
+            }[];
         };
     };
     responses: {
@@ -1215,6 +1432,283 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listStoreSuppliers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: components["parameters"]["StoreId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSupplierOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierOfferList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listStoreRestockOrders: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["RestockStatus"];
+                /** @description From the previous page's nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                storeId: components["parameters"]["StoreId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestockOrderPage"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    placeRestockOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                storeId: components["parameters"]["StoreId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRestockOrder"];
+            };
+        };
+        responses: {
+            /** @description The order already placed with this clientOrderId */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestockOrder"];
+                };
+            };
+            /** @description The restock order */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestockOrder"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSupplierRestockOrders: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["RestockStatus"];
+                /** @description From the previous page's nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                supplierId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestockOrderPage"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getRestockOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restockOrderId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestockOrder"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acceptRestockOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                restockOrderId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryWindow"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestockOrder"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    declineRestockOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                restockOrderId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestockDecline"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestockOrder"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    confirmRestockDelivery: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                restockOrderId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryConfirmation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestockOrder"];
                 };
             };
             400: components["responses"]["BadRequest"];

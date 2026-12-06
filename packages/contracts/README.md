@@ -22,9 +22,10 @@ on writes: a missing key is refused, a repeated key returns the first reply, and
 a different request returns 409. `pnpm --filter @chappi/contracts mock` serves the same mock over
 HTTP on port 4010 (`MOCK_API_PORT`).
 
-The bearer token picks who is calling: `mock-merchant` is Musa Abdullahi of Alhaji Musa Stores
-and `mock-shopper` is Aisha Bello, so a merchant app and a shopper app can share one mock and
-see each other's actions (a sale made at the till, then claimed by the shopper). With no token
+The bearer token picks who is calling: `mock-merchant` is Musa Abdullahi of Alhaji Musa Stores,
+`mock-shopper` is Aisha Bello and `mock-distributor` is Ibrahim Sani of Northern Star
+Distribution, so the apps can share one mock and see each other's actions (a sale made at the
+till and claimed by the shopper; a restock placed by the store and accepted by the distributor). With no token
 the mock uses `MockOptions.user`, which defaults to the merchant.
 
 Sample credentials work only in the mock: Aisha's transaction PIN is `1357` and every phone code
@@ -47,6 +48,12 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   `GET /v1/orders/{orderId}`, and `/accept`, `/ready`, `/handover` and `/cancel` on an order. The
   store sees the commission before it accepts but never the shopper's handover code; handover turns
   the order into a verified sale with points.
+- Supply routing: `GET /v1/stores/{storeId}/suppliers`, `GET /v1/suppliers/{supplierId}/offers`,
+  `POST` and `GET /v1/stores/{storeId}/restock-orders`, `GET /v1/suppliers/{supplierId}/restock-orders`,
+  `GET /v1/restock-orders/{id}`, and `/accept`, `/decline` and `/confirm-delivery` on a restock
+  order. Delivered stock is added to the store; a short delivery is `disputed`; the routing fee
+  (`RESTOCK_ROUTING_FEE_BPS`) is charged on delivered goods only. A distributor sees only its own
+  orders.
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after

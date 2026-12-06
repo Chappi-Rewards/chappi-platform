@@ -3,6 +3,7 @@ import {
   OFFER_CONFIRMATION_EXPIRY_DAYS,
   ONLINE_ORDER_COMMISSION_BPS,
   ORDER_ACCEPTANCE_MINUTES,
+  RESTOCK_ROUTING_FEE_BPS,
   SALE_QR_EXPIRY_MINUTES,
   TRANSACTION_PIN_LOCK_MINUTES,
   TRANSACTION_PIN_MAX_ATTEMPTS,
@@ -25,6 +26,7 @@ const NOW = new Date('2026-12-06T08:00:00Z');
 type Mock = typeof fetch;
 const MERCHANT = 'mock-merchant';
 const SHOPPER = 'mock-shopper';
+const DISTRIBUTOR = 'mock-distributor';
 const SALE = {
   clientSaleId: 'phone-sale-0001',
   lines: [
@@ -55,6 +57,35 @@ const ready = async (mock: Mock) => {
     '/v1/orders/order-1/ready',
     { unavailableProductIds: [] },
     'ready-key',
+  );
+};
+const RESTOCK = {
+  clientOrderId: 'phone-restock-0001',
+  supplierId: 'sup-northern-star',
+  payment: 'pay_on_delivery',
+  lines: [
+    { productId: 'p-malt', quantity: 24 },
+    { productId: 'p-milk', quantity: 12 },
+  ],
+};
+const WINDOW = { from: '2026-12-07T09:00:00Z', to: '2026-12-07T13:00:00Z' };
+const placeRestock = (mock: Mock) =>
+  call(
+    mock,
+    'post',
+    '/v1/stores/st-alhaji-musa/restock-orders',
+    RESTOCK,
+    'restock-key',
+  );
+const acceptedRestock = async (mock: Mock) => {
+  await placeRestock(mock);
+  await call(
+    mock,
+    'post',
+    '/v1/restock-orders/restock-1/accept',
+    WINDOW,
+    'accept-restock',
+    DISTRIBUTOR,
   );
 };
 const makeSale = (mock: Mock) =>
@@ -137,6 +168,49 @@ const EXAMPLES: Record<
     path: '/v1/orders/order-1/cancel',
     body: { reason: 'shop_closed' },
     setup: placeOrder,
+  },
+  listStoreSuppliers: { path: '/v1/stores/st-alhaji-musa/suppliers' },
+  listSupplierOffers: { path: '/v1/suppliers/sup-northern-star/offers' },
+  placeRestockOrder: {
+    path: '/v1/stores/st-alhaji-musa/restock-orders',
+    body: RESTOCK,
+    status: 201,
+  },
+  listStoreRestockOrders: {
+    path: '/v1/stores/st-alhaji-musa/restock-orders',
+    setup: placeRestock,
+  },
+  listSupplierRestockOrders: {
+    path: '/v1/suppliers/sup-northern-star/restock-orders?status=placed',
+    token: DISTRIBUTOR,
+    setup: placeRestock,
+  },
+  getRestockOrder: {
+    path: '/v1/restock-orders/restock-1',
+    token: DISTRIBUTOR,
+    setup: placeRestock,
+  },
+  acceptRestockOrder: {
+    path: '/v1/restock-orders/restock-1/accept',
+    body: WINDOW,
+    token: DISTRIBUTOR,
+    setup: placeRestock,
+  },
+  declineRestockOrder: {
+    path: '/v1/restock-orders/restock-1/decline',
+    body: { reason: 'Malt out of stock until Thursday' },
+    token: DISTRIBUTOR,
+    setup: placeRestock,
+  },
+  confirmRestockDelivery: {
+    path: '/v1/restock-orders/restock-1/confirm-delivery',
+    body: {
+      lines: [
+        { productId: 'p-malt', receivedQuantity: 24 },
+        { productId: 'p-milk', receivedQuantity: 12 },
+      ],
+    },
+    setup: acceptedRestock,
   },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
@@ -915,6 +989,290 @@ describe('online orders for pickup', () => {
     expect(
       (await call(mock, 'post', '/v1/orders/order-1/ready', {}, 'n3')).status,
     ).toBe(400);
+  });
+});
+
+describe('restock routing', () => {
+  const stockOf = async (mock: Mock, productId: string) =>
+    (
+      await call(
+        mock,
+        'get',
+        '/v1/stores/st-alhaji-musa/offers?includeHidden=true',
+      )
+    ).body.items.find(
+      (o: { product: { id: string } }) => o.product.id === productId,
+    ).stock;
+
+  it('lists the distributors that serve the store and their prices', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const suppliers = await call(
+      mock,
+      'get',
+      '/v1/stores/st-alhaji-musa/suppliers',
+    );
+    expect(suppliers.body.items.map((s: { name: string }) => s.name)).toEqual([
+      'Northern Star Distribution',
+      'Arewa Foods Distribution',
+    ]);
+    expect(
+      (await call(mock, 'get', '/v1/stores/st-barka/suppliers')).status,
+    ).toBe(403);
+    const offers = await call(
+      mock,
+      'get',
+      '/v1/suppliers/sup-arewa-foods/offers',
+    );
+    expect(
+      offers.body.items.map((o: { product: { id: string } }) => o.product.id),
+    ).toEqual(['p-rice', 'p-noodles']);
+    expect(
+      (await call(mock, 'get', '/v1/suppliers/sup-nope/offers')).status,
+    ).toBe(404);
+  });
+
+  it('routes an order to the distributor, who accepts with a window, and pays on what was delivered', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const placed = await placeRestock(mock);
+    expect(placed.status).toBe(201);
+    expect(placed.body).toMatchObject({
+      status: 'placed',
+      totalKobo: 24 * 34000 + 12 * 29500,
+      routingFeeKobo: null,
+    });
+    const again = await call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/restock-orders',
+      RESTOCK,
+      'restock-key-2',
+    );
+    expect(again.body.id).toBe('restock-1');
+    const inbox = await call(
+      mock,
+      'get',
+      '/v1/suppliers/sup-northern-star/restock-orders',
+      undefined,
+      'k',
+      DISTRIBUTOR,
+    );
+    expect(inbox.body.items).toHaveLength(1);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/restock-orders/restock-1/accept',
+          WINDOW,
+          'a0',
+        )
+      ).status,
+    ).toBe(403);
+    const past = { from: '2026-12-01T09:00:00Z', to: '2026-12-01T10:00:00Z' };
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/restock-orders/restock-1/accept',
+          past,
+          'a1',
+          DISTRIBUTOR,
+        )
+      ).status,
+    ).toBe(400);
+    const accepted = await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/accept',
+      WINDOW,
+      'a2',
+      DISTRIBUTOR,
+    );
+    expect(accepted.body).toMatchObject({
+      status: 'accepted',
+      deliveryWindow: { from: '2026-12-07T09:00:00.000Z' },
+    });
+    const short = {
+      lines: [
+        { productId: 'p-malt', receivedQuantity: 24 },
+        { productId: 'p-milk', receivedQuantity: 10 },
+      ],
+    };
+    const confirmed = await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/confirm-delivery',
+      short,
+      'd1',
+    );
+    const delivered = 24 * 34000 + 10 * 29500;
+    const fee = Math.floor((delivered * RESTOCK_ROUTING_FEE_BPS) / 10_000);
+    expect(confirmed.body).toMatchObject({
+      status: 'disputed',
+      deliveredKobo: delivered,
+      routingFeeKobo: fee,
+      supplierNetKobo: delivered - fee,
+    });
+    expect(await stockOf(mock, 'p-malt')).toBe(48 + 24);
+    expect(await stockOf(mock, 'p-milk')).toBe(6 + 10);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/restock-orders/restock-1/confirm-delivery',
+          short,
+          'd2',
+        )
+      ).status,
+    ).toBe(409);
+  });
+
+  it('marks a full delivery delivered and refuses bad confirmations', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await placeRestock(mock);
+    const full = {
+      lines: [
+        { productId: 'p-malt', receivedQuantity: 24 },
+        { productId: 'p-milk', receivedQuantity: 12 },
+      ],
+    };
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/restock-orders/restock-1/confirm-delivery',
+          full,
+          'f0',
+        )
+      ).status,
+    ).toBe(409);
+    await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/accept',
+      WINDOW,
+      'f1',
+      DISTRIBUTOR,
+    );
+    const over = {
+      lines: [
+        { productId: 'p-malt', receivedQuantity: 30 },
+        { productId: 'p-milk', receivedQuantity: 12 },
+      ],
+    };
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/restock-orders/restock-1/confirm-delivery',
+          over,
+          'f2',
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/restock-orders/restock-1/confirm-delivery',
+          { lines: [] },
+          'f3',
+        )
+      ).status,
+    ).toBe(400);
+    const done = await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/confirm-delivery',
+      full,
+      'f4',
+    );
+    expect(done.body.status).toBe('delivered');
+  });
+
+  it('enforces minimum quantities, the serving distributor and decline reasons', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const small = {
+      ...RESTOCK,
+      clientOrderId: 'phone-restock-0002',
+      lines: [{ productId: 'p-malt', quantity: 6 }],
+    };
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/stores/st-alhaji-musa/restock-orders',
+          small,
+          'm1',
+        )
+      ).body.error,
+    ).toBe('below_minimum');
+    const wrong = {
+      ...RESTOCK,
+      clientOrderId: 'phone-restock-0003',
+      lines: [{ productId: 'p-rice', quantity: 2 }],
+    };
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/stores/st-alhaji-musa/restock-orders',
+          wrong,
+          'm2',
+        )
+      ).status,
+    ).toBe(400);
+    await placeRestock(mock);
+    const declined = await call(
+      mock,
+      'post',
+      '/v1/restock-orders/restock-1/decline',
+      { reason: 'Truck down' },
+      'm3',
+      DISTRIBUTOR,
+    );
+    expect(declined.body).toMatchObject({
+      status: 'declined',
+      declineReason: 'Truck down',
+      routingFeeKobo: null,
+    });
+    const store = await call(
+      mock,
+      'get',
+      '/v1/stores/st-alhaji-musa/restock-orders?status=declined',
+    );
+    expect(store.body.items).toHaveLength(1);
+    expect(
+      (
+        await call(
+          mock,
+          'get',
+          '/v1/restock-orders/restock-1',
+          undefined,
+          'k',
+          SHOPPER,
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await call(
+          mock,
+          'get',
+          '/v1/suppliers/sup-arewa-foods/restock-orders',
+          undefined,
+          'k',
+          DISTRIBUTOR,
+        )
+      ).status,
+    ).toBe(403);
   });
 });
 
