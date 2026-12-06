@@ -37,6 +37,8 @@
     "time.yesterday": "",
     "help.whatsapp": "",
     "help.call": "",
-    "field.optional": ""
+    "field.optional": "",
+    "table.caption": "",
+    "language.choose": ""
   }
 }
