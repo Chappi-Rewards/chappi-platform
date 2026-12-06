@@ -1,0 +1,17 @@
+{
+  "name": "@chappi/contracts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "openapi-typescript openapi.json -o src/schema.d.ts",
+    "check": "openapi-typescript openapi.json -o src/schema.d.ts --check",
+    "mock": "tsc -p tsconfig.build.json && node -e \"require('node:fs').writeFileSync('dist/packages/config/package.json', '{\\\"type\\\":\\\"commonjs\\\"}')\" && node dist/packages/contracts/src/mock/server.js"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.17.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

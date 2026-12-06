@@ -1,0 +1,205 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Chappi platform API",
+    "version": "0.1.0",
+    "description": "One contract for every Chappi channel. Money is integer kobo, rates are basis points, IDs are time-ordered strings and times are ISO 8601 in UTC. Every write takes an Idempotency-Key header."
+  },
+  "servers": [{ "url": "/" }],
+  "tags": [
+    { "name": "Identity", "description": "Users, roles and preferences." },
+    { "name": "Offers and stock", "description": "Stores and each store's prices and stock." },
+    { "name": "Catalogue", "description": "The master product catalogue." }
+  ],
+  "paths": {
+    "/v1/me": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "getMe",
+        "summary": "The signed-in user",
+        "responses": {
+          "200": { "description": "The user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Me" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorised" }
+        }
+      }
+    },
+    "/v1/me/language": {
+      "put": {
+        "tags": ["Identity"],
+        "operationId": "setMyLanguage",
+        "summary": "Save the user's language so it follows them to any device",
+        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LanguageChoice" } } }
+        },
+        "responses": {
+          "200": { "description": "The updated user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Me" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorised" }
+        }
+      }
+    },
+    "/v1/stores/{storeId}": {
+      "get": {
+        "tags": ["Offers and stock"],
+        "operationId": "getStore",
+        "summary": "One store",
+        "parameters": [{ "$ref": "#/components/parameters/StoreId" }],
+        "responses": {
+          "200": { "description": "The store", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Store" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorised" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/stores/{storeId}/offers": {
+      "get": {
+        "tags": ["Offers and stock"],
+        "operationId": "listStoreOffers",
+        "summary": "A store's offers, newest confirmation first",
+        "parameters": [
+          { "$ref": "#/components/parameters/StoreId" },
+          { "name": "q", "in": "query", "required": false, "description": "Words in the product name or brand", "schema": { "type": "string", "maxLength": 100 } },
+          { "name": "includeHidden", "in": "query", "required": false, "description": "Include offers hidden because they were not confirmed in time", "schema": { "type": "boolean" } },
+          { "$ref": "#/components/parameters/Cursor" },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": { "description": "A page of offers", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OfferPage" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorised" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/catalogue/products": {
+      "get": {
+        "tags": ["Catalogue"],
+        "operationId": "searchProducts",
+        "summary": "Find products by barcode or words",
+        "parameters": [
+          { "name": "barcode", "in": "query", "required": false, "description": "A GTIN read from the pack", "schema": { "type": "string", "pattern": "^[0-9]{8,14}$" } },
+          { "name": "q", "in": "query", "required": false, "description": "Words in the product name or brand", "schema": { "type": "string", "maxLength": 100 } },
+          { "$ref": "#/components/parameters/Limit" }
+        ],
+        "responses": {
+          "200": { "description": "Matching products", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductList" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorised" }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "A unique key per intended change; repeating it returns the first result.",
+        "schema": { "type": "string", "minLength": 8, "maxLength": 200 }
+      },
+      "StoreId": { "name": "storeId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Id" } },
+      "Cursor": { "name": "cursor", "in": "query", "required": false, "description": "From the previous page's nextCursor", "schema": { "type": "string" } },
+      "Limit": { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 100 } }
+    },
+    "responses": {
+      "BadRequest": { "description": "The request is not valid", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Unauthorised": { "description": "Not signed in", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "NotFound": { "description": "No such record", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+    },
+    "schemas": {
+      "Id": { "type": "string", "minLength": 1, "maxLength": 64 },
+      "Kobo": { "type": "integer", "description": "Whole kobo. ₦1 is 100 kobo." },
+      "Timestamp": { "type": "string", "format": "date-time" },
+      "Error": {
+        "type": "object",
+        "required": ["error", "message"],
+        "properties": {
+          "error": { "type": "string", "description": "A stable code such as not_found" },
+          "message": { "type": "string", "description": "For logs; apps show their own translated text" }
+        }
+      },
+      "Role": {
+        "type": "string",
+        "enum": ["shopper", "merchant_owner", "merchant_staff", "field_agent", "distributor", "brand", "ops"]
+      },
+      "Me": {
+        "type": "object",
+        "required": ["id", "phone", "name", "roles", "language", "storeIds"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "phone": { "type": "string", "pattern": "^\\+234[0-9]{10}$" },
+          "name": { "type": "string" },
+          "roles": { "type": "array", "items": { "$ref": "#/components/schemas/Role" } },
+          "language": { "type": ["string", "null"], "description": "The chosen language pack code; null until the user chooses" },
+          "storeIds": { "type": "array", "items": { "$ref": "#/components/schemas/Id" } }
+        }
+      },
+      "LanguageChoice": {
+        "type": "object",
+        "required": ["language"],
+        "properties": { "language": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" } }
+      },
+      "City": { "type": "string", "enum": ["abuja", "kaduna", "kano"] },
+      "Store": {
+        "type": "object",
+        "required": ["id", "name", "type", "city", "area", "landmark", "location", "pointsRateBps", "plan"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "name": { "type": "string" },
+          "type": { "type": "string", "enum": ["independent", "chappi_store"] },
+          "city": { "$ref": "#/components/schemas/City" },
+          "area": { "type": "string" },
+          "landmark": { "type": "string", "description": "A pin note, since informal addresses have no street number" },
+          "location": {
+            "type": "object",
+            "required": ["lat", "lng"],
+            "properties": { "lat": { "type": "number" }, "lng": { "type": "number" } }
+          },
+          "pointsRateBps": { "type": "integer", "description": "Points the store gives, in basis points of the sale" },
+          "plan": { "type": "string", "enum": ["basic", "pro"] }
+        }
+      },
+      "Product": {
+        "type": "object",
+        "required": ["id", "gtin", "brand", "name", "size", "category", "photoUrl", "status"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Id" },
+          "gtin": { "type": ["string", "null"], "description": "Null for unbarcoded goods, which get a Chappi code" },
+          "brand": { "type": "string" },
+          "name": { "type": "string" },
+          "size": { "type": "string", "description": "As printed on the pack, such as 330 ml" },
+          "category": { "type": "string" },
+          "photoUrl": { "type": ["string", "null"] },
+          "status": { "type": "string", "enum": ["live", "in_review"] }
+        }
+      },
+      "ProductList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } } }
+      },
+      "Offer": {
+        "type": "object",
+        "required": ["storeId", "product", "priceKobo", "stock", "lastConfirmedAt", "hidden"],
+        "properties": {
+          "storeId": { "$ref": "#/components/schemas/Id" },
+          "product": { "$ref": "#/components/schemas/Product" },
+          "priceKobo": { "$ref": "#/components/schemas/Kobo" },
+          "stock": { "type": "integer", "minimum": 0 },
+          "lastConfirmedAt": { "$ref": "#/components/schemas/Timestamp" },
+          "hidden": { "type": "boolean", "description": "True once the offer goes unconfirmed past the limit" }
+        }
+      },
+      "OfferPage": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Offer" } },
+          "nextCursor": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}
