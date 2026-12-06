@@ -158,7 +158,7 @@ These rules are enforced in code, not left to judgement. A change to any of them
 
 - Customer funds, campaign wallets and points value sit with the CBN-licensed payment partner, ring-fenced.
 - Merchant-funded points are charged to the merchant at the time of the sale. Chappi funds points only for launch campaigns with a fixed budget.
-- Merchant sales are paid out the next working day. Campaign bonuses are paid weekly after the hold.
+- Merchant sales are paid out the next day, every day of the week. Campaign bonuses are paid weekly after the hold.
 
 **Managed supply switch-on.** Chappi Retail supplies a category in a city only when all four hold over three consecutive months of Chappi data:
 

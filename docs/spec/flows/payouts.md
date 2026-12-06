@@ -8,6 +8,6 @@ Each flow names the service that acts at each step. Every step that changes a re
 
 **8. Payouts and statements**
 
-1. Each working day, Ledger closes the previous day and calculates each merchant's payout: sales and collections, less fees within the cap, less credit repayments, plus released bonuses.
+1. Every day, weekends and public holidays included, Ledger closes the previous day and calculates each merchant's payout: sales and collections, less fees within the cap, less credit repayments, plus released bonuses.
 2. Payments sends the payout run to the partner; payout.settled confirms each transfer.
 3. Reporting publishes the daily statement in the app and the monthly statement with every fee itemised.

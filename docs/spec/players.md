@@ -20,7 +20,7 @@ Each player is defined by how they actually work, the functions the platform mus
 
 **Functions.** Open a shop in under an hour: verify phone and BVN-linked bank account through the payment partner, pick a shop type, load the starter list of 200 products and set prices. Add products by scanning barcodes or photographing unbarcoded goods. Set price and stock, mark items out of stock. Record sales at the till and show a sale QR for the shopper to scan, or enter the shopper's phone number when they do not have the app. See demand from shoppers' lists for the products they stock. Accept, prepare and hand over pickup and delivery orders. Take payment by transfer to the shop's dedicated account. Sell bills and airtime. Reorder stock from the partner distributor in one tap from a low-stock alert. Join brand campaigns and see bonuses earned. See customers, repeat rates and send points offers to lapsed customers. See a daily and monthly statement of sales, fees, bonuses and payouts. Add staff with limited roles. Apply for credit through the finance partner.
 
-**Satisfied when.** Payouts arrive the next working day without fail. Every fee is shown before it is charged and the monthly total stays within the 2.5% cap. The app works offline and syncs without losing a sale. Support answers on WhatsApp within 15 minutes during trading hours.
+**Satisfied when.** Payouts arrive the next day, every day of the week including weekends and public holidays, without fail. Every fee is shown before it is charged and the monthly total stays within the 2.5% cap. The app works offline and syncs without losing a sale. Support answers on WhatsApp within 15 minutes during trading hours.
 
 ### Cashier and shop staff
 
@@ -52,7 +52,7 @@ Each player is defined by how they actually work, the functions the platform mus
 
 **Functions.** List the catalogue products it supplies, with prices and areas served. Receive routed restock orders from merchants, accept or decline, and set a delivery window. Mark dispatch and delivery; delivery is confirmed by the merchant in the app. See demand by product and area to plan routes. Receive payment through the payment partner. See the 1% routing fee on each statement.
 
-**Satisfied when.** Orders arrive with a confirmed shop location and payment status. Payment for delivered orders lands within one working day. The routing fee is charged only on delivered orders.
+**Satisfied when.** Orders arrive with a confirmed shop location and payment status. Payment for delivered orders lands within one day, any day of the week. The routing fee is charged only on delivered orders.
 
 ### Chappi operations
 
