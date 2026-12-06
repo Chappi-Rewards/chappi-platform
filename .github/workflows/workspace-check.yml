@@ -74,3 +74,6 @@ jobs:
 
       - name: Boundary check
         run: pnpm boundaries
+
+      - name: Storybook build
+        run: pnpm storybook:build

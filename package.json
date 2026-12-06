@@ -14,7 +14,8 @@
     "test": "pnpm build:api && node --test tests/*.test.mjs && vitest run tests/gateway.test.ts tests/gateway.integration.test.ts tests/retry-policy.test.ts tests/events.integration.test.ts tests/lifecycle.test.ts tests/tracing.integration.test.ts tests/runtime.test.ts tests/telemetry.test.ts tests/interfaces.test.mts packages/ui/src/base.test.tsx packages/ui/src/data.test.tsx",
     "test:coverage": "pnpm build:api && vitest run tests/gateway.test.ts tests/gateway.integration.test.ts tests/retry-policy.test.ts tests/events.integration.test.ts tests/lifecycle.test.ts tests/tracing.integration.test.ts tests/runtime.test.ts tests/telemetry.test.ts --coverage --reporter=verbose",
     "build:api": "tsc --noEmit false --outDir dist",
-    "start:api": "node dist/apps/api/src/main.js"
+    "start:api": "node dist/apps/api/src/main.js",
+    "storybook:build": "pnpm --filter @chappi/ui storybook:build"
   },
   "dependencies": {
     "@nestjs/common": "11.2.12",

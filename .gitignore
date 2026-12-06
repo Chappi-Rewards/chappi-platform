@@ -20,3 +20,4 @@ infra/mtn/ansible/inventory/*.ini
 .env
 .env.*
 !.env.example
+storybook-static/

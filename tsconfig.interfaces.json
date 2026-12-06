@@ -11,6 +11,8 @@
     "packages/ui/src/**/*.mts",
     "packages/ui/src/**/*.ts",
     "packages/ui/src/**/*.tsx",
+    "packages/ui/.storybook/*.ts",
+    "packages/ui/.storybook/*.tsx",
     "packages/i18n/src/**/*.mts",
     "tests/interfaces.test.mts"
   ]
