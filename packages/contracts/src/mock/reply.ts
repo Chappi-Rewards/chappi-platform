@@ -3,7 +3,7 @@ import type { Seed } from './fixtures.js';
 
 export type S = components['schemas'];
 export type Reply = { status: number; body: unknown };
-export type User = 'merchant' | 'shopper' | 'distributor';
+export type User = 'merchant' | 'shopper' | 'distributor' | 'brand';
 export interface Context {
   params: Record<string, string>;
   query: URLSearchParams;

@@ -60,6 +60,8 @@ test('all launch parameters have the specified values and units', () => {
     GROWTH_CREDIT_MAX_KOBO: 500000000,
     GROWTH_CREDIT_MAX_TERM_MONTHS: 12,
     CREDIT_REPAYMENT_MAX_PAYOUT_BPS: 2000,
+    CAMPAIGN_HOLDOUT_BPS: 1000,
+    PLACEMENT_ATTRIBUTION_DAYS: 7,
   };
   for (const [key, value] of Object.entries(expected)) {
     assert.deepEqual(params[key], value, key);

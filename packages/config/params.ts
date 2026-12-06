@@ -9,6 +9,9 @@ export const CAMPAIGN_SETUP_FEE_KOBO = 25000000;
 export const VERIFIED_BUYER_FEE_KOBO = 8000;
 // docs/spec/params.md and docs/spec/model.md: Brand campaigns.
 export const MIN_REWARD_PER_BUYER_DAY_KOBO = 12000;
+// docs/spec/params.md: campaign holdout and placement attribution.
+export const CAMPAIGN_HOLDOUT_BPS = 1000;
+export const PLACEMENT_ATTRIBUTION_DAYS = 7;
 export const MERCHANT_POINTS_DEFAULT_BPS = 100;
 export const MERCHANT_POINTS_MIN_BPS = 50;
 export const MERCHANT_POINTS_MAX_BPS = 500;

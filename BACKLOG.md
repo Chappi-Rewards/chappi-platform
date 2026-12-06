@@ -5,4 +5,4 @@ Identity: store each user's chosen language on their profile, read by LanguagePr
 Params: add photo upload limits (longest edge in pixels, JPEG quality) to docs/spec/params.md and params.ts; mobile-core compressPhoto takes them (U00-3b).
 Mock API: hide a store's offers after MISSED_ORDER_CONFIRMATIONS_BEFORE_HIDE orders go unaccepted, until it counts stock (U00-4c).
 Params: the store's commission on bills and airtime it sells, from the aggregator agreement, so payouts can show it (U00-4f).
-Params: add the campaign holdout and placement attribution window from docs/spec/params.md to params.ts with tests, in the campaign task that uses them.
+Mock API: run the other seven campaign types (instant discount, bundle, trial, repeat purchase, sell-through target, stocking, display) as Campaigns builds them (U00-4h).

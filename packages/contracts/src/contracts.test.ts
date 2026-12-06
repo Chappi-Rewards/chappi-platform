@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   OFFER_CONFIRMATION_EXPIRY_DAYS,
   ONLINE_ORDER_COMMISSION_BPS,
+  CAMPAIGN_MIN_REWARDS_SHARE_BPS,
+  CAMPAIGN_SETUP_FEE_KOBO,
   CREDIT_REPAYMENT_MAX_PAYOUT_BPS,
   GROWTH_CREDIT_MAX_KOBO,
   GROWTH_CREDIT_MAX_MONTHS_OF_SALES,
@@ -11,6 +13,7 @@ import {
   ORDER_ACCEPTANCE_MINUTES,
   POINT_VALUE_KOBO,
   REWARDS_FEE_BPS,
+  VERIFIED_BUYER_FEE_KOBO,
   RESTOCK_ROUTING_FEE_BPS,
   SALE_QR_EXPIRY_MINUTES,
   TRANSACTION_PIN_LOCK_MINUTES,
@@ -37,6 +40,7 @@ type Mock = typeof fetch;
 const MERCHANT = 'mock-merchant';
 const SHOPPER = 'mock-shopper';
 const DISTRIBUTOR = 'mock-distributor';
+const BRAND = 'mock-brand';
 const SALE = {
   clientSaleId: 'phone-sale-0001',
   lines: [
@@ -110,6 +114,42 @@ const STOCK_CREDIT = {
   type: 'stock',
   product: 'non_interest',
   consentToShareSalesHistory: true,
+};
+const CAMPAIGN = {
+  clientCampaignId: 'brand-campaign-0001',
+  name: 'Sunrise Malt December push',
+  type: 'points_on_purchase',
+  productIds: ['p-malt'],
+  cities: ['abuja'],
+  startsOn: '2026-12-06',
+  endsOn: '2026-12-31',
+  shopperPointsPerUnit: 60,
+  merchantBonusPerUnitKobo: 2500,
+  budgetKobo: 200_000_000,
+};
+const draftCampaign = (mock: Mock) =>
+  call(mock, 'post', '/v1/campaigns', CAMPAIGN, 'campaign-key', BRAND);
+const certified = async (mock: Mock) => {
+  await draftCampaign(mock);
+  await call(
+    mock,
+    'post',
+    '/v1/campaigns/campaign-1/certificate',
+    { certificateNumber: 'FCCPC-2026-0412' },
+    'cert-key',
+    BRAND,
+  );
+};
+const launched = async (mock: Mock) => {
+  await certified(mock);
+  await call(
+    mock,
+    'post',
+    '/v1/campaigns/campaign-1/launch',
+    {},
+    'launch-key',
+    BRAND,
+  );
 };
 const makeSale = (mock: Mock) =>
   call(mock, 'post', '/v1/stores/st-alhaji-musa/sales', SALE);
@@ -273,6 +313,59 @@ const EXAMPLES: Record<
         'credit-setup',
       ),
   },
+  createCampaign: {
+    path: '/v1/campaigns',
+    body: CAMPAIGN,
+    token: BRAND,
+    status: 201,
+  },
+  listCampaigns: { path: '/v1/campaigns', token: BRAND, setup: draftCampaign },
+  getCampaign: {
+    path: '/v1/campaigns/campaign-1',
+    token: BRAND,
+    setup: draftCampaign,
+  },
+  addCampaignCertificate: {
+    path: '/v1/campaigns/campaign-1/certificate',
+    body: { certificateNumber: 'FCCPC-2026-0412' },
+    token: BRAND,
+    setup: draftCampaign,
+  },
+  launchCampaign: {
+    path: '/v1/campaigns/campaign-1/launch',
+    body: {},
+    token: BRAND,
+    setup: certified,
+  },
+  pauseCampaign: {
+    path: '/v1/campaigns/campaign-1/pause',
+    body: {},
+    token: BRAND,
+    setup: launched,
+  },
+  resumeCampaign: {
+    path: '/v1/campaigns/campaign-1/resume',
+    body: {},
+    token: BRAND,
+    setup: async (mock) => {
+      await launched(mock);
+      await call(
+        mock,
+        'post',
+        '/v1/campaigns/campaign-1/pause',
+        {},
+        'pause-key',
+        BRAND,
+      );
+    },
+  },
+  endCampaign: {
+    path: '/v1/campaigns/campaign-1/end',
+    body: {},
+    token: BRAND,
+    setup: launched,
+  },
+  getBrandWallet: { path: '/v1/brand/wallet', token: BRAND },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
 
@@ -1913,6 +2006,171 @@ describe('merchant credit', () => {
       'approved',
       'declined',
     ]);
+  });
+});
+
+describe('brand campaigns', () => {
+  const wallet = async (mock: Mock) =>
+    (await call(mock, 'get', '/v1/brand/wallet', undefined, 'k', BRAND)).body;
+  const act = (mock: Mock, action: string, key: string, body: unknown = {}) =>
+    call(mock, 'post', `/v1/campaigns/campaign-1/${action}`, body, key, BRAND);
+
+  it('forecasts matched stores and buyer-days and refuses rewards below the minimum', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const draft = await draftCampaign(mock);
+    const perBuyerDay = Math.floor(((60 * POINT_VALUE_KOBO + 2500) * 3) / 2);
+    expect(draft.body).toMatchObject({
+      status: 'draft',
+      setupFeeKobo: CAMPAIGN_SETUP_FEE_KOBO,
+      brandName: 'Sunrise Beverages',
+    });
+    expect(draft.body.forecast).toEqual({
+      matchedStores: 1,
+      expectedBuyerDays: Math.floor(
+        200_000_000 / (perBuyerDay + VERIFIED_BUYER_FEE_KOBO),
+      ),
+      rewardPerBuyerDayKobo: perBuyerDay,
+      rewardsShareBps: Math.floor(
+        (perBuyerDay * 10_000) / (perBuyerDay + VERIFIED_BUYER_FEE_KOBO),
+      ),
+    });
+    expect(draft.body.forecast.rewardsShareBps).toBeGreaterThanOrEqual(
+      CAMPAIGN_MIN_REWARDS_SHARE_BPS,
+    );
+    const low = {
+      ...CAMPAIGN,
+      clientCampaignId: 'brand-campaign-0002',
+      shopperPointsPerUnit: 40,
+      merchantBonusPerUnitKobo: 2000,
+    };
+    expect(
+      (await call(mock, 'post', '/v1/campaigns', low, 'c2', BRAND)).body.error,
+    ).toBe('rewards_too_low');
+    const other = {
+      ...CAMPAIGN,
+      clientCampaignId: 'brand-campaign-0003',
+      productIds: ['p-milk'],
+    };
+    expect(
+      (await call(mock, 'post', '/v1/campaigns', other, 'c3', BRAND)).body
+        .error,
+    ).toBe('unclaimed_product');
+    const past = {
+      ...CAMPAIGN,
+      clientCampaignId: 'brand-campaign-0004',
+      startsOn: '2026-12-01',
+    };
+    expect(
+      (await call(mock, 'post', '/v1/campaigns', past, 'c4', BRAND)).body.error,
+    ).toBe('invalid_dates');
+    expect(
+      (await call(mock, 'post', '/v1/campaigns', CAMPAIGN, 'c5')).status,
+    ).toBe(403);
+    expect(
+      (await call(mock, 'post', '/v1/campaigns', CAMPAIGN, 'c6', BRAND)).body
+        .id,
+    ).toBe('campaign-1');
+  });
+
+  it('needs the FCCPC certificate and a funded wallet before launch', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await draftCampaign(mock);
+    expect((await act(mock, 'launch', 'l0')).body.error).toBe(
+      'certificate_required',
+    );
+    expect(
+      (await act(mock, 'certificate', 'l1', { certificateNumber: '' })).status,
+    ).toBe(400);
+    await act(mock, 'certificate', 'l2', {
+      certificateNumber: 'FCCPC-2026-0412',
+    });
+    const live = await act(mock, 'launch', 'l3');
+    expect(live.body).toMatchObject({
+      status: 'live',
+      fccpcCertificate: 'FCCPC-2026-0412',
+    });
+    const w = await wallet(mock);
+    expect(w).toMatchObject({
+      balanceKobo: 637_040_000 - 200_000_000 - CAMPAIGN_SETUP_FEE_KOBO,
+      committedKobo: 200_000_000,
+    });
+    expect(w.accountNumber).toMatch(/^[0-9]{10}$/);
+    const big = {
+      ...CAMPAIGN,
+      clientCampaignId: 'brand-campaign-0005',
+      budgetKobo: 700_000_000,
+    };
+    await call(mock, 'post', '/v1/campaigns', big, 'l4', BRAND);
+    await call(
+      mock,
+      'post',
+      '/v1/campaigns/campaign-2/certificate',
+      { certificateNumber: 'FCCPC-2026-0413' },
+      'l5',
+      BRAND,
+    );
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/campaigns/campaign-2/launch',
+          {},
+          'l6',
+          BRAND,
+        )
+      ).body.error,
+    ).toBe('wallet_too_low');
+  });
+
+  it('pauses, resumes and ends, returning the unspent budget', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await launched(mock);
+    expect((await act(mock, 'resume', 'p0')).status).toBe(409);
+    expect((await act(mock, 'pause', 'p1')).body.status).toBe('paused');
+    expect((await act(mock, 'resume', 'p2')).body.status).toBe('live');
+    const ended = await act(mock, 'end', 'p3');
+    expect(ended.body).toMatchObject({
+      status: 'ended',
+      refundedKobo: 200_000_000,
+    });
+    expect(await wallet(mock)).toMatchObject({
+      balanceKobo: 637_040_000 - CAMPAIGN_SETUP_FEE_KOBO,
+      committedKobo: 0,
+    });
+    expect((await act(mock, 'pause', 'p4')).status).toBe(409);
+  });
+
+  it('starts a scheduled campaign on its first day and ends it after its last', async () => {
+    let now = NOW.getTime();
+    const mock = createMockFetch({ now: () => new Date(now) });
+    const later = { ...CAMPAIGN, startsOn: '2026-12-08', endsOn: '2026-12-10' };
+    await call(mock, 'post', '/v1/campaigns', later, 's1', BRAND);
+    await act(mock, 'certificate', 's2', {
+      certificateNumber: 'FCCPC-2026-0412',
+    });
+    expect((await act(mock, 'launch', 's3')).body.status).toBe('scheduled');
+    now += 2 * 86_400_000;
+    expect(
+      (
+        await call(
+          mock,
+          'get',
+          '/v1/campaigns/campaign-1',
+          undefined,
+          'k',
+          BRAND,
+        )
+      ).body.status,
+    ).toBe('live');
+    now += 3 * 86_400_000;
+    const done = (
+      await call(mock, 'get', '/v1/campaigns', undefined, 'k', BRAND)
+    ).body.items[0];
+    expect(done).toMatchObject({ status: 'ended', refundedKobo: 200_000_000 });
+    expect((await call(mock, 'get', '/v1/campaigns/campaign-1')).status).toBe(
+      404,
+    );
   });
 });
 

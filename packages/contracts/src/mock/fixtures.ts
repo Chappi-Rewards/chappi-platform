@@ -7,6 +7,7 @@ import {
   REWARDS_FEE_BPS,
 } from '../../../config/params.js';
 import type { components } from '../schema.js';
+import { sampleBrand, type BrandState } from './campaigns.js';
 import { sampleCredit, type CreditState } from './credit.js';
 
 type S = components['schemas'];
@@ -40,6 +41,9 @@ export interface Seed {
   heldBonuses: { amountKobo: number; releaseOn: string }[];
   billPurchases: { owner: string; purchase: S['BillPurchase'] }[];
   credit: CreditState;
+  brandUser: S['Me'];
+  brand: BrandState;
+  campaigns: S['Campaign'][];
   phoneCodes: Map<string, string>;
   stores: S['Store'][];
   products: S['Product'][];
@@ -400,6 +404,16 @@ export function seed(now: Date, partnerStore = false): Seed {
     lastMonth: lastMonthStatement(now),
     billPurchases: [],
     credit: sampleCredit(partnerStore),
+    brandUser: {
+      id: 'u-ngozi',
+      phone: '+2348030000004',
+      name: 'Ngozi Eze',
+      roles: ['brand'],
+      language: null,
+      storeIds: [],
+    },
+    brand: sampleBrand(),
+    campaigns: [],
     heldBonuses: [
       {
         amountKobo: 450000,
