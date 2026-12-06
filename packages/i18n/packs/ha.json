@@ -1,5 +1,9 @@
 {
-  "meta": { "code": "ha", "name": "Hausa", "locale": "ha-NG" },
+  "meta": {
+    "code": "ha",
+    "name": "Hausa",
+    "locale": "ha-NG"
+  },
   "strings": {
     "action.back": "",
     "action.cancel": "",
@@ -15,17 +19,24 @@
     "state.empty": "",
     "state.error": "",
     "state.offline": "",
-    "state.queued": { "one": "", "other": "" },
+    "state.queued": {
+      "one": "",
+      "other": ""
+    },
     "state.synced": "",
     "state.syncing": "",
     "settings.language": "",
     "settings.languageHint": "",
     "settings.languageChanged": "",
-    "points.count": { "one": "", "other": "" },
+    "points.count": {
+      "one": "",
+      "other": ""
+    },
     "money.due": "",
     "time.today": "",
     "time.yesterday": "",
     "help.whatsapp": "",
-    "help.call": ""
+    "help.call": "",
+    "field.optional": ""
   }
 }
