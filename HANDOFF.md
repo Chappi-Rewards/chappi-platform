@@ -1,21 +1,22 @@
 # Handoff
 
 ## What changed
-- U00-2c: Storybook for packages/ui, built in CI on every pull request (`pnpm storybook:build`).
-- One story per component showing ready, loading, empty, error and offline side by side, plus
-  pills and stickers, and a Language switch demo screen.
-- A toolbar language switcher with every installed pack and a Pseudo pack generated from English,
-  which exposes any word written outside a language pack.
-- Storybook loads Poppins and Lato; the dependencies are recorded in DECISIONS.md.
+- U00-3c: a mobile Storybook for packages/mobile-core, rendered through react-native-web in a
+  390 point phone frame and built in CI with the web one (`pnpm storybook:build`).
+- Stories show Button, Field, Card and StateView in all five states, a 500-row virtualised list,
+  every sync status, pills and stickers, and a language switch demo screen.
+- The mobile Storybook reuses the web preview: same language toolbar and Pseudo pack.
 
 ## Decisions
-- U00-2 split into U00-2a (#13), U00-2b (#14) and U00-2c (this PR), each within the size limit.
-- The Pseudo pack lives only in Storybook's preview; apps ship English and Hausa.
-- Storybook output (`storybook-static/`) is ignored by git; CI only checks that it builds.
+- U00-3 split into U00-3a (#16), U00-3b (#17) and U00-3c (this PR).
+- @storybook/react-native-web-vite is the React Native adapter of the approved Storybook.
+- Vite's path plugin logs parse warnings for the legacy chappi-app and chappi-business
+  tsconfig files; they do not affect the build and go when T02A moves those apps.
 
 ## Open issues
+- react-native-web (#16) awaits the owner's approval.
+- Image upload limits need values in packages/config/params.ts (BACKLOG).
 - Saving the language against the account needs an Identity profile field (BACKLOG).
-- U00-3 needs expo and react-native approved; U00-4 builds the mock API.
 
 ## Next task
-- Review U00-2c after U00-2b merges; then U00-3 mobile components.
+- Review U00-3c; then U00-4 contracts, fixtures and the mock server.

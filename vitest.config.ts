@@ -1,7 +1,16 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   esbuild: { jsx: 'automatic' },
+  resolve: {
+    // Mobile components are tested through react-native-web, as in Storybook.
+    alias: {
+      'react-native': fileURLToPath(
+        new URL('./packages/mobile-core/node_modules/react-native-web/dist/index.js', import.meta.url),
+      ),
+    },
+  },
   test: {
     coverage: {
       provider: 'v8',

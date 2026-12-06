@@ -1,0 +1,22 @@
+{
+  "name": "@chappi/mobile-core",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "storybook": "storybook dev -p 6007",
+    "storybook:build": "storybook build --quiet -o storybook-static"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-native": "0.88.1"
+  },
+  "devDependencies": {
+    "@storybook/react-native-web-vite": "11.0.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react-dom": "19.3.1",
+    "react-native-web": "0.21.4",
+    "storybook": "11.0.2",
+    "vite": "8.4.1"
+  }
+}
