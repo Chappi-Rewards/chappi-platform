@@ -22,10 +22,12 @@ const ROLE = {
 export function MeScreen({
   session,
   field,
+  onKit,
   onSignOut,
 }: {
   session: Session;
   field: Field;
+  onKit: () => void;
   onSignOut: () => void;
 }) {
   const t = useT();
@@ -80,6 +82,7 @@ export function MeScreen({
               })}
             />
           ) : null}
+          <Row title={t('field.me.kit')} onPress={onKit} />
           <Card title={t('field.bonus.title')}>
             <Row
               title={t('field.bonus.earned')}

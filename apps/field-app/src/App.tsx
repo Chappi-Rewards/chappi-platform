@@ -16,7 +16,20 @@ import {
 } from '../../../packages/mobile-core/src/index.js';
 import { Field, type PlanItem, type Prospect } from './field.js';
 import type { Device } from './device.js';
+import {
+  FieldWork,
+  type FieldAudit,
+  type FollowUp,
+  type KitRequest,
+} from './fieldwork.js';
 import { Onboard } from './onboarding.js';
+import { AuditDone, AuditForm, AuditsScreen } from './screens/Audits.js';
+import {
+  FollowUpSaved,
+  FollowUpsScreen,
+  ShopFollowUp,
+} from './screens/FollowUp.js';
+import { KitRequested, KitScreen } from './screens/Kit.js';
 import { MeScreen } from './screens/Me.js';
 import {
   KitAndTestSale,
@@ -38,29 +51,53 @@ export type Place =
   | 'onboard'
   | 'ownerSetup'
   | 'photoLocation'
-  | 'kit'
+  | 'onboardKit'
   | 'onboarded'
+  | 'followUps'
+  | 'shopFollowUp'
+  | 'followUpSaved'
+  | 'audits'
+  | 'audit'
+  | 'auditDone'
+  | 'kit'
+  | 'kitRequested'
   | 'me';
 
 const TABS: {
   place: Place;
-  key: 'field.tab.today' | 'field.tab.onboard' | 'field.tab.me';
+  key:
+    | 'field.tab.today'
+    | 'field.tab.onboard'
+    | 'field.tab.followUp'
+    | 'field.tab.audits'
+    | 'field.tab.me';
 }[] = [
   { place: 'today', key: 'field.tab.today' },
   { place: 'onboard', key: 'field.tab.onboard' },
+  { place: 'followUps', key: 'field.tab.followUp' },
+  { place: 'audits', key: 'field.tab.audits' },
   { place: 'me', key: 'field.tab.me' },
 ];
 
 // Where Back goes from each screen that is not a tab; the type makes every such screen name one.
-type Inner = Exclude<Place, 'signIn' | 'today' | 'onboard' | 'me'>;
+type Inner = Exclude<
+  Place,
+  'signIn' | 'today' | 'onboard' | 'followUps' | 'audits' | 'me'
+>;
 const PARENT: Record<Inner, Place> = {
   code: 'signIn',
   visit: 'today',
   notInterested: 'visit',
   ownerSetup: 'onboard',
   photoLocation: 'ownerSetup',
-  kit: 'photoLocation',
+  onboardKit: 'photoLocation',
   onboarded: 'today',
+  shopFollowUp: 'followUps',
+  followUpSaved: 'followUps',
+  audit: 'audits',
+  auditDone: 'audits',
+  kit: 'me',
+  kitRequested: 'me',
 };
 
 export interface AppConfig {
@@ -123,10 +160,31 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
     setPlace('onboard');
   };
 
-  const open = (item: PlanItem) => {
-    if (item.kind !== 'new_shop') return;
-    setProspectId(item.id);
-    setPlace('visit');
+  const work = useMemo(
+    () => new FieldWork(session.api, config.device, config.newId),
+    [session],
+  );
+  const [storeId, setStoreId] = useState('');
+  const [followUp, setFollowUp] = useState<FollowUp | null>(null);
+  const [audit, setAudit] = useState<FieldAudit | null>(null);
+  const [kitRequest, setKitRequest] = useState<KitRequest | null>(null);
+  const openFollowUp = (id: string) => {
+    setStoreId(id);
+    setPlace('shopFollowUp');
+  };
+  // Each plan item opens its own work: a visit, a follow-up or an audit.
+  const open = async (item: PlanItem) => {
+    if (item.kind === 'new_shop') {
+      setProspectId(item.id);
+      setPlace('visit');
+    } else if (item.kind === 'follow_up') openFollowUp(item.id);
+    else {
+      const found = (await work.audits())?.find((a) => a.id === item.id);
+      if (found) {
+        setAudit(found);
+        setPlace('audit');
+      }
+    }
   };
 
   const screen = (() => {
@@ -188,7 +246,10 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
         );
       case 'photoLocation':
         return (
-          <PhotoLocation onboard={onboard} onNext={() => setPlace('kit')} />
+          <PhotoLocation
+            onboard={onboard}
+            onNext={() => setPlace('onboardKit')}
+          />
         );
       case 'kit':
         return (
@@ -199,11 +260,69 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
         );
       case 'onboarded':
         return <Onboarded onboard={onboard} onNext={() => setPlace('today')} />;
+      case 'followUps':
+        return <FollowUpsScreen work={work} onOpen={openFollowUp} />;
+      case 'shopFollowUp':
+        return (
+          <ShopFollowUp
+            work={work}
+            storeId={storeId}
+            onSaved={(f) => {
+              setFollowUp(f);
+              setPlace('followUpSaved');
+            }}
+          />
+        );
+      case 'followUpSaved':
+        return (
+          <FollowUpSaved
+            followUp={followUp!}
+            onBack={() => setPlace('followUps')}
+          />
+        );
+      case 'audits':
+        return (
+          <AuditsScreen
+            work={work}
+            onOpen={(a) => {
+              setAudit(a);
+              setPlace('audit');
+            }}
+          />
+        );
+      case 'audit':
+        return (
+          <AuditForm
+            work={work}
+            audit={audit!}
+            onSubmitted={(a) => {
+              setAudit(a);
+              setPlace('auditDone');
+            }}
+          />
+        );
+      case 'auditDone':
+        return <AuditDone audit={audit!} onBack={() => setPlace('audits')} />;
+      case 'kit':
+        return (
+          <KitScreen
+            work={work}
+            onSent={(r) => {
+              setKitRequest(r);
+              setPlace('kitRequested');
+            }}
+          />
+        );
+      case 'kitRequested':
+        return (
+          <KitRequested request={kitRequest!} onBack={() => setPlace('me')} />
+        );
       case 'me':
         return (
           <MeScreen
             session={session}
             field={field}
+            onKit={() => setPlace('kit')}
             onSignOut={() => {
               session.signOut();
               setPlace('signIn');

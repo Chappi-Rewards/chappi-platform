@@ -122,6 +122,7 @@ export const SALE_SYNC_RETRY_SECONDS = 30;
 export const PHOTO_MAX_EDGE_PX = 1280;
 export const PHOTO_JPEG_QUALITY_PERCENT = 70;
 export const PHOTO_MAX_BYTES = 600000;
+export const AUDIT_MAX_PHOTOS = 10;
 export const SECURITY_EXTERNAL_TEST_INTERVAL_MONTHS = 6;
 
 // docs/spec/players.md and docs/spec/flows/in-store-sale.md: service targets.
