@@ -832,6 +832,25 @@
     "ops.audit.who": "",
     "ops.audit.action": "",
     "ops.audit.target": "",
-    "ops.audit.detail": ""
+    "ops.audit.detail": "",
+    "ops.nav.catalogue": "",
+    "ops.catalogue.title": "",
+    "ops.catalogue.body": "",
+    "ops.catalogue.product": "",
+    "ops.catalogue.category": "",
+    "ops.catalogue.from": "",
+    "ops.catalogue.sent": "",
+    "ops.catalogue.barcode": "",
+    "ops.catalogue.noBarcode": "",
+    "ops.catalogue.approve": "",
+    "ops.catalogue.sameAs": "",
+    "ops.catalogue.noMatch": "",
+    "ops.catalogue.mergeInto": "",
+    "ops.catalogue.reason": "",
+    "ops.catalogue.reasonHint": "",
+    "ops.catalogue.reject": "",
+    "ops.catalogue.approved": "",
+    "ops.catalogue.merged": "",
+    "ops.catalogue.rejected": ""
   }
 }

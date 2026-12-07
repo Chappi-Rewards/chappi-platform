@@ -832,6 +832,25 @@
     "ops.audit.who": "Who",
     "ops.audit.action": "Action",
     "ops.audit.target": "On",
-    "ops.audit.detail": "Detail"
+    "ops.audit.detail": "Detail",
+    "ops.nav.catalogue": "Catalogue",
+    "ops.catalogue.title": "Catalogue review",
+    "ops.catalogue.body": "Products shops added that the catalogue lacked. They earn points only once approved.",
+    "ops.catalogue.product": "Product",
+    "ops.catalogue.category": "Category",
+    "ops.catalogue.from": "From",
+    "ops.catalogue.sent": "Sent",
+    "ops.catalogue.barcode": "Barcode {gtin}",
+    "ops.catalogue.noBarcode": "No barcode; it gets a Chappi code",
+    "ops.catalogue.approve": "Approve as a new product",
+    "ops.catalogue.sameAs": "Or, if it is already in the catalogue, merge it:",
+    "ops.catalogue.noMatch": "No matching catalogue product found.",
+    "ops.catalogue.mergeInto": "Same as {product}",
+    "ops.catalogue.reason": "Reason, if rejecting",
+    "ops.catalogue.reasonHint": "The shop sees this.",
+    "ops.catalogue.reject": "Reject",
+    "ops.catalogue.approved": "{product} is live in the catalogue.",
+    "ops.catalogue.merged": "Merged into {product}.",
+    "ops.catalogue.rejected": "Rejected; the shop sees the reason."
   }
 }

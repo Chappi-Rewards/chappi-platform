@@ -3,6 +3,7 @@
 export const SECTIONS = [
   { href: '/merchants', key: 'ops.nav.merchants', needs: ['view_merchants'] },
   { href: '/shoppers', key: 'ops.nav.shoppers', needs: ['view_shoppers'] },
+  { href: '/catalogue', key: 'ops.nav.catalogue', needs: ['review_catalogue'] },
   {
     href: '/fraud',
     key: 'ops.nav.fraud',

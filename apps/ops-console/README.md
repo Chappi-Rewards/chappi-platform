@@ -15,7 +15,7 @@ Mock mode is the default: the whole API runs in the page with sample data.
 `NEXT_PUBLIC_API_MODE=live` and `NEXT_PUBLIC_API_URL` point it at a real API.
 `pnpm --filter @chappi/ops-console build` makes the production build.
 
-## What it does so far (U03-1 to U03-4)
+## What it does so far (U03-1 to U03-5)
 
 - Sign-in by phone code for people with an ops role; their roles' actions, read from the ops
   settings, decide which sections show.
@@ -24,6 +24,8 @@ Mock mode is the default: the whole API runs in the page with sample data.
   shop with a reason.
 - Shoppers: found by full phone number only; points history; open data requests completed with
   a note.
+- Catalogue: products shops added, waiting for review; approve as new, merge into a live
+  product with the same barcode or brand, or reject with a reason the shop sees.
 - Fraud: cases by status with their flags and the money held; a payout hold is placed at once
   with a reason; releasing it or clawing money back is asked for and then approved or rejected
   by a second person, never the one who asked. Every decision shows who asked and who approved.
@@ -36,7 +38,7 @@ Mock mode is the default: the whole API runs in the page with sample data.
 
 ## Code
 
-- `src/session.ts`, `src/support.ts`, `src/people.ts`, `src/fraud.ts`, `src/finance.ts` and `src/nav.ts` hold the logic, tested in
+- `src/session.ts`, `src/support.ts`, `src/people.ts`, `src/fraud.ts`, `src/finance.ts`, `src/catalogue.ts` and `src/nav.ts` hold the logic, tested in
   `src/ops.test.tsx` against the in-page API. Pages in `app/` are thin; screens are in `src/`.
 - The shared packages import TypeScript with .js and .mjs extensions; `next.config.mjs` maps
   those, and `mts-loader.cjs` compiles .mts, which Next's compiler reads as JavaScript.

@@ -10,6 +10,7 @@ import { SupportDesk, waitingMinutes } from './support.js';
 import { feeShareBps, People } from './people.js';
 import { FraudDesk, type FraudCase } from './fraud.js';
 import { Finance } from './finance.js';
+import { CatalogueReview } from './catalogue.js';
 
 let ids = 0;
 const newId = () => `test-key-${++ids}`;
@@ -47,6 +48,7 @@ describe('signing in to the console', () => {
     expect(sectionsFor((a) => session.can(a)).map((s) => s.href)).toEqual([
       '/merchants',
       '/shoppers',
+      '/catalogue',
       '/support',
     ]);
 
@@ -287,5 +289,54 @@ describe('payout runs and the audit log', () => {
 
     holder.token = 'mock-ops-finance';
     expect(await finance.auditLog()).toBeNull(); // the audit log is for admins
+  });
+});
+
+describe('catalogue review', () => {
+  it('approves a new product, merges a duplicate and rejects with a reason the shop sees', async () => {
+    const holder: { token: string | null } = { token: 'mock-merchant' };
+    const api = createApi({
+      mode: 'mock',
+      token: () => holder.token,
+      newKey: newId,
+    });
+    const submit = (name: string, gtin: string | null) =>
+      api.POST('/v1/catalogue/submissions', {
+        params: { header: { 'Idempotency-Key': newId() } },
+        body: {
+          clientSubmissionId: `sub-${newId()}`,
+          brand: 'Gari Gold',
+          name,
+          size: '1kg',
+          category: 'Grains',
+          gtin,
+        },
+      });
+    await submit('Yellow Garri', null);
+    await submit('White Garri', null);
+    await submit('Brown Garri', null);
+
+    holder.token = 'mock-ops-support';
+    const review = new CatalogueReview(api, newId);
+    const waiting = (await review.waiting())!.filter(
+      (s) => s.decision === 'waiting' && s.product.brand === 'Gari Gold',
+    );
+    expect(waiting).toHaveLength(3);
+    const [first, second, third] = waiting;
+    expect(await review.approve(first!.product.id)).toMatchObject({
+      status: 'live',
+    });
+    const matches = (await review.matches(second!))!;
+    expect(matches.some((m) => m.id === first!.product.id)).toBe(true);
+    expect(
+      await review.approve(second!.product.id, first!.product.id),
+    ).toMatchObject({ id: first!.product.id });
+    expect(await review.reject(third!.product.id, 'no')).toBe('too_short');
+    expect(
+      await review.reject(
+        third!.product.id,
+        'Photo and size do not match the pack.',
+      ),
+    ).toMatchObject({ decision: 'rejected' });
   });
 });
