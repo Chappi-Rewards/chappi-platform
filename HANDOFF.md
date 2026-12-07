@@ -1,25 +1,20 @@
 # Handoff
 
 ## What changed
-- U00-4l: the Ops console's merchants, shoppers and data requests in the contract and mock,
-  following the U03 prompt.
-- Merchants: search by name, owner or area and city; a profile with identity status, this
-  month's sales and fees against the cap, credit owed, cases and notes. Fraud and admin can
-  suspend a store, which stops its sales, and reinstate it.
-- Shoppers: find by phone; every points movement (opening balance, earned, brand points,
-  redeemed, bills) adds up to the balance.
-- Data requests: the shopper asks for access or deletion in the app; support completes it with
-  a note. Each completion is in the audit log.
+- U00-4m: catalogue review in the contract and mock, following the U03 prompt and the
+  Catalogue service.
+- A store adds a product the catalogue lacks (barcoded or not); it waits in review and the store
+  can already see it. A barcode already in the catalogue is refused.
+- Ops support or admin sees the queue, oldest first, with the store that sent each product; puts a
+  product live, merges it into an existing live product, or rejects it with a reason the store sees.
+  Each decision is in the audit log; deciding twice answers 409.
 
 ## Decisions
-- The slice came to about 1,000 lines, so catalogue review moves to U00-4m; support, field,
-  cities and settings become U00-4n.
-- The month figures used by the wallet and the merchant profile now come from one function.
-- What deletion removes, and the response period, follow the Nigeria Data Protection Act and
-  belong to Identity; the mock records the request and its completion.
+- Merging removes the duplicate, so the catalogue keeps one record per product.
+- A rejected product leaves the catalogue; the store can submit it again with the fix.
 
 ## Open issues
 - None new.
 
 ## Next task
-- Review U00-4l; then U00-4m catalogue review, and U00-4n support, field, cities and settings.
+- Review U00-4m after U00-4l (#35); then U00-4n support, field, cities and settings.

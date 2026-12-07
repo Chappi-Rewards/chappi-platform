@@ -197,6 +197,14 @@ const releaseRequested = async (mock: Mock) => {
     FRAUD,
   );
 };
+const NEW_PRODUCT = {
+  clientSubmissionId: 'store-product-0001',
+  brand: 'Mama Hadiza',
+  name: 'Kuli kuli',
+  size: 'Small bag',
+  category: 'Snacks',
+  gtin: null,
+};
 const deletionRequested = (mock: Mock) =>
   call(
     mock,
@@ -538,6 +546,25 @@ const EXAMPLES: Record<
     body: { note: 'Account and phone number deleted' },
     token: SUPPORT,
     setup: deletionRequested,
+  },
+  submitProduct: {
+    path: '/v1/catalogue/submissions',
+    body: NEW_PRODUCT,
+    status: 201,
+  },
+  listCatalogueSubmissions: {
+    path: '/v1/ops/catalogue/submissions',
+    token: SUPPORT,
+  },
+  approveCatalogueSubmission: {
+    path: '/v1/ops/catalogue/submissions/p-tomato/approve',
+    body: {},
+    token: SUPPORT,
+  },
+  rejectCatalogueSubmission: {
+    path: '/v1/ops/catalogue/submissions/p-tomato/reject',
+    body: { note: 'Add a photo of the basket' },
+    token: ADMIN,
   },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
@@ -3021,7 +3048,7 @@ describe('ops: fraud cases, payout runs and the audit log', () => {
   });
 });
 
-describe('ops: merchants, shoppers and data requests', () => {
+describe('ops: merchants, shoppers, data requests and catalogue review', () => {
   const ops = (mock: Mock, path: string, token = SUPPORT) =>
     call(mock, 'get', `/v1/ops/${path}`, undefined, 'k', token);
   const opsPost = (
@@ -3231,6 +3258,71 @@ describe('ops: merchants, shoppers and data requests', () => {
         )
       ).status,
     ).toBe(409);
+  });
+
+  it('reviews products a store adds: approve, merge or reject', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const added = await call(
+      mock,
+      'post',
+      '/v1/catalogue/submissions',
+      NEW_PRODUCT,
+      'c1',
+    );
+    expect(added.body).toMatchObject({
+      status: 'in_review',
+      name: 'Kuli kuli',
+      gtin: null,
+    });
+    const dupe = {
+      ...NEW_PRODUCT,
+      clientSubmissionId: 'store-product-0002',
+      gtin: '2000000000015',
+    };
+    expect(
+      (await call(mock, 'post', '/v1/catalogue/submissions', dupe, 'c2')).body
+        .error,
+    ).toBe('already_in_catalogue');
+    const queue = (await ops(mock, 'catalogue/submissions')).body.items;
+    expect(queue.map((q: { product: { id: string } }) => q.product.id)).toEqual(
+      ['p-tomato', added.body.id],
+    );
+    expect(queue[0]).toMatchObject({
+      storeName: 'Alhaji Musa Stores',
+      decision: 'waiting',
+    });
+    const live = await opsPost(
+      mock,
+      `catalogue/submissions/${added.body.id}/approve`,
+      {},
+      'c3',
+    );
+    expect(live.body.status).toBe('live');
+    const merged = await opsPost(
+      mock,
+      'catalogue/submissions/p-tomato/approve',
+      { mergeIntoProductId: 'p-milk' },
+      'c4',
+      ADMIN,
+    );
+    expect(merged.body.id).toBe('p-milk');
+    expect(
+      (await call(mock, 'get', '/v1/catalogue/products?q=tomatoes')).body.items,
+    ).toEqual([]);
+    expect(
+      (
+        await opsPost(
+          mock,
+          'catalogue/submissions/p-tomato/reject',
+          { note: 'late' },
+          'c5',
+        )
+      ).status,
+    ).toBe(409);
+    expect((await ops(mock, 'catalogue/submissions', FINANCE)).status).toBe(
+      403,
+    );
+    expect((await ops(mock, 'catalogue/submissions')).body.items).toEqual([]);
   });
 });
 

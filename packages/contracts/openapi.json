@@ -1542,6 +1542,89 @@
           "409": {"$ref": "#/components/responses/Conflict"}
         }
       }
+    },
+    "/v1/catalogue/submissions": {
+      "post": {
+        "tags": ["Catalogue"],
+        "operationId": "submitProduct",
+        "summary": "A store adds a product the catalogue lacks; it waits for review",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewProductSubmission"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "The product, in review",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Product"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/catalogue/submissions": {
+      "get": {
+        "tags": ["Catalogue"],
+        "operationId": "listCatalogueSubmissions",
+        "summary": "Products waiting for review, oldest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CatalogueSubmissionList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/catalogue/submissions/{productId}/approve": {
+      "post": {
+        "tags": ["Catalogue"],
+        "operationId": "approveCatalogueSubmission",
+        "summary": "Put the product live, or merge it into a matching catalogue product",
+        "parameters": [
+          {"name": "productId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SubmissionApproval"}}}
+        },
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Product"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/catalogue/submissions/{productId}/reject": {
+      "post": {
+        "tags": ["Catalogue"],
+        "operationId": "rejectCatalogueSubmission",
+        "summary": "Reject the product with a reason the store sees",
+        "parameters": [
+          {"name": "productId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsNote"}}}},
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CatalogueSubmission"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
     }
   },
   "components": {
@@ -2948,6 +3031,43 @@
         "type": "object",
         "required": ["items"],
         "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/DataRequest"}}}
+      },
+      "NewProductSubmission": {
+        "type": "object",
+        "required": ["clientSubmissionId", "brand", "name", "size", "category", "gtin"],
+        "properties": {
+          "clientSubmissionId": {"type": "string", "minLength": 8, "maxLength": 64},
+          "brand": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 2},
+          "size": {"type": "string", "minLength": 1},
+          "category": {"type": "string", "minLength": 2},
+          "gtin": {"type": ["string", "null"], "description": "Null for unbarcoded goods"},
+          "photoUrl": {"type": ["string", "null"]}
+        }
+      },
+      "CatalogueSubmission": {
+        "type": "object",
+        "required": ["product", "submittedBy", "storeName", "submittedAt", "decision", "reason", "mergedInto"],
+        "properties": {
+          "product": {"$ref": "#/components/schemas/Product"},
+          "submittedBy": {"$ref": "#/components/schemas/Id"},
+          "storeName": {"type": "string"},
+          "submittedAt": {"$ref": "#/components/schemas/Timestamp"},
+          "decision": {"type": "string", "enum": ["waiting", "approved", "merged", "rejected"]},
+          "reason": {"type": ["string", "null"]},
+          "mergedInto": {"type": ["string", "null"], "description": "The catalogue product it was merged into"}
+        }
+      },
+      "CatalogueSubmissionList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/CatalogueSubmission"}}}
+      },
+      "SubmissionApproval": {
+        "type": "object",
+        "properties": {
+          "mergeIntoProductId": {"type": "string", "description": "Set to merge into an existing product instead of adding a new one"}
+        }
       }
     }
   }

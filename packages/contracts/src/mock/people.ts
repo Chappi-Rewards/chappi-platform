@@ -47,7 +47,34 @@ export const SAMPLE_PROFILES: Record<string, StoreProfile> = {
   },
 };
 
+export interface Submission {
+  clientSubmissionId: string;
+  productId: string;
+  storeId: string;
+  submittedBy: string;
+  submittedAt: string;
+  decision: S['CatalogueSubmission']['decision'];
+  reason: string | null;
+  mergedInto: string | null;
+}
+
+export function sampleSubmissions(now: Date): Submission[] {
+  return [
+    {
+      clientSubmissionId: 'seed-tomato',
+      productId: 'p-tomato',
+      storeId: 'st-alhaji-musa',
+      submittedBy: 'u-alhaji-musa',
+      submittedAt: new Date(now.getTime() - 2 * 86_400_000).toISOString(),
+      decision: 'waiting',
+      reason: null,
+      mergedInto: null,
+    },
+  ];
+}
+
 const ALL: OpsRole[] = ['ops_support', 'ops_fraud', 'ops_finance', 'ops_admin'];
+const REVIEWERS: OpsRole[] = ['ops_support', 'ops_admin'];
 
 function merchantRow(ctx: Context, store: S['Store']): S['OpsMerchant'] {
   const p = ctx.state.storeProfiles[store.id];
@@ -100,6 +127,38 @@ function withStore(
 }
 
 const opsName = (ctx: Context) => ctx.state.opsUsers[ctx.user as OpsRole].name;
+
+function submissionView(
+  ctx: Context,
+  sub: Submission,
+  product: S['Product'],
+): S['CatalogueSubmission'] {
+  return {
+    product,
+    submittedBy: sub.submittedBy,
+    storeName: ctx.state.stores.find((s) => s.id === sub.storeId)!.name,
+    submittedAt: sub.submittedAt,
+    decision: sub.decision,
+    reason: sub.reason,
+    mergedInto: sub.mergedInto,
+  };
+}
+
+function waitingSubmission(
+  ctx: Context,
+): { sub: Submission; product: S['Product'] } | Reply {
+  const refused = allowed(ctx, REVIEWERS);
+  if (refused) return refused;
+  const sub = ctx.state.submissions.find(
+    (s) => s.productId === ctx.params.productId,
+  );
+  const product = ctx.state.products.find((p) => p.id === ctx.params.productId);
+  if (!sub) return error(404, 'not_found', 'No such submission');
+  if (sub.decision !== 'waiting')
+    return error(409, `submission_${sub.decision}`, `Already ${sub.decision}`);
+  if (!product) return error(404, 'not_found', 'No such product');
+  return { sub, product };
+}
 
 export const peopleHandlers: Record<string, Handler> = {
   listOpsMerchants: (ctx) => {
@@ -302,5 +361,135 @@ export const peopleHandlers: Record<string, Handler> = {
     request.note = text;
     audit(ctx, `data_request.${request.kind}`, request.id, text);
     return ok(request);
+  },
+
+  submitProduct: (ctx) => {
+    if (ctx.user !== 'merchant')
+      return error(403, 'forbidden', 'Only a store can add a product');
+    const input = ctx.body as S['NewProductSubmission'] | null;
+    const storeId = ctx.state.me.storeIds[0];
+    const existing = ctx.state.submissions.find(
+      (s) =>
+        s.clientSubmissionId === input?.clientSubmissionId &&
+        s.storeId === storeId,
+    );
+    if (existing)
+      return ok(
+        ctx.state.products.find((p) => p.id === existing.productId) ?? null,
+      );
+    if (
+      !input ||
+      !input.clientSubmissionId ||
+      !input.brand ||
+      !input.name ||
+      !input.size ||
+      !input.category
+    ) {
+      return error(
+        400,
+        'invalid_product',
+        'Give the brand, name, size and category',
+      );
+    }
+    if (input.gtin !== null && !/^[0-9]{8,14}$/.test(input.gtin ?? ''))
+      return error(400, 'invalid_barcode', 'Not a GTIN');
+    if (input.gtin && ctx.state.products.some((p) => p.gtin === input.gtin)) {
+      return error(
+        409,
+        'already_in_catalogue',
+        'This barcode is already in the catalogue',
+      );
+    }
+    const product: S['Product'] = {
+      id: `p-sub-${ctx.state.submissions.length + 1}`,
+      gtin: input.gtin,
+      brand: input.brand.trim(),
+      name: input.name.trim(),
+      size: input.size.trim(),
+      category: input.category.trim(),
+      photoUrl: input.photoUrl ?? null,
+      status: 'in_review',
+    };
+    ctx.state.products.push(product);
+    ctx.state.submissions.push({
+      clientSubmissionId: input.clientSubmissionId,
+      productId: product.id,
+      storeId,
+      submittedBy: ctx.state.me.id,
+      submittedAt: ctx.now.toISOString(),
+      decision: 'waiting',
+      reason: null,
+      mergedInto: null,
+    });
+    return ok(product, 201);
+  },
+
+  listCatalogueSubmissions: (ctx) => {
+    const refused = allowed(ctx, REVIEWERS);
+    if (refused) return refused;
+    const items = ctx.state.submissions
+      .filter((s) => s.decision === 'waiting')
+      .map((s) =>
+        submissionView(
+          ctx,
+          s,
+          ctx.state.products.find((p) => p.id === s.productId)!,
+        ),
+      );
+    return ok({ items });
+  },
+
+  approveCatalogueSubmission: (ctx) => {
+    const found = waitingSubmission(ctx);
+    if ('status' in found && 'body' in found) return found;
+    const { sub, product } = found as {
+      sub: Submission;
+      product: S['Product'];
+    };
+    const target = (ctx.body as S['SubmissionApproval'] | null)
+      ?.mergeIntoProductId;
+    if (target) {
+      const into = ctx.state.products.find(
+        (p) => p.id === target && p.status === 'live',
+      );
+      if (!into)
+        return error(
+          400,
+          'invalid_merge',
+          'Merge into a live catalogue product',
+        );
+      sub.decision = 'merged';
+      sub.mergedInto = into.id;
+      ctx.state.products = ctx.state.products.filter(
+        (p) => p.id !== product.id,
+      );
+      audit(ctx, 'catalogue.merge', product.id, `Merged into ${into.id}`);
+      return ok(into);
+    }
+    product.status = 'live';
+    sub.decision = 'approved';
+    audit(
+      ctx,
+      'catalogue.approve',
+      product.id,
+      `${product.brand} ${product.name}`,
+    );
+    return ok(product);
+  },
+
+  rejectCatalogueSubmission: (ctx) => {
+    const found = waitingSubmission(ctx);
+    if ('status' in found && 'body' in found) return found;
+    const { sub, product } = found as {
+      sub: Submission;
+      product: S['Product'];
+    };
+    const text = note(ctx);
+    if (!text) return error(400, 'note_required', 'Tell the store why');
+    sub.decision = 'rejected';
+    sub.reason = text;
+    ctx.state.products = ctx.state.products.filter((p) => p.id !== product.id);
+    audit(ctx, 'catalogue.reject', product.id, text);
+    return ok(submissionView(ctx, sub, product));
   },
 };
