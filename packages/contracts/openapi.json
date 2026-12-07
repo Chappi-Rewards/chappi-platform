@@ -2377,7 +2377,11 @@
           "name": { "type": "string" },
           "roles": { "type": "array", "items": { "$ref": "#/components/schemas/Role" } },
           "language": { "type": ["string", "null"], "description": "The chosen language pack code; null until the user chooses" },
-          "storeIds": { "type": "array", "items": { "$ref": "#/components/schemas/Id" } }
+          "storeIds": { "type": "array", "items": { "$ref": "#/components/schemas/Id" } },
+          "supplierId": {
+            "type": ["string", "null"],
+            "description": "The supplier a distributor user works for; absent or null for everyone else"
+          }
         }
       },
       "LanguageChoice": {

@@ -79,9 +79,12 @@ function userByPhone(state: Seed, phone: string): User | null {
 }
 
 // The shopper record also holds mock-only fields (points, PIN); only contract fields go out.
-function publicMe(shopper: S['Me']): S['Me'] {
-  const { id, phone, name, roles, language, storeIds } = shopper;
-  return { id, phone, name, roles, language, storeIds };
+// The public profile; a distributor's carries the supplier they work for.
+function publicMe(user: S['Me']): S['Me'] {
+  const { id, phone, name, roles, language, storeIds, supplierId } = user;
+  return supplierId
+    ? { id, phone, name, roles, language, storeIds, supplierId }
+    : { id, phone, name, roles, language, storeIds };
 }
 
 // One handler per operationId in openapi.json. A test fails if any operation lacks one.
