@@ -17,6 +17,7 @@ import {
   type OpsRole,
 } from './ops.js';
 import { sampleTickets, type Ticket } from './support.js';
+import { sampleField, type FieldState } from './field.js';
 import {
   SAMPLE_PROFILES,
   sampleSubmissions,
@@ -72,6 +73,7 @@ export interface Seed {
   dataRequests: S['DataRequest'][];
   submissions: Submission[];
   tickets: Ticket[];
+  field: FieldState;
   shopperOpenedAt: string;
   shopperOpeningPoints: number;
   phoneCodes: Map<string, string>;
@@ -457,6 +459,7 @@ export function seed(now: Date, partnerStore = false): Seed {
     dataRequests: [],
     submissions: sampleSubmissions(now),
     tickets: sampleTickets(now),
+    field: sampleField(now),
     shopperOpenedAt: new Date(now.getTime() - 30 * DAY_MS).toISOString(),
     shopperOpeningPoints: 2450,
     heldBonuses: [

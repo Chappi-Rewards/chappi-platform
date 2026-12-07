@@ -20,7 +20,8 @@
     {"name": "Campaigns", "description": "Brand campaigns, funded from the brand wallet."},
     {"name": "Fraud and risk", "description": "Flags, cases, holds and claw-backs."},
     {"name": "Support", "description": "Help requests from merchants, shoppers and distributors."},
-    {"name": "Settings", "description": "Launch parameters and ops roles, read-only."}
+    {"name": "Settings", "description": "Launch parameters and ops roles, read-only."},
+    {"name": "Field and cities", "description": "Field agents, hubs and kit, and city launches."}
   ],
   "paths": {
     "/v1/me": {
@@ -1765,6 +1766,141 @@
           "403": {"$ref": "#/components/responses/Forbidden"}
         }
       }
+    },
+    "/v1/ops/field": {
+      "get": {
+        "tags": ["Field and cities"],
+        "operationId": "getFieldSummary",
+        "summary": "This month's field work in a city: visits, onboarding, first sales and audits",
+        "parameters": [{"name": "city", "in": "query", "required": false, "schema": {"$ref": "#/components/schemas/City"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FieldSummary"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/field/agents/{agentId}": {
+      "get": {
+        "tags": ["Field and cities"],
+        "operationId": "getFieldAgent",
+        "summary": "One field agent's month",
+        "parameters": [{"name": "agentId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FieldAgent"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/ops/field/agents/{agentId}/ride-along": {
+      "post": {
+        "tags": ["Field and cities"],
+        "operationId": "assignRideAlong",
+        "summary": "Send the agent's supervisor out with them on a day",
+        "parameters": [
+          {"name": "agentId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RideAlongRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FieldAgent"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/field/hubs": {
+      "get": {
+        "tags": ["Field and cities"],
+        "operationId": "listFieldHubs",
+        "summary": "Hubs and the kit each holds; an item is low below its reorder level",
+        "parameters": [{"name": "city", "in": "query", "required": false, "schema": {"$ref": "#/components/schemas/City"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FieldHubList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/cities": {
+      "get": {
+        "tags": ["Field and cities"],
+        "operationId": "listCities",
+        "summary": "Every city, its launch month and how far its launch checklist has come",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CityList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/cities/{city}/checklist": {
+      "get": {
+        "tags": ["Field and cities"],
+        "operationId": "getCityChecklist",
+        "summary": "A city's launch checklist",
+        "parameters": [{"name": "city", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/City"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CityChecklist"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/cities/{city}/checklist/{itemId}/done": {
+      "post": {
+        "tags": ["Field and cities"],
+        "operationId": "completeChecklistItem",
+        "summary": "Mark a launch checklist item done; the distributor item needs the signed minimum",
+        "parameters": [
+          {"name": "city", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/City"}},
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {"$ref": "#/components/schemas/ChecklistItemId"}
+          },
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsNote"}}}},
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CityChecklist"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
     }
   },
   "components": {
@@ -3325,6 +3461,184 @@
                   "items": {"type": "string"},
                   "description": "Action codes; the console words them from the language pack"
                 }
+              }
+            }
+          }
+        }
+      },
+      "FieldAgentSummary": {
+        "type": "object",
+        "required": ["id", "name", "areas", "onboarded", "activatedBps", "auditsDone", "auditsDue"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "areas": {"type": "array", "items": {"type": "string"}},
+          "onboarded": {"type": "integer"},
+          "activatedBps": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Share of shops onboarded this month that have made their first verified sale"
+          },
+          "auditsDone": {"type": "integer"},
+          "auditsDue": {"type": "integer"}
+        }
+      },
+      "FieldSummary": {
+        "type": "object",
+        "required": [
+          "city",
+          "month",
+          "shopsVisited",
+          "onboarded",
+          "activated",
+          "activatedBps",
+          "auditsDone",
+          "auditsDue",
+          "agents"
+        ],
+        "properties": {
+          "city": {"$ref": "#/components/schemas/City"},
+          "month": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$"},
+          "shopsVisited": {"type": "integer"},
+          "onboarded": {"type": "integer"},
+          "activated": {"type": "integer", "description": "Shops onboarded this month with their first verified sale"},
+          "activatedBps": {"type": "integer", "minimum": 0, "maximum": 10000},
+          "auditsDone": {"type": "integer"},
+          "auditsDue": {"type": "integer", "description": "The random audits plus display checks assigned this month"},
+          "agents": {"type": "array", "items": {"$ref": "#/components/schemas/FieldAgentSummary"}}
+        }
+      },
+      "FieldAgent": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "city",
+          "areas",
+          "supervisorName",
+          "monthlyTarget",
+          "onboarded",
+          "activated",
+          "activatedBps",
+          "auditsDone",
+          "auditsDue",
+          "visitsToday",
+          "bonusEarnedKobo",
+          "rideAlong"
+        ],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "city": {"$ref": "#/components/schemas/City"},
+          "areas": {"type": "array", "items": {"type": "string"}},
+          "supervisorName": {"type": "string"},
+          "monthlyTarget": {"type": "integer", "description": "Shops to onboard this month, set by the field lead"},
+          "onboarded": {"type": "integer"},
+          "activated": {"type": "integer", "description": "Shops onboarded this month with their first verified sale"},
+          "activatedBps": {"type": "integer", "minimum": 0, "maximum": 10000},
+          "auditsDone": {"type": "integer"},
+          "auditsDue": {"type": "integer"},
+          "visitsToday": {"type": "integer"},
+          "bonusEarnedKobo": {
+            "$ref": "#/components/schemas/Kobo",
+            "description": "The shop activation bonus for each onboarded shop with a verified sale"
+          },
+          "rideAlong": {
+            "type": ["object", "null"],
+            "required": ["on", "supervisorName"],
+            "properties": {"on": {"type": "string", "format": "date"}, "supervisorName": {"type": "string"}}
+          }
+        }
+      },
+      "RideAlongRequest": {"type": "object", "required": ["on"], "properties": {"on": {"type": "string", "format": "date"}}},
+      "KitCount": {
+        "type": "object",
+        "required": ["qrStands", "shelfStrips", "doorStickers"],
+        "properties": {
+          "qrStands": {"type": "integer", "minimum": 0},
+          "shelfStrips": {"type": "integer", "minimum": 0},
+          "doorStickers": {"type": "integer", "minimum": 0}
+        }
+      },
+      "FieldHub": {
+        "type": "object",
+        "required": ["id", "name", "city", "stock", "reorderLevel", "low"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "city": {"$ref": "#/components/schemas/City"},
+          "stock": {"$ref": "#/components/schemas/KitCount"},
+          "reorderLevel": {"$ref": "#/components/schemas/KitCount"},
+          "low": {"type": "array", "items": {"type": "string", "enum": ["qrStands", "shelfStrips", "doorStickers"]}}
+        }
+      },
+      "FieldHubList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/FieldHub"}}}
+      },
+      "ChecklistItemId": {
+        "type": "string",
+        "enum": [
+          "city_manager_hired",
+          "hub_signed",
+          "distributors_signed",
+          "field_team_trained",
+          "kit_printed",
+          "language_packs_checked",
+          "launch_campaign_lined_up",
+          "support_hours_cover_city",
+          "intercity_security_protocol",
+          "launch_budget_released"
+        ]
+      },
+      "CityLaunch": {
+        "type": "object",
+        "required": [
+          "city",
+          "launchMonth",
+          "status",
+          "distributorsSigned",
+          "distributorsRequired",
+          "hubs",
+          "teamStatus",
+          "checklistDone",
+          "checklistTotal"
+        ],
+        "properties": {
+          "city": {"$ref": "#/components/schemas/City"},
+          "launchMonth": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$"},
+          "status": {"type": "string", "enum": ["preparing", "live"]},
+          "distributorsSigned": {"type": "integer"},
+          "distributorsRequired": {"type": "integer"},
+          "hubs": {"type": "array", "items": {"type": "string"}},
+          "teamStatus": {"type": "string", "enum": ["recruiting", "hired"]},
+          "checklistDone": {"type": "integer"},
+          "checklistTotal": {"type": "integer"}
+        }
+      },
+      "CityList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/CityLaunch"}}}
+      },
+      "CityChecklist": {
+        "type": "object",
+        "required": ["city", "items"],
+        "properties": {
+          "city": {"$ref": "#/components/schemas/City"},
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "done", "doneAt", "doneBy", "note"],
+              "properties": {
+                "id": {"$ref": "#/components/schemas/ChecklistItemId"},
+                "done": {"type": "boolean"},
+                "doneAt": {"type": ["string", "null"], "format": "date-time"},
+                "doneBy": {"type": ["string", "null"]},
+                "note": {"type": ["string", "null"]}
               }
             }
           }

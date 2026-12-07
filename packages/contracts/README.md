@@ -111,6 +111,11 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   writing again reopens a resolved ticket.
 - Settings: `GET /v1/ops/settings` lists every parameter in `params.ts`, read-only, and each ops
   role with its people and the actions the mock lets it take.
+- Field and cities: `GET /v1/ops/field?city=` (the month's visits, onboarding, first verified sales
+  and audits, by agent), `GET /v1/ops/field/agents/{agentId}` with its activation bonus and
+  `/ride-along` (field lead, from today on); `GET /v1/ops/field/hubs` (kit below its reorder level
+  is flagged); `GET /v1/ops/cities` and `/{city}/checklist`, with `/{itemId}/done` (field lead,
+  audited). The distributor item needs `CITY_LAUNCH_MIN_DISTRIBUTORS` signed, and the hub item a hub.
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after

@@ -3,6 +3,7 @@ import {
   OFFER_CONFIRMATION_EXPIRY_DAYS,
   ONLINE_ORDER_COMMISSION_BPS,
   CAMPAIGN_HOLDOUT_BPS,
+  CITY_LAUNCH_MIN_DISTRIBUTORS,
   CAMPAIGN_MIN_REWARDS_SHARE_BPS,
   CAMPAIGN_SETUP_FEE_KOBO,
   CREDIT_REPAYMENT_MAX_PAYOUT_BPS,
@@ -586,6 +587,21 @@ const EXAMPLES: Record<
     token: SUPPORT,
   },
   getOpsSettings: { path: '/v1/ops/settings', token: SUPPORT },
+  getFieldSummary: { path: '/v1/ops/field?city=abuja', token: ADMIN },
+  getFieldAgent: { path: '/v1/ops/field/agents/fa-sani', token: ADMIN },
+  assignRideAlong: {
+    path: '/v1/ops/field/agents/fa-sani/ride-along',
+    body: { on: '2026-12-08' },
+    token: ADMIN,
+  },
+  listFieldHubs: { path: '/v1/ops/field/hubs?city=abuja', token: ADMIN },
+  listCities: { path: '/v1/ops/cities', token: ADMIN },
+  getCityChecklist: { path: '/v1/ops/cities/kaduna/checklist', token: ADMIN },
+  completeChecklistItem: {
+    path: '/v1/ops/cities/kaduna/checklist/launch_budget_released/done',
+    body: { note: 'Budget approved by the board' },
+    token: ADMIN,
+  },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
 
@@ -3542,6 +3558,172 @@ describe('ops: support inbox and settings', () => {
     expect(support.canDo).toContain('answer_support');
     expect(support.canDo).not.toContain('approve_payout_runs');
     expect((await get(mock, '/v1/ops/settings', MERCHANT)).status).toBe(403);
+  });
+});
+
+describe('ops: field operations and city launches', () => {
+  const get = (mock: Mock, path: string, token = ADMIN) =>
+    call(mock, 'get', `/v1/ops/${path}`, undefined, 'k', token);
+  const post = (
+    mock: Mock,
+    path: string,
+    body: unknown,
+    key: string,
+    token = ADMIN,
+  ) => call(mock, 'post', `/v1/ops/${path}`, body, key, token);
+
+  it('adds up each agent into the city month, with first sales and audits', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const month = (await get(mock, 'field?city=abuja')).body;
+    expect(month).toMatchObject({
+      month: '2026-12',
+      onboarded: 115,
+      activated: 88,
+      activatedBps: 7652,
+      auditsDone: 24,
+      auditsDue: 32,
+    });
+    expect(month.agents.map((a: { name: string }) => a.name)).toContain(
+      'Sani Musa',
+    );
+    expect((await get(mock, 'field?city=kano')).body).toMatchObject({
+      onboarded: 0,
+      activatedBps: 0,
+    });
+    expect((await get(mock, 'field?city=lagos')).status).toBe(400);
+    expect((await get(mock, 'field', MERCHANT)).status).toBe(403);
+    const sani = (await get(mock, 'field/agents/fa-sani', SUPPORT)).body;
+    expect(sani).toMatchObject({
+      onboarded: 17,
+      monthlyTarget: 40,
+      activatedBps: 5294,
+      bonusEarnedKobo: 9 * SHOP_ACTIVATION_BONUS_KOBO,
+      supervisorName: 'Halima Danjuma',
+      rideAlong: null,
+    });
+    expect((await get(mock, 'field/agents/fa-nobody')).status).toBe(404);
+  });
+
+  it('lets the field lead send a supervisor on a ride-along, from today on', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const path = 'field/agents/fa-sani/ride-along';
+    expect(
+      (await post(mock, path, { on: '2026-12-08' }, 'ra1', SUPPORT)).status,
+    ).toBe(403);
+    expect((await post(mock, path, { on: '2026-12-05' }, 'ra2')).status).toBe(
+      400,
+    );
+    expect((await post(mock, path, { on: 'tomorrow' }, 'ra3')).status).toBe(
+      400,
+    );
+    const set = await post(mock, path, { on: '2026-12-06' }, 'ra4');
+    expect(set.body.rideAlong).toEqual({
+      on: '2026-12-06',
+      supervisorName: 'Halima Danjuma',
+    });
+    expect((await get(mock, 'audit-log')).body.items[0]).toMatchObject({
+      action: 'field.ride_along',
+      target: 'fa-sani',
+    });
+  });
+
+  it('flags hub kit below its reorder level', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const hubs = (await get(mock, 'field/hubs?city=abuja')).body.items;
+    expect(
+      hubs.map((h: { name: string; low: string[] }) => [h.name, h.low]),
+    ).toEqual([
+      ['Nyanya hub', []],
+      ['Kubwa hub', ['doorStickers']],
+    ]);
+    expect((await get(mock, 'field/hubs')).body.items).toHaveLength(3);
+  });
+
+  it('tracks each launch checklist and holds a city to the distributor minimum', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const cities = (await get(mock, 'cities', FINANCE)).body.items;
+    expect(cities).toEqual([
+      expect.objectContaining({
+        city: 'abuja',
+        status: 'live',
+        checklistDone: 10,
+        hubs: ['Nyanya hub', 'Kubwa hub'],
+      }),
+      expect.objectContaining({
+        city: 'kaduna',
+        distributorsSigned: 1,
+        distributorsRequired: CITY_LAUNCH_MIN_DISTRIBUTORS,
+        checklistDone: 6,
+        teamStatus: 'recruiting',
+      }),
+      expect.objectContaining({ city: 'kano', checklistDone: 5, hubs: [] }),
+    ]);
+    const note = { note: 'Signed with Arewa Foods' };
+    const tooFew = await post(
+      mock,
+      'cities/kaduna/checklist/distributors_signed/done',
+      note,
+      'c1',
+    );
+    expect(tooFew.body.error).toBe('launch_condition_unmet');
+    expect(
+      (await post(mock, 'cities/kano/checklist/hub_signed/done', note, 'c2'))
+        .body.error,
+    ).toBe('no_hub');
+    expect(
+      (
+        await post(
+          mock,
+          'cities/kaduna/checklist/field_team_trained/done',
+          note,
+          'c3',
+          SUPPORT,
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await post(
+          mock,
+          'cities/kaduna/checklist/field_team_trained/done',
+          { note: 'x' },
+          'c4',
+        )
+      ).status,
+    ).toBe(400);
+    const done = await post(
+      mock,
+      'cities/kaduna/checklist/field_team_trained/done',
+      { note: 'Four agents trained in Kawo' },
+      'c5',
+    );
+    expect(
+      done.body.items.find(
+        (i: { id: string }) => i.id === 'field_team_trained',
+      ),
+    ).toMatchObject({
+      done: true,
+      doneBy: 'Kabiru Danjuma',
+    });
+    expect(
+      (
+        await post(
+          mock,
+          'cities/kaduna/checklist/field_team_trained/done',
+          { note: 'Again here' },
+          'c6',
+        )
+      ).status,
+    ).toBe(409);
+    expect((await get(mock, 'cities')).body.items[1]).toMatchObject({
+      checklistDone: 7,
+      teamStatus: 'hired',
+    });
+    expect((await get(mock, 'cities/lagos/checklist')).status).toBe(404);
+    expect(
+      (await post(mock, 'cities/kaduna/checklist/nothing/done', note, 'c7'))
+        .status,
+    ).toBe(404);
   });
 });
 

@@ -67,6 +67,7 @@ test('all launch parameters have the specified values and units', () => {
     CAMPAIGN_HOLDOUT_BPS: 1000,
     PLACEMENT_ATTRIBUTION_DAYS: 7,
     SHOP_ACTIVATION_BONUS_KOBO: 500000,
+    CITY_LAUNCH_MIN_DISTRIBUTORS: 2,
   };
   for (const [key, value] of Object.entries(expected)) {
     assert.deepEqual(params[key], value, key);
