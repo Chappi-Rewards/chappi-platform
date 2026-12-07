@@ -1,20 +1,26 @@
 # Handoff
 
 ## What changed
-- U01-1a: what the merchant app needs from the contract before its first screens.
-- Sign-in for every app by phone and SMS code: POST /v1/auth/codes (registered phones only) and
-  POST /v1/auth/sessions, which returns a bearer token and the user. Both work before signing in.
-  In the mock every code is 246810 and the token is that user's mock token.
-- A sale may say how the customer paid (paymentMethod: cash, POS or transfer). It is information
-  for the shop's books; money taken this way is not in the shop's payout.
-- Type check and lint now cover apps/merchant-app, with Expo's CommonJS Metro and Babel config
-  files allowed to use require.
+- U01-1b: the merchant app shell and the till, in apps/merchant-app (Expo SDK 58, React Native
+  0.88.1, Android first), running against the in-app mock API. Its README says how to run it in
+  Expo Go.
+- Screens: sign-in and code, Home (today's sales, points, next payout, orders waiting), Till (pick
+  products within stock, how the customer paid, record), the sale QR with its countdown and an
+  SMS-code path for customers without the app, and Sale done.
+- Logic lives in session.ts and till.ts, tested against the in-app API; every on-screen word is
+  in the language packs (merchant.* keys, Hausa empty until translated).
+- The Android bundle builds (expo export): Metro resolves the shared packages' .js imports to
+  their TypeScript sources, and Babel compiles .mts. A JSON structuredClone covers Hermes.
 
 ## Decisions
-- U01-1 was split to stay within 25 files: this contract part, then the app shell and till (U01-1b).
+- The shopper scans the sale QR (project owner); designs to follow (BACKLOG.md).
+- Navigation is a small in-app state machine rather than a router package, to keep the
+  dependency list to the Expo SDK; tabs show only screens that exist.
+- The session lives in memory for now; the shop PIN and staff PINs need Identity routes.
 
 ## Open issues
-- Hosting: confirm Nobus managed PostgreSQL failover, Lagos-only backups and PostGIS (BACKLOG.md).
+- Not yet run on a physical phone by the project owner; please try it in Expo Go.
 
 ## Next task
-- U01-1b: the merchant app shell, sign-in, Home and the till.
+- U01-2: products and offers (search, add, price and stock, catalogue submission), online
+  orders (accept, ready, item out, decline, handover) and the Orders tab.

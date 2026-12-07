@@ -13,3 +13,7 @@ Ops console: points adjustments by support within a limit set in params.ts ("adj
 Ops console: the field activation target ("Target 80%" in the Field design) needs a value in the operating model and params.ts before U00-4o shows it (U00-4n).
 T01-2: rebuild infra/mtn as infra/nobus (Nobus Kubernetes Engine, managed PostgreSQL, object storage, Redis container) and point the GitHub Actions deploy at it; Nobus API credentials go in GitHub Actions secrets, never in code or chat.
 Hosting: confirm on the Nobus account that managed PostgreSQL fails over automatically and keeps every backup in the Lagos availability zone.
+Designs: change the merchant New sale, Scan customer and Redeem screens and the shopper My QR tab to the sale QR the shopper scans (DECISIONS.md, Till); fix the Help answer "Every working night" to every night.
+Merchant app: keep the session across restarts with expo-secure-store, and add the shop PIN and staff PINs (needs Identity routes).
+Merchant app: payments collected through Chappi (a transfer account per sale, Chappi QR, linked POS) need Payments routes; U01 records cash, POS and transfer as information only.
+Language packs: Hausa for the merchant.* keys, from a native speaker.

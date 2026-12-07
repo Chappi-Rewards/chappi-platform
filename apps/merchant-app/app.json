@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Chappi for Business",
+    "slug": "chappi-merchant",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": { "package": "store.chappi.merchant" },
+    "ios": { "bundleIdentifier": "store.chappi.merchant" },
+    "extra": { "apiMode": "mock" }
+  }
+}
