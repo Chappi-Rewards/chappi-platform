@@ -23,3 +23,4 @@ Restock: pay a distributor now from the Chappi shop account (design MRestockPay)
 Restock: a photo of short or damaged goods on the delivery problem screen needs an upload route.
 Wallet: download a monthly statement as PDF and share it with a bank (design MStatement) needs a statement document route.
 Wallet: name the finance partner in the credit screens once it is a parameter or partner setting.
+Merchant app: staff and staff PINs (designs MStaff, MStaffAdd, MPin) need Identity routes for staff members and their permissions.

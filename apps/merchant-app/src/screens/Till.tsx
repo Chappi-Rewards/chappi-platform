@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { formatCount, formatNaira } from '../../../../packages/i18n/src/format.mjs';
+import {
+  formatCount,
+  formatNaira,
+} from '../../../../packages/i18n/src/format.mjs';
 import {
   Button,
   Field,
@@ -22,7 +25,15 @@ export const METHOD_KEY = {
   transfer: 'merchant.pay.transfer',
 } as const;
 
-export function TillScreen({ till, onRecorded }: { till: Till; onRecorded: () => void }) {
+export function TillScreen({
+  till,
+  onRecorded,
+  onOffline,
+}: {
+  till: Till;
+  onRecorded: () => void;
+  onOffline: () => void;
+}) {
   const t = useT();
   const [search, setSearch] = useState('');
   const [offers, setOffers] = useState<Offer[] | null>(null);
@@ -46,7 +57,8 @@ export function TillScreen({ till, onRecorded }: { till: Till; onRecorded: () =>
     setBusy(true);
     const sale = await till.record();
     setBusy(false);
-    if (sale) onRecorded();
+    if (sale === 'offline') onOffline();
+    else if (sale) onRecorded();
     else setFailed(true);
   };
 
@@ -57,7 +69,10 @@ export function TillScreen({ till, onRecorded }: { till: Till; onRecorded: () =>
         till.items > 0 ? (
           <>
             <Text style={styles.total}>
-              {t('merchant.till.total', { count: till.items, amount: formatNaira(till.totalKobo) })}
+              {t('merchant.till.total', {
+                count: till.items,
+                amount: formatNaira(till.totalKobo),
+              })}
             </Text>
             <Text style={styles.label}>{t('merchant.till.paidBy')}</Text>
             <View style={styles.methods} accessibilityRole="radiogroup">
@@ -70,14 +85,19 @@ export function TillScreen({ till, onRecorded }: { till: Till; onRecorded: () =>
                     till.paymentMethod = m;
                     changed();
                   }}
-                  style={[styles.method, till.paymentMethod === m && styles.methodOn]}
+                  style={[
+                    styles.method,
+                    till.paymentMethod === m && styles.methodOn,
+                  ]}
                 >
                   <Text style={styles.methodText}>{t(METHOD_KEY[m])}</Text>
                 </Pressable>
               ))}
             </View>
             <Button
-              label={t('merchant.till.record', { amount: formatNaira(till.totalKobo) })}
+              label={t('merchant.till.record', {
+                amount: formatNaira(till.totalKobo),
+              })}
               onPress={record}
               status={busy ? 'loading' : 'ready'}
               fullWidth
@@ -88,15 +108,24 @@ export function TillScreen({ till, onRecorded }: { till: Till; onRecorded: () =>
         )
       }
     >
-      <Field label={t('merchant.till.search')} value={search} onChange={setSearch} />
+      <Field
+        label={t('merchant.till.search')}
+        value={search}
+        onChange={setSearch}
+      />
       {!offers ? (
-        <StateView status={failed ? 'error' : 'loading'} onRetry={() => load(search)} />
+        <StateView
+          status={failed ? 'error' : 'loading'}
+          onRetry={() => load(search)}
+        />
       ) : offers.length === 0 ? (
         <StateView status="empty" />
       ) : (
         offers.map((offer) => {
           const name = `${offer.product.name} ${offer.product.size}`;
-          const inCart = till.lines.find((l) => l.offer.product.id === offer.product.id)?.quantity ?? 0;
+          const inCart =
+            till.lines.find((l) => l.offer.product.id === offer.product.id)
+              ?.quantity ?? 0;
           return (
             <View key={offer.product.id} style={styles.row}>
               <Pressable
@@ -110,13 +139,18 @@ export function TillScreen({ till, onRecorded }: { till: Till; onRecorded: () =>
               >
                 <Text style={styles.name}>{name}</Text>
                 <Text style={styles.label}>
-                  {t('merchant.till.priceStock', { price: formatNaira(offer.priceKobo), count: offer.stock })}
+                  {t('merchant.till.priceStock', {
+                    price: formatNaira(offer.priceKobo),
+                    count: offer.stock,
+                  })}
                 </Text>
               </Pressable>
               {inCart > 0 ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={t('merchant.till.removeOne', { product: name })}
+                  accessibilityLabel={t('merchant.till.removeOne', {
+                    product: name,
+                  })}
                   onPress={() => {
                     till.remove(offer.product.id);
                     changed();
@@ -135,7 +169,13 @@ export function TillScreen({ till, onRecorded }: { till: Till; onRecorded: () =>
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3], borderBottomWidth: 1, borderBottomColor: color.line },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    borderBottomWidth: 1,
+    borderBottomColor: color.line,
+  },
   product: { flex: 1, minHeight: touchTargetMin, paddingVertical: space[2] },
   name: { ...textStyle('body-strong'), color: color.ink },
   label: { ...textStyle('small'), color: color.muted },

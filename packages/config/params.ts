@@ -118,6 +118,7 @@ export const BACKUP_RESTORE_MAX_HOURS = 1;
 export const VERIFIED_SALES_PEAK_PER_SECOND = 50;
 export const PRIVACY_AGGREGATE_MIN_SHOPPERS = 20;
 export const OFFLINE_UNSYNCED_SALES_MAX_DAYS = 7;
+export const SALE_SYNC_RETRY_SECONDS = 30;
 export const SECURITY_EXTERNAL_TEST_INTERVAL_MONTHS = 6;
 
 // docs/spec/players.md and docs/spec/flows/in-store-sale.md: service targets.

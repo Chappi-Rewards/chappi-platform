@@ -35,3 +35,10 @@ Hosting: the project owner chose Nobus Cloud in Lagos over MTN Cloud, whose sign
 Till: the project owner confirmed that the shopper scans the sale's single-use QR (or confirms an SMS code), not that the shop scans the shopper's QR, so a shop cannot claim points with saved screenshots of customers' codes. The merchant and shopper designs are to be brought in line (BACKLOG.md).
 
 U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-status-bar), the Lato and Poppins font packages from @expo-google-fonts, and qrcode-generator (MIT, no dependencies) to draw the sale QR from plain views; covered by the project owner's standing approval for the Expo stack.
+
+## Offline sales (U01-4a)
+- Sales the till cannot send are kept on the phone with expo-sqlite's key-value store (the
+  Expo SDK 58 package, under the standing approval for Expo dependencies) and sent oldest first.
+- The app retries every `SALE_SYNC_RETRY_SECONDS` (30) while sales wait, and after each sale.
+  A technical setting, kept in params.ts; not an operating rule, so not in the operating model.
+- A sale Chappi refuses is moved to a separate list on the phone for support, never deleted.
