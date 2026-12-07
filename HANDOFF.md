@@ -1,6 +1,8 @@
 # Handoff
 
 ## What changed
+- Pace and hosting decisions (DECISIONS.md): tasks up to about 1,500 lines, merged once CI
+  passes; Nobus Cloud in Lagos replaces MTN Cloud in docs/spec.
 - Rollout benchmarks removed from docs/spec, the build prompts and the designs, by the project
   owner's decision; city launches stay unordered (DECISIONS.md).
 - U00-4p: the field agent's own day in the contract and mock, from the approved field app designs

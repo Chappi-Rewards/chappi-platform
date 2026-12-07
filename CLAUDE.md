@@ -13,7 +13,7 @@
 8. If you need information the named files do not hold, stop and ask. Do not guess or invent requirements.
 
 ## Size
-9. A task changes at most 15 files and about 800 lines, excluding tests and generated code.
+9. A task changes at most 25 files and about 1,500 lines, excluding tests and generated code.
 10. If the task cannot fit, stop, propose a split in HANDOFF.md, and build nothing further.
 
 ## Architecture
@@ -34,5 +34,5 @@
 ## Finish
 22. Update the module README if its interface changed.
 23. Write HANDOFF.md: what changed, decisions taken, open issues, next task ID. 30 lines at most.
-24. Open one pull request titled "T<id> <name>". Then stop. Do not start the next task.
+24. Open one pull request titled "T<id> <name>" and merge it once every CI check passes; the project owner reviews merged work. Then take the next task on a fresh branch.
 25. If acceptance checks fail twice after fixes, stop and report. Do not widen the scope to make them pass.

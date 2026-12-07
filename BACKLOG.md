@@ -13,3 +13,5 @@ Ops console: points adjustments by support within a limit set in params.ts ("adj
 Ops console: the field activation target ("Target 80%" in the Field design) needs a value in the operating model and params.ts before U00-4o shows it (U00-4n).
 Mock API (U00-4q): count a shop onboarded in the field app as activated, and pay its bonus, on its first verified sale.
 Field app: the reminder schedule for follow-up visits ("day 7 and day 14" in the design) needs a rule in the operating model and params.ts before the app sets it (U00-4p).
+T01-2: rebuild infra/mtn as infra/nobus (Nobus Kubernetes Engine, managed PostgreSQL, object storage, Redis container) and point the GitHub Actions deploy at it; Nobus API credentials go in GitHub Actions secrets, never in code or chat.
+Hosting: confirm on the Nobus account that managed PostgreSQL fails over automatically and keeps every backup in the Lagos availability zone.
