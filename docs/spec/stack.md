@@ -44,13 +44,13 @@ The full build specification, covering every player, channel, service, flow, par
 | --- | --- | --- |
 | Backend | TypeScript on Node.js LTS, NestJS modules | One language across backend and web, strict typing, a deep hiring pool in Nigeria |
 | API | REST with OpenAPI 3.1; typed clients generated for every app; signed webhooks | Partners and apps work from one contract |
-| Main database | PostgreSQL 16 with PostGIS on MTN Cloud: two servers, Lagos AZ 1 and AZ 2, under Patroni, with synchronous replication, automatic failover and encrypted pgBackRest backups with point-in-time recovery to MTN Object Storage; one schema per service | Strong transactions for the ledger, location queries for nearby stock |
-| Cache and counters | Redis in the MTN Kubernetes cluster, short-lived data only | One-time codes, rate limits, sessions, buyer-day counting |
-| Events | Transactional outbox in each schema, read directly by consumers in Phase 1 (PostgreSQL as the queue, nothing extra to run); Apache Kafka on MTN Cloud from Phase 2 | Simple to start, replayable event history at scale |
+| Main database | PostgreSQL 16 with PostGIS, Nobus managed PostgreSQL in Lagos, with automatic failover and point-in-time backups kept in Lagos; one schema per service. If the account cannot confirm failover and Lagos-only backups, two servers under Patroni instead | Strong transactions for the ledger, location queries for nearby stock |
+| Cache and counters | Redis in the Nobus Kubernetes Engine cluster, short-lived data only | One-time codes, rate limits, sessions, buyer-day counting |
+| Events | Transactional outbox in each schema, read directly by consumers in Phase 1 (PostgreSQL as the queue, nothing extra to run); Apache Kafka on Nobus Cloud from Phase 2 | Simple to start, replayable event history at scale |
 | Search | OpenSearch, with synonyms for local product names in English, Pidgin, Yoruba, Hausa and Igbo | Shoppers search the way they speak |
-| Analytics | ClickHouse on MTN Cloud, fed from the event stream; dbt for models | Brand Hub results within 5 minutes, sell-out reports across millions of rows |
-| Files | MTN Object Storage (S3-compatible), served through the edge proxies | Product images, receipts, audit photos |
-| Hosting | MTN Cloud, Lagos (region Nigeria South, AZ 1 and AZ 2): Kubernetes (MTN HA layout) for the API, Redis and the database router; database servers configured with Ansible; Terraform for the infrastructure; separate development, staging and production projects | All data stays in Nigeria, meeting the CBN's localisation rule from 1 January 2027; billed in naira; repeatable environments |
+| Analytics | ClickHouse on Nobus Cloud, fed from the event stream; dbt for models | Brand Hub results within 5 minutes, sell-out reports across millions of rows |
+| Files | Nobus Flexible Object Storage, served through the edge proxies | Product images, receipts, audit photos |
+| Hosting | Nobus Cloud, Lagos: Nobus Kubernetes Engine for the API and Redis; managed PostgreSQL; Terraform for the infrastructure; separate development, staging and production projects | All data stays in Nigeria, meeting the CBN's localisation rule from 1 January 2027; billed in naira; repeatable environments |
 | Identity | Phone and code sign-in built in the Identity service; Keycloak for web single sign-on and multi-factor login | Shoppers need no password; brand and ops users get company login |
 | Shopper app | React Native with Expo, one TypeScript codebase for iOS and Android, carried over from the existing app | Working code and brand moments already built, one language across apps and backend |
 | Merchant app | React Native with Expo, expo-sqlite, expo-camera, background sync; Kotlin only if the T14 performance test fails | Shared code and team with the shopper app, offline-first, fast barcode scanning |
@@ -58,8 +58,8 @@ The full build specification, covering every player, channel, service, flow, par
 | Maps | Google Maps Platform for maps and geocoding; store pins plus landmark notes | Informal addresses need pins, not street numbers |
 | Messaging | WhatsApp Business Cloud API; a Nigerian SMS and USSD aggregator | Reach on every phone |
 | Delivery pipeline | GitHub Actions, trunk-based development, feature flags with Unleash, automated database migrations | Small, frequent, reversible releases |
-| Monitoring | OpenTelemetry into Grafana, Prometheus, Loki and Tempo running on MTN Cloud; Sentry for app crashes, with personal data stripped before sending | One view of every request from phone to partner |
-| Security | Disks encrypted at rest on MTN's encrypted datastore; secrets in ansible-vault and Kubernetes secrets; a firewall on every server that refuses connections unless a rule allows them (MTN's security groups do not yet enforce their rules); Caddy edge proxies with security headers; field-level encryption for personal data | Keys and secrets never sit in code |
+| Monitoring | OpenTelemetry into Grafana, Prometheus, Loki and Tempo running on Nobus Cloud; Sentry for app crashes, with personal data stripped before sending | One view of every request from phone to partner |
+| Security | Disks encrypted at rest; secrets in Kubernetes secrets and GitHub Actions secrets; network rules that refuse every connection no rule allows; Caddy edge proxies with security headers; field-level encryption for personal data | Keys and secrets never sit in code |
 
 ## Build order and team
 

@@ -65,11 +65,11 @@ Kwik Delivery is not on the list: its Dutch parent company was [declared bankrup
 
 | Role | First choice | What they do in the model |
 | --- | --- | --- |
-| Cloud hosting | MTN Cloud, Lagos (data stays in Nigeria for the CBN rule from 1 January 2027) | Runs every service, database and file store. |
+| Cloud hosting | Nobus Cloud, Lagos (data stays in Nigeria for the CBN rule from 1 January 2027) | Runs every service, database and file store. |
 | Maps and geocoding | Google Maps Platform | Store pins, shopper location, delivery addresses. |
-| Analytics database | ClickHouse, self-run on MTN Cloud | Brand Hub results and sell-out reports. |
+| Analytics database | ClickHouse, self-run on Nobus Cloud | Brand Hub results and sell-out reports. |
 | Code, CI and CD | GitHub | Repository, pull requests, build and deploy pipelines. |
-| Monitoring | Grafana stack self-run on MTN Cloud; Sentry with personal data stripped | Service levels, logs, traces, app crash reports. |
+| Monitoring | Grafana stack self-run on Nobus Cloud; Sentry with personal data stripped | Service levels, logs, traces, app crash reports. |
 | App distribution | Google Play and the Apple App Store, under Chappi Retail Limited's organisation accounts (D-U-N-S verified); builds and signing through Expo EAS in a Chappi organisation | Shopper and merchant app releases, as store.chappi.app for shoppers. Apply for the D-U-N-S number first: it can take up to 30 days. |
 | Support desk | Freshdesk, with its WhatsApp channel | One inbox for shopper, merchant and brand support. |
 | Accounting system | Zoho Books | Receives ledger exports, invoices and revenue by line. |
