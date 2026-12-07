@@ -1,17 +1,18 @@
 # Handoff
 
 ## What changed
-- U03-3: fraud cases in the ops console. No contract changes.
-- Cases by status with flags, money held and clawed back; a case's flags and decisions.
-- Hold payouts at once with a reason (hold_and_claw_back); release or claw back is asked for
-  and approved or rejected by a second person (decide_fraud_actions), never the asker.
-- Fraud shows in the menu for the fraud, finance and admin roles.
+- U03-4: payout runs and the audit log in the ops console. No contract changes.
+- Finance (approve_payout_runs): each run's shops, total and held amount; approve, and see how
+  many approvals are left; one person cannot approve the same run twice.
+- Audit log (read_audit_log, admins): every action with who, what, on what and the detail.
+- New param PAYOUT_RUN_APPROVALS (2), used by the mock and the console.
 
 ## Decisions
-- People in decisions show by user ID until the API gives names (BACKLOG.md).
+- The design's finance figures beyond payout runs (cash against plan, revenue) belong to the
+  company dashboard, U07.
 
 ## Open issues
 - A page reload signs the person out (session in memory until Keycloak).
 
 ## Next task
-- U03-4: finance (payout runs and their two-person approval) and the audit log.
+- U03-5: catalogue review and campaigns.

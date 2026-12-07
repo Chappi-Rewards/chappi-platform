@@ -810,6 +810,28 @@
     "ops.fraud.twoPeople": "A second person must approve this before it happens.",
     "ops.fraud.requestAction": "Ask for approval",
     "ops.fraud.invalidAmount": "Enter the amount in naira, like 86500.",
-    "ops.fraud.samePerson": "The person who asked cannot approve or reject it."
+    "ops.fraud.samePerson": "The person who asked cannot approve or reject it.",
+    "ops.nav.finance": "Finance",
+    "ops.nav.auditLog": "Audit log",
+    "ops.finance.title": "Payout runs",
+    "ops.finance.body": "Each day's run goes to the bank once two different people approve it. Amounts held by open fraud cases are left out.",
+    "ops.finance.for": "For",
+    "ops.finance.stores": "Shops",
+    "ops.finance.total": "Total",
+    "ops.finance.held": "Held",
+    "ops.finance.sent": "Sent to the bank",
+    "ops.finance.needs": {
+      "one": "{count} approval to go",
+      "other": "{count} approvals to go"
+    },
+    "ops.finance.approve": "Approve",
+    "ops.finance.youApproved": "You approved",
+    "ops.finance.already": "You have already approved this run; it needs someone else.",
+    "ops.finance.alreadySent": "This run has already gone to the bank.",
+    "ops.audit.title": "Audit log",
+    "ops.audit.who": "Who",
+    "ops.audit.action": "Action",
+    "ops.audit.target": "On",
+    "ops.audit.detail": "Detail"
   }
 }

@@ -1,6 +1,7 @@
 import {
   MERCHANT_PRODUCT_WEEKLY_SALES_MULTIPLIER,
   PHONE_REWARDED_STORES_PER_DAY,
+  PAYOUT_RUN_APPROVALS,
 } from '../../../config/params.js';
 import { lagosDate } from './fixtures.js';
 import {
@@ -298,7 +299,7 @@ export const opsHandlers: Record<string, Handler> = {
         'A second, different approver is needed',
       );
     run.approvals.push(actorId(ctx));
-    if (run.approvals.length >= 2) run.status = 'sent';
+    if (run.approvals.length >= PAYOUT_RUN_APPROVALS) run.status = 'sent';
     audit(
       ctx,
       'payout_run.approve',
