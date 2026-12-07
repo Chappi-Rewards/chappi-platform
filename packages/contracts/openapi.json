@@ -2287,6 +2287,20 @@
           "404": {"$ref": "#/components/responses/NotFound"}
         }
       }
+    },
+    "/v1/banks": {
+      "get": {
+        "tags": ["Payments"],
+        "operationId": "listBanks",
+        "summary": "The banks a payout account can be at, with the codes setPayoutAccount takes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BankList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"}
+        }
+      }
     }
   },
   "components": {
@@ -4372,6 +4386,16 @@
         "type": "object",
         "required": ["priceKobo", "stock"],
         "properties": {"priceKobo": {"$ref": "#/components/schemas/Kobo", "minimum": 1}, "stock": {"type": "integer", "minimum": 0}}
+      },
+      "Bank": {
+        "type": "object",
+        "required": ["code", "name"],
+        "properties": {"code": {"type": "string"}, "name": {"type": "string"}}
+      },
+      "BankList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Bank"}}}
       }
     }
   }

@@ -206,6 +206,11 @@ function publicPayout(p: S['Payout']): S['Payout'] {
 }
 
 export const ledgerHandlers: Record<string, Handler> = {
+  listBanks: () =>
+    ok({
+      items: Object.entries(BANKS).map(([code, name]) => ({ code, name })),
+    }),
+
   getStoreWallet: (ctx) => {
     const refused = owned(ctx);
     if (refused) return refused;

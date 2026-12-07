@@ -61,8 +61,8 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   orders.
 - Ledger and payments: `GET /v1/stores/{storeId}/wallet`, `GET /v1/stores/{storeId}/payouts`,
   `GET /v1/payouts/{payoutId}`, `GET /v1/stores/{storeId}/statements` and
-  `PUT /v1/stores/{storeId}/payout-account`. Today's payout is built live from the day's verified
-  sales, redemptions, handed-over orders and released bonuses; every line is itemised, and fees
+  `PUT /v1/stores/{storeId}/payout-account`, with bank codes from `GET /v1/banks`. Today's payout
+  is built live from the day's verified sales, redemptions, handed-over orders and released bonuses; every line is itemised, and fees
   stop at `MERCHANT_MONTHLY_FEE_CAP_BPS` of the month's sales, the rest coming back as a cap rebate.
 - Bills and airtime: `GET /v1/bills/billers`, `POST` and `GET /v1/bill-purchases`. A shopper pays
   with points after a PIN or fingerprint approval; a store pays from its next payout, shown as a

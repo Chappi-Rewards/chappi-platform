@@ -21,3 +21,5 @@ Merchant app: a Low stock lane in Products, once a low-stock threshold is set in
 Merchant app: scan a product barcode with the camera (needs expo-camera) in Add a product and the till.
 Restock: pay a distributor now from the Chappi shop account (design MRestockPay) needs a payment option in NewRestockOrder and Payments routes.
 Restock: a photo of short or damaged goods on the delivery problem screen needs an upload route.
+Wallet: download a monthly statement as PDF and share it with a bank (design MStatement) needs a statement document route.
+Wallet: name the finance partner in the credit screens once it is a parameter or partner setting.
