@@ -9,6 +9,7 @@ import type { Device } from './device.js';
 import { Field } from './field.js';
 import { FieldWork } from './fieldwork.js';
 import { Onboard } from './onboarding.js';
+import { lagosDay, Team } from './team.js';
 import { Session } from './session.js';
 
 let ids = 0;
@@ -248,5 +249,34 @@ describe('after onboarding', () => {
       quantity: 20,
       status: 'requested',
     });
+  });
+});
+
+describe('supervisors and city managers', () => {
+  it("shows the supervisor's agents and books a ride-along", async () => {
+    const { api } = await signedIn('0803 000 0022');
+    const team = new Team(api, newId);
+    const mine = (await team.team())!;
+    expect(mine.agents.length).toBeGreaterThan(0);
+    const agent = (await team.agent(mine.agents[0]!.id))!;
+    expect(agent.name).toBe(mine.agents[0]!.name);
+    const on = lagosDay(new Date(), 2);
+    expect(await team.rideAlong(agent.id, on)).toMatchObject({
+      rideAlong: { on },
+    });
+  });
+
+  it("shows the city manager the city's month and its hubs, and keeps agents out", async () => {
+    const manager = await signedIn('0803 000 0023');
+    const city = (await new Team(manager.api, newId).city())!;
+    expect(city.summary.city).toBe('abuja');
+    expect(city.hubs.every((h) => h.city === 'abuja')).toBe(true);
+    const agent = await signedIn();
+    expect(await new Team(agent.api, newId).team()).toBeNull();
+  });
+
+  it('counts ride-along days in Lagos', () => {
+    expect(lagosDay(new Date('2026-12-07T23:30:00Z'), 0)).toBe('2026-12-08');
+    expect(lagosDay(new Date('2026-12-07T10:00:00Z'), 1)).toBe('2026-12-08');
   });
 });

@@ -43,8 +43,9 @@ export function MeScreen({
     setToday(d);
     setAudits(a);
   };
+  const agent = session.role === 'field_agent';
   useEffect(() => {
-    void load();
+    if (agent) void load();
   }, []);
   return (
     <Screen
@@ -62,7 +63,7 @@ export function MeScreen({
         <Body muted>{session.role ? t(ROLE[session.role]) : ''}</Body>
         {today ? <Body muted>{today.areas.join(', ')}</Body> : null}
       </Card>
-      {!today ? (
+      {!agent ? null : !today ? (
         <StateView status={failed ? 'error' : 'loading'} onRetry={load} />
       ) : (
         <>

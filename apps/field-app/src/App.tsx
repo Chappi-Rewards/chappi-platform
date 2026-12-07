@@ -40,7 +40,14 @@ import {
 } from './screens/Onboard.js';
 import { EnterCode, SignIn } from './screens/SignIn.js';
 import { NotInterested, TodayScreen, Visit } from './screens/Today.js';
-import { Session } from './session.js';
+import { Session, type FieldRole } from './session.js';
+import { Team, type FieldAgent } from './team.js';
+import {
+  AgentScreen,
+  CityScreen,
+  RideAlongBooked,
+  TeamScreen,
+} from './screens/Team.js';
 
 export type Place =
   | 'signIn'
@@ -61,28 +68,59 @@ export type Place =
   | 'auditDone'
   | 'kit'
   | 'kitRequested'
+  | 'team'
+  | 'agent'
+  | 'rideAlongBooked'
+  | 'city'
   | 'me';
 
-const TABS: {
+type Tab = {
   place: Place;
   key:
     | 'field.tab.today'
     | 'field.tab.onboard'
     | 'field.tab.followUp'
     | 'field.tab.audits'
+    | 'field.tab.team'
+    | 'field.tab.city'
     | 'field.tab.me';
-}[] = [
+};
+const AGENT_TABS: Tab[] = [
   { place: 'today', key: 'field.tab.today' },
   { place: 'onboard', key: 'field.tab.onboard' },
   { place: 'followUps', key: 'field.tab.followUp' },
   { place: 'audits', key: 'field.tab.audits' },
   { place: 'me', key: 'field.tab.me' },
 ];
+// Each role sees its own work: supervisors their team, city managers their city.
+const TABS: Record<FieldRole, Tab[]> = {
+  field_agent: AGENT_TABS,
+  field_supervisor: [
+    { place: 'team', key: 'field.tab.team' },
+    { place: 'me', key: 'field.tab.me' },
+  ],
+  city_manager: [
+    { place: 'city', key: 'field.tab.city' },
+    { place: 'me', key: 'field.tab.me' },
+  ],
+};
+const HOME: Record<FieldRole, Place> = {
+  field_agent: 'today',
+  field_supervisor: 'team',
+  city_manager: 'city',
+};
 
 // Where Back goes from each screen that is not a tab; the type makes every such screen name one.
 type Inner = Exclude<
   Place,
-  'signIn' | 'today' | 'onboard' | 'followUps' | 'audits' | 'me'
+  | 'signIn'
+  | 'today'
+  | 'onboard'
+  | 'followUps'
+  | 'audits'
+  | 'team'
+  | 'city'
+  | 'me'
 >;
 const PARENT: Record<Inner, Place> = {
   code: 'signIn',
@@ -98,6 +136,8 @@ const PARENT: Record<Inner, Place> = {
   auditDone: 'audits',
   kit: 'me',
   kitRequested: 'me',
+  agent: 'team',
+  rideAlongBooked: 'team',
 };
 
 export interface AppConfig {
@@ -168,6 +208,9 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
   const [followUp, setFollowUp] = useState<FollowUp | null>(null);
   const [audit, setAudit] = useState<FieldAudit | null>(null);
   const [kitRequest, setKitRequest] = useState<KitRequest | null>(null);
+  const team = useMemo(() => new Team(session.api, config.newId), [session]);
+  const [agentId, setAgentId] = useState('');
+  const [booked, setBooked] = useState<FieldAgent | null>(null);
   const openFollowUp = (id: string) => {
     setStoreId(id);
     setPlace('shopFollowUp');
@@ -195,7 +238,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
         return (
           <EnterCode
             session={session}
-            onSignedIn={() => setPlace('today')}
+            onSignedIn={() => setPlace(HOME[session.role!])}
             onBack={() => setPlace('signIn')}
           />
         );
@@ -313,6 +356,33 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
             }}
           />
         );
+      case 'team':
+        return (
+          <TeamScreen
+            team={team}
+            onOpen={(id) => {
+              setAgentId(id);
+              setPlace('agent');
+            }}
+          />
+        );
+      case 'agent':
+        return (
+          <AgentScreen
+            team={team}
+            agentId={agentId}
+            onBooked={(a) => {
+              setBooked(a);
+              setPlace('rideAlongBooked');
+            }}
+          />
+        );
+      case 'rideAlongBooked':
+        return (
+          <RideAlongBooked agent={booked!} onBack={() => setPlace('team')} />
+        );
+      case 'city':
+        return <CityScreen team={team} />;
       case 'kitRequested':
         return (
           <KitRequested request={kitRequest!} onBack={() => setPlace('me')} />
@@ -332,7 +402,8 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
     }
   })();
 
-  const tabbed = TABS.some((tab) => tab.place === place);
+  const tabs = session.role ? TABS[session.role] : [];
+  const tabbed = tabs.some((tab) => tab.place === place);
   const parent = (PARENT as Partial<Record<Place, Place>>)[place];
   // The phone's back button follows the same map; on a tab it leaves the app as usual.
   useEffect(() => {
@@ -357,7 +428,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
       <View style={styles.main}>{screen}</View>
       {tabbed ? (
         <View style={styles.tabs} accessibilityRole="tablist">
-          {TABS.map((tab) => (
+          {tabs.map((tab) => (
             <Pressable
               key={tab.place}
               accessibilityRole="tab"
