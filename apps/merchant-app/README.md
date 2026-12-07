@@ -16,7 +16,7 @@ app, with sample data, so no server is needed. `EXPO_PUBLIC_API_MODE=live` and
 `EXPO_PUBLIC_API_URL` point it at a real API. `pnpm --filter @chappi/merchant-app bundle:check`
 builds the Android bundle without a phone.
 
-## What it does so far (U01-1 to U01-4b)
+## What it does so far (U01)
 
 - Sign in with the phone number and a 6-digit SMS code.
 - Home: today's Chappi sales, sales verified, points given, the next payout, and online orders
@@ -49,7 +49,13 @@ builds the Android bundle without a phone.
   its own list for support. Past `OFFLINE_UNSYNCED_SALES_MAX_DAYS` the till stops saving offline.
 - Bills and airtime (from Wallet): airtime, data, electricity and TV paid from the next
   payout, checked against each biller's number format and limits; electricity shows its token.
-- Help (from Home): common answers built from the launch parameters, so fees and times always
+- Me (from Home): the owner and shop, shop details (address, payout account, points rate,
+  shop ID), credit, language and help, and sign out. The language is kept on the phone and
+  saved to the account. Alerts (from Home): new online orders, deliveries to confirm, sales
+  waiting to send, brand campaigns to join in one tap, and the last payout.
+- Back: every screen that is not a tab has a Back control, and the phone's back button follows
+  it; the type of `PARENT` in App.tsx makes each new screen name where Back goes.
+- Help (from Me): common answers built from the launch parameters, so fees and times always
   match, and a support chat that opens a ticket and adds to it.
 - In mock mode two sample orders are placed as the sample shopper after sign-in, so the Orders
   tab has work in it, and a restock order goes to each distributor, with the sample distributor
@@ -57,7 +63,7 @@ builds the Android bundle without a phone.
 
 ## Code
 
-- `src/session.ts`, `src/till.ts`, `src/products.ts`, `src/orders.ts`, `src/restock.ts`, `src/wallet.ts`, `src/sync.ts`, `src/bills.ts`, `src/support.ts` and `src/money.ts` hold the logic and are tested against the in-app API
+- `src/session.ts`, `src/till.ts`, `src/products.ts`, `src/orders.ts`, `src/restock.ts`, `src/wallet.ts`, `src/sync.ts`, `src/bills.ts`, `src/support.ts`, `src/alerts.ts` and `src/money.ts` hold the logic and are tested against the in-app API
   (`src/merchant.test.tsx`); screens in `src/screens` only show it.
 - Every write carries an Idempotency-Key; a sale's key is its `clientSaleId`, so a retry is
   recorded once. IDs come from expo-crypto on the phone.

@@ -21,6 +21,7 @@ import { Session } from './session.js';
 import { Till, type Offer as TillOffer } from './till.js';
 import { SalesSync } from './sync.js';
 import { Bills } from './bills.js';
+import { Alerts } from './alerts.js';
 import { Support } from './support.js';
 import { HelpAnswer } from './screens/Help.js';
 import {
@@ -546,5 +547,33 @@ describe('bills and help', () => {
     expect(html).toContain('0.5%');
     expect(html).toContain('4%');
     expect(html).toContain('2.5%');
+  });
+});
+
+describe('alerts', () => {
+  it('gathers new orders, deliveries and waiting sales, and refuses an unknown campaign', async () => {
+    const { api, session, actAs } = await signedIn();
+    const storeId = session.storeId!;
+    await placeSampleOrders(api, storeId, actAs, newId);
+    await placeSampleRestock(api, storeId, actAs, newId);
+    const phone = new MemoryStore();
+    const sync = new SalesSync(api, storeId, phone, newId);
+    await sync.save({
+      clientSaleId: 'till-waiting-sale',
+      recordedAt: new Date().toISOString(),
+      paymentMethod: 'cash',
+      lines: [],
+      totalKobo: 0,
+      customerPhone: null,
+    });
+    const alerts = new Alerts(api, storeId, sync, newId);
+    const list = (await alerts.list())!;
+    const kinds = list.map((a) => a.kind);
+    expect(kinds.filter((k) => k === 'order')).toHaveLength(2);
+    expect(kinds).toContain('delivery');
+    expect(list.find((a) => a.kind === 'offline')).toMatchObject({
+      pending: 1,
+    });
+    expect(await alerts.join('campaign-unknown')).toBeNull();
   });
 });

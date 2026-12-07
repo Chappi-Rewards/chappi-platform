@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   apiMode,
   createApi,
@@ -73,6 +73,9 @@ import { TillScreen } from './screens/Till.js';
 import { Session } from './session.js';
 import { Bills, type BillPurchase } from './bills.js';
 import { Support } from './support.js';
+import { Alerts } from './alerts.js';
+import { AlertsScreen } from './screens/Alerts.js';
+import { LanguageScreen, MeScreen, ShopDetails } from './screens/Me.js';
 import { BillDone, BillsScreen } from './screens/Bills.js';
 import {
   HelpAnswer,
@@ -131,7 +134,11 @@ export type Place =
   | 'billDone'
   | 'help'
   | 'helpAnswer'
-  | 'supportChat';
+  | 'supportChat'
+  | 'me'
+  | 'shop'
+  | 'language'
+  | 'alerts';
 const TABS: {
   place: Place;
   key:
@@ -147,6 +154,52 @@ const TABS: {
   { place: 'restock', key: 'merchant.tab.restock' },
   { place: 'wallet', key: 'merchant.tab.wallet' },
 ];
+
+// Where Back goes from each screen that is not a tab. Tabs and sign-in have no parent; the
+// type makes every other screen name one.
+type Inner = Exclude<
+  Place,
+  'signIn' | 'home' | 'till' | 'orders' | 'restock' | 'wallet'
+>;
+const PARENT: Record<Inner, Place> = {
+  code: 'signIn',
+  saleQr: 'till',
+  customerPhone: 'saleQr',
+  saleDone: 'home',
+  decline: 'orders',
+  itemOut: 'orders',
+  handover: 'orders',
+  handedOver: 'orders',
+  products: 'home',
+  productEdit: 'products',
+  addProduct: 'products',
+  newProduct: 'addProduct',
+  supplier: 'restock',
+  delivery: 'restock',
+  deliveryIssue: 'delivery',
+  deliveryDone: 'restock',
+  payouts: 'wallet',
+  statements: 'wallet',
+  statement: 'statements',
+  account: 'wallet',
+  accountSaved: 'wallet',
+  credit: 'wallet',
+  applyCredit: 'credit',
+  creditDecision: 'credit',
+  bills: 'wallet',
+  billDone: 'wallet',
+  saveOffline: 'till',
+  offlineSales: 'home',
+  syncDone: 'home',
+  offlineCode: 'syncDone',
+  me: 'home',
+  shop: 'me',
+  language: 'me',
+  help: 'me',
+  helpAnswer: 'help',
+  supportChat: 'help',
+  alerts: 'home',
+};
 
 export interface AppConfig {
   mode?: string;
@@ -177,15 +230,44 @@ export function App({
   config: AppConfig;
   start?: Place;
 }) {
-  const translator = useMemo(() => new Translator(), []);
+  // The language is kept on the phone and, once signed in, saved to the account so it
+  // follows the owner to any device.
+  const { translator, saveToAccount } = useMemo(() => {
+    const store = config.store ?? new MemoryStore();
+    const account: { save: ((code: string) => Promise<void>) | null } = {
+      save: null,
+    };
+    const translator = new Translator(undefined, {
+      load: () => store.get('language'),
+      save: async (code) => {
+        await store.set('language', code);
+        await account.save?.(code);
+      },
+    });
+    void translator.restore();
+    return {
+      translator,
+      saveToAccount: (save: ((code: string) => Promise<void>) | null) => {
+        account.save = save;
+      },
+    };
+  }, [config]);
   return (
     <I18nProvider translator={translator}>
-      <Shell config={config} start={start} />
+      <Shell config={config} start={start} saveToAccount={saveToAccount} />
     </I18nProvider>
   );
 }
 
-function Shell({ config, start }: { config: AppConfig; start: Place }) {
+function Shell({
+  config,
+  start,
+  saveToAccount,
+}: {
+  config: AppConfig;
+  start: Place;
+  saveToAccount: (save: ((code: string) => Promise<void>) | null) => void;
+}) {
   const t = useT();
   const { session, actAs } = useMemo(() => {
     const holder: { session?: Session; as: string | null } = { as: null };
@@ -280,6 +362,22 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
   );
   const [purchase, setPurchase] = useState<BillPurchase | null>(null);
   const [question, setQuestion] = useState<Question>('payout');
+  const alerts = useMemo(
+    () => new Alerts(session.api, storeId, sync, config.newId),
+    [sync],
+  );
+  useEffect(() => {
+    saveToAccount(
+      storeId
+        ? async (language) => {
+            await session.api.PUT('/v1/me/language', {
+              params: { header: { 'Idempotency-Key': config.newId() } },
+              body: { language },
+            });
+          }
+        : null,
+    );
+  }, [storeId]);
   // Sales saved offline are sent at sign-in, after each sale and every retry interval while any wait.
   useEffect(() => {
     if (!storeId) return;
@@ -333,12 +431,9 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
             firstName={session.me?.name.split(' ')[0] ?? ''}
             onNewSale={openTill}
             onProducts={() => setPlace('products')}
-            onHelp={() => setPlace('help')}
             notice={notice}
-            onSignOut={() => {
-              session.signOut();
-              setPlace('signIn');
-            }}
+            onMe={() => setPlace('me')}
+            onAlerts={() => setPlace('alerts')}
           />
         );
       case 'till':
@@ -530,6 +625,33 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
             onNew={() => setPlace('newProduct')}
           />
         );
+      case 'me':
+        return (
+          <MeScreen
+            api={session.api}
+            storeId={storeId}
+            onShop={() => setPlace('shop')}
+            onCredit={() => setPlace('credit')}
+            onLanguage={() => setPlace('language')}
+            onHelp={() => setPlace('help')}
+            onSignOut={() => {
+              session.signOut();
+              setPlace('signIn');
+            }}
+          />
+        );
+      case 'shop':
+        return (
+          <ShopDetails
+            api={session.api}
+            storeId={storeId}
+            onAccount={() => setPlace('account')}
+          />
+        );
+      case 'language':
+        return <LanguageScreen />;
+      case 'alerts':
+        return <AlertsScreen alerts={alerts} onOpen={setPlace} />;
       case 'bills':
         return (
           <BillsScreen
@@ -609,8 +731,27 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
   })();
 
   const tabbed = TABS.some((tab) => tab.place === place);
+  const parent = (PARENT as Partial<Record<Place, Place>>)[place];
+  // The phone's own back button follows the same map; on a tab it leaves the app as usual.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!parent) return false;
+      setPlace(parent);
+      return true;
+    });
+    return () => sub.remove();
+  }, [parent]);
   return (
     <View style={styles.app}>
+      {parent ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setPlace(parent)}
+          style={styles.back}
+        >
+          <Text style={styles.backText}>{t('action.back')}</Text>
+        </Pressable>
+      ) : null}
       {tabbed && (syncState.pending > 0 || !syncState.online) ? (
         <Pressable
           accessibilityRole="button"
@@ -653,6 +794,12 @@ const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: color.white },
   main: { flex: 1 },
   badge: { paddingHorizontal: space[4], paddingTop: space[2] },
+  back: {
+    minHeight: touchTargetMin,
+    justifyContent: 'center',
+    paddingHorizontal: space[4],
+  },
+  backText: { ...textStyle('body-strong'), color: color['blue-deep'] },
   tabs: {
     flexDirection: 'row',
     borderTopWidth: 1,

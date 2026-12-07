@@ -25,3 +25,4 @@ Wallet: download a monthly statement as PDF and share it with a bank (design MSt
 Wallet: name the finance partner in the credit screens once it is a parameter or partner setting.
 Merchant app: staff and staff PINs (designs MStaff, MStaffAdd, MPin) need Identity routes for staff members and their permissions.
 Merchant help: WhatsApp chat and call buttons need the confirmed Chappi support number (the design shows a placeholder) as a parameter.
+Merchant app: shop QR for transfers and shop lookup (design MShopQR), and POS terminal and owner identity rows in shop details, need routes and a QR payload rule.
