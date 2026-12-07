@@ -8,6 +8,7 @@ import { Session } from './session.js';
 import { SignIn } from './SignIn.js';
 import { SupportDesk, waitingMinutes } from './support.js';
 import { feeShareBps, People } from './people.js';
+import { FraudDesk, type FraudCase } from './fraud.js';
 
 let ids = 0;
 const newId = () => `test-key-${++ids}`;
@@ -51,7 +52,7 @@ describe('signing in to the console', () => {
     const finance = await signedIn('0803 000 0013');
     expect(
       sectionsFor((a) => finance.session.can(a)).map((s) => s.href),
-    ).toEqual(['/merchants', '/shoppers']);
+    ).toEqual(['/merchants', '/shoppers', '/fraud']);
   });
 });
 
@@ -205,5 +206,52 @@ describe('merchants and shoppers', () => {
         'Copy sent by email to the shopper.',
       ),
     ).toMatchObject({ status: 'completed' });
+  });
+});
+
+describe('fraud cases', () => {
+  it('holds payouts at once and needs a second person to release or claw back', async () => {
+    const holder: { token: string | null } = { token: 'mock-ops-fraud' };
+    const api = createApi({
+      mode: 'mock',
+      token: () => holder.token,
+      newKey: newId,
+    });
+    const desk = new FraudDesk(api, newId);
+    const open = (await desk.cases('open'))!;
+    expect(open.length).toBeGreaterThan(0);
+    const c = open[0]!;
+    expect(
+      await desk.hold(c.id, 'lots', 'Malt sales five times baseline'),
+    ).toBe('invalid_amount');
+    expect(await desk.hold(c.id, '86,500', 'x')).toBe('too_short');
+    const held = (await desk.hold(
+      c.id,
+      '86,500',
+      'Malt sales five times baseline',
+    )) as FraudCase;
+    expect(held).toMatchObject({ status: 'holding', heldKobo: 8_650_000 });
+
+    expect(
+      await desk.request(c.id, 'clawback', '', 'Sales were not real'),
+    ).toBe('invalid_amount');
+    const asked = (await desk.request(
+      c.id,
+      'release_hold',
+      '',
+      'Field visit found real traffic',
+    )) as typeof held;
+    const fraudId = asked.pending!.requestedBy;
+    expect(await desk.approve(asked, fraudId)).toBe('same_person');
+
+    holder.token = 'mock-ops-finance';
+    expect(await desk.reject(asked, 'someone-else', 'no')).toBe('too_short');
+    const released = (await desk.approve(asked, 'someone-else')) as typeof held;
+    expect(released.pending).toBeNull();
+    expect(released.decisions.at(-1)).toMatchObject({
+      action: 'release_hold',
+      outcome: 'done',
+    });
+    expect((await desk.case(c.id))!.status).toBe('cleared');
   });
 });
