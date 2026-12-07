@@ -16,6 +16,7 @@ import {
   samplePayoutRuns,
   type OpsRole,
 } from './ops.js';
+import { sampleTickets, type Ticket } from './support.js';
 import {
   SAMPLE_PROFILES,
   sampleSubmissions,
@@ -70,6 +71,7 @@ export interface Seed {
   storeProfiles: Record<string, StoreProfile>;
   dataRequests: S['DataRequest'][];
   submissions: Submission[];
+  tickets: Ticket[];
   shopperOpenedAt: string;
   shopperOpeningPoints: number;
   phoneCodes: Map<string, string>;
@@ -454,6 +456,7 @@ export function seed(now: Date, partnerStore = false): Seed {
     storeProfiles: structuredClone(SAMPLE_PROFILES),
     dataRequests: [],
     submissions: sampleSubmissions(now),
+    tickets: sampleTickets(now),
     shopperOpenedAt: new Date(now.getTime() - 30 * DAY_MS).toISOString(),
     shopperOpeningPoints: 2450,
     heldBonuses: [

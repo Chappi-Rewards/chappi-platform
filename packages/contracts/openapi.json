@@ -18,7 +18,9 @@
     {"name": "Bills and airtime", "description": "Airtime, data and bills through the aggregator."},
     {"name": "Credit rail", "description": "Merchant credit through the licensed finance partner."},
     {"name": "Campaigns", "description": "Brand campaigns, funded from the brand wallet."},
-    {"name": "Fraud and risk", "description": "Flags, cases, holds and claw-backs."}
+    {"name": "Fraud and risk", "description": "Flags, cases, holds and claw-backs."},
+    {"name": "Support", "description": "Help requests from merchants, shoppers and distributors."},
+    {"name": "Settings", "description": "Launch parameters and ops roles, read-only."}
   ],
   "paths": {
     "/v1/me": {
@@ -1625,6 +1627,144 @@
           "409": {"$ref": "#/components/responses/Conflict"}
         }
       }
+    },
+    "/v1/support/tickets": {
+      "post": {
+        "tags": ["Support"],
+        "operationId": "openSupportTicket",
+        "summary": "A merchant, shopper or distributor asks for help in the app",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewSupportTicket"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportTicket"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"}
+        }
+      },
+      "get": {
+        "tags": ["Support"],
+        "operationId": "listMySupportTickets",
+        "summary": "My own tickets and their replies, newest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportTicketList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/support/tickets/{ticketId}/messages": {
+      "post": {
+        "tags": ["Support"],
+        "operationId": "replyToSupportTicket",
+        "summary": "Add a message; the asker or ops support can write",
+        "parameters": [
+          {"name": "ticketId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportMessageText"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportTicket"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/support/tickets": {
+      "get": {
+        "tags": ["Support"],
+        "operationId": "listSupportInbox",
+        "summary": "Tickets for support, longest waiting first",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string", "enum": ["open", "resolved"]}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportTicketList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/support/tickets/{ticketId}": {
+      "get": {
+        "tags": ["Support"],
+        "operationId": "getSupportTicket",
+        "summary": "A ticket with the store or shopper it is about",
+        "parameters": [{"name": "ticketId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportTicketDetail"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/ops/support/tickets/{ticketId}/resolve": {
+      "post": {
+        "tags": ["Support"],
+        "operationId": "resolveSupportTicket",
+        "summary": "Close the ticket with a note; it goes in the audit log",
+        "parameters": [
+          {"name": "ticketId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsNote"}}}},
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportTicket"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/settings": {
+      "get": {
+        "tags": ["Settings"],
+        "operationId": "getOpsSettings",
+        "summary": "Launch parameters, read-only, and what each ops role can do",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsSettings"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
     }
   },
   "components": {
@@ -3067,6 +3207,127 @@
         "type": "object",
         "properties": {
           "mergeIntoProductId": {"type": "string", "description": "Set to merge into an existing product instead of adding a new one"}
+        }
+      },
+      "SupportChannel": {"type": "string", "enum": ["app", "whatsapp", "phone", "portal"]},
+      "NewSupportTicket": {
+        "type": "object",
+        "required": ["subject", "text"],
+        "properties": {
+          "subject": {"type": "string", "minLength": 3, "maxLength": 120},
+          "text": {"type": "string", "minLength": 3, "maxLength": 2000},
+          "storeId": {"type": "string", "description": "The store it is about, when the asker runs more than one"}
+        }
+      },
+      "SupportMessageText": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 2000}}
+      },
+      "SupportMessage": {
+        "type": "object",
+        "required": ["from", "authorName", "text", "at"],
+        "properties": {
+          "from": {"type": "string", "enum": ["customer", "support"]},
+          "authorName": {"type": "string"},
+          "text": {"type": "string"},
+          "at": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "SupportTicket": {
+        "type": "object",
+        "required": [
+          "id",
+          "subject",
+          "channel",
+          "fromName",
+          "storeId",
+          "shopperId",
+          "status",
+          "openedAt",
+          "waitingSince",
+          "messages",
+          "resolution"
+        ],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "subject": {"type": "string"},
+          "channel": {"$ref": "#/components/schemas/SupportChannel"},
+          "fromName": {"type": "string"},
+          "storeId": {"type": ["string", "null"]},
+          "shopperId": {"type": ["string", "null"]},
+          "status": {"type": "string", "enum": ["open", "resolved"]},
+          "openedAt": {"$ref": "#/components/schemas/Timestamp"},
+          "waitingSince": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the customer's unanswered message came in; null once support has replied"
+          },
+          "messages": {"type": "array", "items": {"$ref": "#/components/schemas/SupportMessage"}},
+          "resolution": {"type": ["string", "null"]}
+        }
+      },
+      "SupportTicketList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/SupportTicket"}}}
+      },
+      "SupportTicketDetail": {
+        "type": "object",
+        "required": ["ticket", "store"],
+        "properties": {
+          "ticket": {"$ref": "#/components/schemas/SupportTicket"},
+          "store": {
+            "type": ["object", "null"],
+            "required": ["id", "name", "area", "lastSaleAt", "salesToday"],
+            "properties": {
+              "id": {"$ref": "#/components/schemas/Id"},
+              "name": {"type": "string"},
+              "area": {"type": "string"},
+              "lastSaleAt": {"type": ["string", "null"], "format": "date-time"},
+              "salesToday": {"type": "integer", "description": "Sales the store recorded today"}
+            }
+          }
+        }
+      },
+      "OpsSettings": {
+        "type": "object",
+        "required": ["params", "roles"],
+        "properties": {
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "value"],
+              "properties": {
+                "name": {"type": "string", "description": "The name in packages/config/params.ts"},
+                "value": {
+                  "oneOf": [
+                    {"type": "number"},
+                    {"type": "string"},
+                    {"type": "boolean"},
+                    {"type": "array", "items": {"type": "string"}}
+                  ]
+                }
+              }
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["role", "people", "canDo"],
+              "properties": {
+                "role": {"type": "string", "enum": ["ops_support", "ops_fraud", "ops_finance", "ops_admin"]},
+                "people": {"type": "integer"},
+                "canDo": {
+                  "type": "array",
+                  "items": {"type": "string"},
+                  "description": "Action codes; the console words them from the language pack"
+                }
+              }
+            }
+          }
         }
       }
     }

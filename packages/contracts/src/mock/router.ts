@@ -21,6 +21,7 @@ import { ordersHandlers } from './orders.js';
 import { restockHandlers } from './restock.js';
 import { rewardsHandlers } from './rewards.js';
 import { salesHandlers } from './sales.js';
+import { supportHandlers } from './support.js';
 
 const DAY_MS = 86_400_000;
 const WRITE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
@@ -73,6 +74,7 @@ export const handlers: Record<string, Handler> = {
   ...distributorHandlers,
   ...opsHandlers,
   ...peopleHandlers,
+  ...supportHandlers,
   getMe: ({ state, user }) => ok(publicMe(recordOf(state, user))),
 
   setMyLanguage: ({ state, body, user }) => {
