@@ -7,6 +7,7 @@ import { I18nProvider } from '../../../packages/mobile-core/src/index.js';
 import { App, makeApi } from './App.js';
 import type { Device } from './device.js';
 import { Field } from './field.js';
+import { FieldWork } from './fieldwork.js';
 import { Onboard } from './onboarding.js';
 import { Session } from './session.js';
 
@@ -177,5 +178,75 @@ describe('onboarding', () => {
     expect(await onboard.takePhoto()).toBe('photo_denied');
     expect(await onboard.locate()).toBe('location_denied');
     expect(await onboard.finish()).toBe('owner_setup');
+  });
+});
+
+describe('after onboarding', () => {
+  it('lists follow-ups by first sale and records what happened at a visit', async () => {
+    const { api } = await signedIn();
+    const work = new FieldWork(api, device, newId);
+    const list = (await work.followUps())!;
+    const shop = list.noSaleYet[0] ?? list.selling[0]!;
+    expect(await work.recordVisit(shop.storeId, [])).toBe('choose_action');
+    const visited = await work.recordVisit(shop.storeId, [
+      'showed_sale',
+      'needs_support',
+    ]);
+    expect(visited).toMatchObject({ storeId: shop.storeId });
+    expect((visited as { visits: unknown[] }).visits.length).toBe(
+      shop.visits.length + 1,
+    );
+    expect(await work.followUp(shop.storeId)).toMatchObject({
+      storeId: shop.storeId,
+    });
+  });
+
+  it('submits an audit only with every answer and a photo', async () => {
+    const { api } = await signedIn();
+    const work = new FieldWork(api, device, newId);
+    const audit = (await work.audits())!.find((a) => a.status === 'due')!;
+    const answers = { open: true, realTraffic: false, stripsOnShelf: true };
+    expect(
+      await work.submitAudit(audit.id, { ...answers, open: null }, [], ''),
+    ).toBe('answer_all');
+    expect(await work.submitAudit(audit.id, answers, [], '')).toBe(
+      'needs_photo',
+    );
+    const photos = (await work.addAuditPhoto([])) as string[];
+    expect(photos).toHaveLength(1);
+    const done = await work.submitAudit(
+      audit.id,
+      answers,
+      photos,
+      'Strips missing on the malt shelf.',
+    );
+    expect(done).toMatchObject({
+      id: audit.id,
+      status: 'done',
+      result: { realTraffic: false },
+    });
+    const denied = new FieldWork(
+      api,
+      phone({ takePhoto: async () => 'denied' }),
+      newId,
+    );
+    expect(await denied.addAuditPhoto([])).toBe('photo_denied');
+    expect(
+      await work.addAuditPhoto(Array.from({ length: 10 }, (_, i) => `p${i}`)),
+    ).toBe('too_many_photos');
+  });
+
+  it("shows the agent's bag and asks the hub for more", async () => {
+    const { api } = await signedIn();
+    const work = new FieldWork(api, device, newId);
+    const kit = (await work.kit())!;
+    expect(kit.hubName.length).toBeGreaterThan(0);
+    expect(await work.requestKit('doorStickers', 0)).toBe('invalid_quantity');
+    expect(await work.requestKit('doorStickers', 500)).toBe('hub_short');
+    expect(await work.requestKit('doorStickers', 20)).toMatchObject({
+      item: 'doorStickers',
+      quantity: 20,
+      status: 'requested',
+    });
   });
 });

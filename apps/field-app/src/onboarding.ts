@@ -1,8 +1,8 @@
-import { PHOTO_MAX_BYTES } from '../../../packages/config/params.js';
 import type { ChappiApi } from '../../../packages/contracts/src/client.js';
 import type { components } from '../../../packages/contracts/src/schema.js';
 import type { Device, Position } from './device.js';
 import { toInternational } from './phone.js';
+import { takeAndSend } from './photos.js';
 
 type S = components['schemas'];
 export type Onboarding = S['Onboarding'];
@@ -24,11 +24,6 @@ export type OnboardProblem =
   | 'kit'
   | 'test_sale'
   | 'error';
-
-// Decoded size of a base64 string.
-const bytesOf = (base64: string) =>
-  Math.floor((base64.length * 3) / 4) -
-  (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
 
 // One shop's onboarding in four steps. The owner sets up their own account in step 2; the agent
 // never sees their BVN, ID or PIN.
@@ -106,16 +101,10 @@ export class Onboard {
   }
 
   async takePhoto(): Promise<OnboardProblem | null> {
-    const photo = await this.device.takePhoto();
-    if (photo === 'denied') return 'photo_denied';
-    if (!photo) return null;
-    if (bytesOf(photo.base64) > PHOTO_MAX_BYTES) return 'photo_too_large';
-    const { data } = await this.api.POST('/v1/photos', {
-      params: { header: this.key() },
-      body: { contentType: 'image/jpeg', dataBase64: photo.base64 },
-    });
-    if (!data) return 'error';
-    this.photoUrl = data.url;
+    const sent = await takeAndSend(this.api, this.device, this.newId);
+    if (!sent) return null;
+    if (typeof sent === 'string') return sent;
+    this.photoUrl = sent.url;
     return null;
   }
 

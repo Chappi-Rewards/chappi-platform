@@ -30,3 +30,4 @@ Apps: move Screen, Body, Row, Segments and the phone helpers into packages/mobil
 Field app: sign in with staff number and PIN (design FSignIn) needs Identity routes for staff credentials.
 Field onboarding: the QR the owner scans to install Chappi for Business (design FOnboard) needs the store listing or install link.
 API build: store field photos in Nobus object storage in Lagos behind POST /v1/photos.
+Field follow-up: Call the owner (design FShopFollow) needs a call route or the owner's number for the agent; the API shows only the last four digits.

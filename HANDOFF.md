@@ -1,21 +1,22 @@
 # Handoff
 
 ## What changed
-- U02-2: onboarding in the field app, from the Onboard tab or a planned shop's visit.
-- Step 1 shop details; step 2 the owner's own setup as the bank reports it; step 3 shop front
-  photo, GPS and landmark; step 4 kit and the test sale; Finish puts the shop live.
-- Contract: POST /v1/photos (uploadPhoto), a base64 JPEG within PHOTO_MAX_BYTES, field roles
-  only; mock, example, rules test and README line.
-- New params PHOTO_MAX_EDGE_PX, PHOTO_JPEG_QUALITY_PERCENT, PHOTO_MAX_BYTES (DECISIONS.md).
-- Camera and GPS behind a Device interface; the Expo version uses expo-image-picker,
-  expo-image-manipulator and expo-location.
+- U02-3: follow-ups, audits and kit in the field app. No contract changes.
+- Follow-up tab: shops split by first sale with bonus earned and pending; a shop's visit shows
+  app opens, sales and products added, and records what happened.
+- Audits tab: due audits by kind; three yes-or-no checks, shelf photos (up to
+  AUDIT_MAX_PHOTOS, a new param) and a note; wrong-looking traffic opens a fraud case.
+- Kit from Me: the bag's counts and a request to the hub.
+- Today's plan items now open their own work. Photo upload moved to photos.ts, shared by
+  onboarding and audits.
 
 ## Decisions
-- The design's QR for the owner to install the app waits for a confirmed install link
-  (BACKLOG.md); the screen tells the agent what the owner does instead.
+- The design's Call the owner button waits for the owner's number to be shown to agents; the
+  API gives only its last four digits (BACKLOG.md).
 
 ## Open issues
-- Not yet run on a physical phone by the project owner; camera and GPS need a real phone.
+- Not yet run on a physical phone by the project owner.
 
 ## Next task
-- U02-3: follow-ups, audits with photos, kit in the bag and kit requests.
+- U02-4: supervisor team view, agent detail with ride-along, city manager view, and offline
+  sending of field work.

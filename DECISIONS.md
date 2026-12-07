@@ -53,3 +53,4 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   (70) and PHOTO_MAX_BYTES (600,000). Where photos are stored (Nobus object storage in Lagos) is
   for the API build. New Expo SDK 58 packages: expo-image-picker, expo-image-manipulator,
   expo-location.
+- AUDIT_MAX_PHOTOS (10) joins params.ts, matching the contract's limit on audit photos.
