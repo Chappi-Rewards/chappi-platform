@@ -10,6 +10,9 @@ import { Field } from './field.js';
 import { FieldWork } from './fieldwork.js';
 import { Onboard } from './onboarding.js';
 import { lagosDay, Team } from './team.js';
+import { FieldSync, isPending } from './sync.js';
+import { MemoryStore } from '../../../packages/mobile-core/src/offline.js';
+import type { ChappiApi } from '../../../packages/contracts/src/client.js';
 import { Session } from './session.js';
 
 let ids = 0;
@@ -79,9 +82,11 @@ describe('the day', () => {
     expect(shops.length).toBeGreaterThan(0);
     const first = (await field.prospect(shops[0]!.id))!;
     expect(first.status).toBe('planned');
-    expect((await field.ownerNotIn(first.id))?.status).toBe('owner_not_in');
-    const second = shops[1] ?? shops[0]!;
-    const closed = await field.notInterested(second.id, 'fees');
+    expect(await field.ownerNotIn(first)).toMatchObject({
+      status: 'owner_not_in',
+    });
+    const second = (await field.prospect((shops[1] ?? shops[0]!).id))!;
+    const closed = await field.notInterested(second, 'fees');
     expect(closed).toMatchObject({ status: 'not_interested', reason: 'fees' });
   });
 });
@@ -188,8 +193,8 @@ describe('after onboarding', () => {
     const work = new FieldWork(api, device, newId);
     const list = (await work.followUps())!;
     const shop = list.noSaleYet[0] ?? list.selling[0]!;
-    expect(await work.recordVisit(shop.storeId, [])).toBe('choose_action');
-    const visited = await work.recordVisit(shop.storeId, [
+    expect(await work.recordVisit(shop, [])).toBe('choose_action');
+    const visited = await work.recordVisit(shop, [
       'showed_sale',
       'needs_support',
     ]);
@@ -208,15 +213,13 @@ describe('after onboarding', () => {
     const audit = (await work.audits())!.find((a) => a.status === 'due')!;
     const answers = { open: true, realTraffic: false, stripsOnShelf: true };
     expect(
-      await work.submitAudit(audit.id, { ...answers, open: null }, [], ''),
+      await work.submitAudit(audit, { ...answers, open: null }, [], ''),
     ).toBe('answer_all');
-    expect(await work.submitAudit(audit.id, answers, [], '')).toBe(
-      'needs_photo',
-    );
+    expect(await work.submitAudit(audit, answers, [], '')).toBe('needs_photo');
     const photos = (await work.addAuditPhoto([])) as string[];
     expect(photos).toHaveLength(1);
     const done = await work.submitAudit(
-      audit.id,
+      audit,
       answers,
       photos,
       'Strips missing on the malt shelf.',
@@ -278,5 +281,72 @@ describe('supervisors and city managers', () => {
   it('counts ride-along days in Lagos', () => {
     expect(lagosDay(new Date('2026-12-07T23:30:00Z'), 0)).toBe('2026-12-08');
     expect(lagosDay(new Date('2026-12-07T10:00:00Z'), 1)).toBe('2026-12-08');
+  });
+});
+
+describe('offline field work', () => {
+  // The same API with no connection.
+  const unplugged = (api: ChappiApi): ChappiApi => {
+    const fail = () => Promise.reject(new TypeError('Network request failed'));
+    return { ...api, GET: fail, POST: fail, PUT: fail } as ChappiApi;
+  };
+
+  it('keeps outcomes, visits and audits with their photos on the phone, then sends each once', async () => {
+    const { api, session, field } = await signedIn();
+    const work = new FieldWork(api, device, newId);
+    const prospect = (await field.prospect(
+      (await field.today())!.plan.find((p) => p.kind === 'new_shop')!.id,
+    ))!;
+    const shop = (await work.followUps())!.noSaleYet[0]!;
+    const audit = (await work.audits())!.find((a) => a.status === 'due')!;
+
+    const store = new MemoryStore();
+    const offline = new FieldSync(unplugged(api), store, session.me!.id, newId);
+    const offField = new Field(unplugged(api), newId, offline);
+    const offWork = new FieldWork(unplugged(api), device, newId, offline);
+    expect(await offField.ownerNotIn(prospect)).toBe('saved_offline');
+    expect(await offWork.recordVisit(shop, ['added_products'])).toBe(
+      'saved_offline',
+    );
+    const photos = (await offWork.addAuditPhoto([])) as string[];
+    expect(isPending(photos[0]!)).toBe(true);
+    expect(
+      await offWork.submitAudit(
+        audit,
+        { open: true, realTraffic: true, stripsOnShelf: false },
+        photos,
+        '',
+      ),
+    ).toBe('saved_offline');
+    expect(offline.state).toMatchObject({ pending: 3, online: false });
+    expect(await offline.sync()).toEqual({ sent: 0, remaining: 3 });
+
+    const back = new FieldSync(api, store, session.me!.id, newId);
+    expect(await back.sync()).toEqual({ sent: 3, remaining: 0 });
+    expect(back.lastSent.map((j) => j.kind)).toEqual([
+      'outcome',
+      'visit',
+      'audit',
+    ]);
+    expect(await field.prospect(prospect.id)).toMatchObject({
+      status: 'owner_not_in',
+    });
+    const sent = (await work.audits())!.find((a) => a.id === audit.id)!;
+    expect(sent.status).toBe('done');
+    expect(sent.result!.photoUrls[0]).toMatch(/^https:/);
+    expect(await back.sync()).toEqual({ sent: 0, remaining: 0 });
+  });
+
+  it('moves work Chappi refuses to its own list', async () => {
+    const { api, session } = await signedIn();
+    const sync = new FieldSync(api, new MemoryStore(), session.me!.id, newId);
+    await sync.save({
+      kind: 'visit',
+      storeId: 'st-unknown',
+      shopName: 'Nowhere',
+      actions: ['showed_sale'],
+    });
+    expect(await sync.sync()).toEqual({ sent: 1, remaining: 0 });
+    expect((await sync.refused()).map((j) => j.shopName)).toEqual(['Nowhere']);
   });
 });

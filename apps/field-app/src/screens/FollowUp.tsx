@@ -118,10 +118,12 @@ export function ShopFollowUp({
   work,
   storeId,
   onSaved,
+  onOffline,
 }: {
   work: FieldWork;
   storeId: string;
   onSaved: (f: FollowUp) => void;
+  onOffline: () => void;
 }) {
   const t = useT();
   const [shop, setShop] = useState<FollowUp | null>(null);
@@ -144,8 +146,10 @@ export function ShopFollowUp({
       actions.includes(a) ? actions.filter((x) => x !== a) : [...actions, a],
     );
   const save = async () => {
-    const result = await work.recordVisit(storeId, actions);
-    if (result === 'choose_action' || !result) setProblem(result ?? 'error');
+    const result = await work.recordVisit(shop, actions);
+    if (result === 'saved_offline') onOffline();
+    else if (result === 'choose_action' || !result)
+      setProblem(result ?? 'error');
     else onSaved(result);
   };
   return (

@@ -23,11 +23,13 @@ export function MeScreen({
   session,
   field,
   onKit,
+  onSync,
   onSignOut,
 }: {
   session: Session;
   field: Field;
   onKit: () => void;
+  onSync: () => void;
   onSignOut: () => void;
 }) {
   const t = useT();
@@ -63,6 +65,7 @@ export function MeScreen({
         <Body muted>{session.role ? t(ROLE[session.role]) : ''}</Body>
         {today ? <Body muted>{today.areas.join(', ')}</Body> : null}
       </Card>
+      <Row title={t('field.me.sync')} onPress={onSync} />
       {!agent ? null : !today ? (
         <StateView status={failed ? 'error' : 'loading'} onRetry={load} />
       ) : (

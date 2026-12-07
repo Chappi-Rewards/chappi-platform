@@ -628,6 +628,32 @@
     "field.city.stockOk": "",
     "field.city.low": "",
     "field.tab.team": "",
-    "field.tab.city": ""
+    "field.tab.city": "",
+    "field.sync.title": "",
+    "field.sync.body": "",
+    "field.sync.outcome": "",
+    "field.sync.visit": "",
+    "field.sync.audit": "",
+    "field.sync.savedAt": "",
+    "field.sync.withPhotos": {
+      "one": "",
+      "other": ""
+    },
+    "field.sync.nothing": "",
+    "field.sync.refused": {
+      "one": "",
+      "other": ""
+    },
+    "field.sync.send": "",
+    "field.sync.done": "",
+    "field.sync.doneBody": {
+      "one": "",
+      "other": ""
+    },
+    "field.sync.savedTitle": "",
+    "field.sync.savedBody": "",
+    "field.sync.backToday": "",
+    "field.sync.badge": "",
+    "field.me.sync": ""
   }
 }

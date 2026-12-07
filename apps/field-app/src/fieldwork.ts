@@ -3,6 +3,7 @@ import type { ChappiApi } from '../../../packages/contracts/src/client.js';
 import type { components } from '../../../packages/contracts/src/schema.js';
 import type { Device } from './device.js';
 import { takeAndSend, type PhotoProblem } from './photos.js';
+import { isPending, reach, type FieldSync } from './sync.js';
 
 type S = components['schemas'];
 export type FollowUpList = S['FollowUpList'];
@@ -24,6 +25,7 @@ export class FieldWork {
     private readonly api: ChappiApi,
     private readonly device: Device,
     private readonly newId: () => string,
+    private readonly sync?: FieldSync,
   ) {}
 
   private key() {
@@ -44,20 +46,31 @@ export class FieldWork {
     );
   }
 
-  // What happened at the visit; asking for support opens a ticket for the owner.
+  // What happened at the visit; asking for support opens a ticket for the owner. With no
+  // connection the visit is kept on the phone and sent later.
   async recordVisit(
-    storeId: string,
+    shop: { storeId: string; shopName: string },
     actions: FollowUpAction[],
-  ): Promise<FollowUp | 'choose_action' | null> {
+  ): Promise<FollowUp | 'choose_action' | 'saved_offline' | null> {
     if (actions.length === 0) return 'choose_action';
-    const { data } = await this.api.POST(
-      '/v1/field/follow-ups/{storeId}/visits',
-      {
-        params: { path: { storeId }, header: this.key() },
-        body: { actions: [...new Set(actions)] },
-      },
+    const unique = [...new Set(actions)];
+    const reply = await reach(() =>
+      this.api.POST('/v1/field/follow-ups/{storeId}/visits', {
+        params: { path: { storeId: shop.storeId }, header: this.key() },
+        body: { actions: unique },
+      }),
     );
-    return data ?? null;
+    if (reply === 'offline') {
+      if (!this.sync) return null;
+      await this.sync.save({
+        kind: 'visit',
+        storeId: shop.storeId,
+        shopName: shop.shopName,
+        actions: unique,
+      });
+      return 'saved_offline';
+    }
+    return reply.data ?? null;
   }
 
   async audits(): Promise<FieldAudit[] | null> {
@@ -69,30 +82,52 @@ export class FieldWork {
     photoUrls: string[],
   ): Promise<string[] | AuditProblem | null> {
     if (photoUrls.length >= AUDIT_MAX_PHOTOS) return 'too_many_photos';
-    const sent = await takeAndSend(this.api, this.device, this.newId);
+    const sent = await takeAndSend(
+      this.api,
+      this.device,
+      this.newId,
+      !!this.sync,
+    );
     if (!sent || typeof sent === 'string') return sent;
     return [...photoUrls, sent.url];
   }
 
+  // Photos taken with no connection, or a submission that cannot reach Chappi, keep the whole
+  // audit on the phone to send later.
   async submitAudit(
-    auditId: string,
+    audit: FieldAudit,
     answers: {
       open: boolean | null;
       realTraffic: boolean | null;
       stripsOnShelf: boolean | null;
     },
-    photoUrls: string[],
+    photos: string[],
     note: string,
-  ): Promise<FieldAudit | AuditProblem> {
+  ): Promise<FieldAudit | AuditProblem | 'saved_offline'> {
     const { open, realTraffic, stripsOnShelf } = answers;
     if (open === null || realTraffic === null || stripsOnShelf === null)
       return 'answer_all';
-    if (photoUrls.length === 0) return 'needs_photo';
-    const { data } = await this.api.POST('/v1/field/audits/{auditId}', {
-      params: { path: { auditId }, header: this.key() },
-      body: { open, realTraffic, stripsOnShelf, photoUrls, note: note.trim() },
-    });
-    return data ?? 'error';
+    if (photos.length === 0) return 'needs_photo';
+    const body = { open, realTraffic, stripsOnShelf, note: note.trim() };
+    const keep = async () => {
+      await this.sync!.save({
+        kind: 'audit',
+        auditId: audit.id,
+        shopName: audit.shopName,
+        body,
+        photos,
+      });
+      return 'saved_offline' as const;
+    };
+    if (this.sync && photos.some(isPending)) return keep();
+    const reply = await reach(() =>
+      this.api.POST('/v1/field/audits/{auditId}', {
+        params: { path: { auditId: audit.id }, header: this.key() },
+        body: { ...body, photoUrls: photos },
+      }),
+    );
+    if (reply === 'offline') return this.sync ? keep() : 'error';
+    return reply.data ?? 'error';
   }
 
   async kit(): Promise<FieldKit | null> {

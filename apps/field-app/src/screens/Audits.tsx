@@ -110,10 +110,12 @@ export function AuditForm({
   work,
   audit,
   onSubmitted,
+  onOffline,
 }: {
   work: FieldWork;
   audit: FieldAudit;
   onSubmitted: (a: FieldAudit) => void;
+  onOffline: () => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState<Answer>(null);
@@ -135,13 +137,14 @@ export function AuditForm({
   const submit = async () => {
     setBusy(true);
     const result = await work.submitAudit(
-      audit.id,
+      audit,
       { open, realTraffic, stripsOnShelf: strips },
       photos,
       note,
     );
     setBusy(false);
-    if (typeof result === 'string') setProblem(result);
+    if (result === 'saved_offline') onOffline();
+    else if (typeof result === 'string') setProblem(result);
     else onSubmitted(result);
   };
   return (

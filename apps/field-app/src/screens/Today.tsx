@@ -121,12 +121,14 @@ export function Visit({
   onOnboard,
   onNotInterested,
   onDone,
+  onOffline,
 }: {
   field: Field;
   prospectId: string;
   onOnboard?: (prospect: Prospect) => void;
   onNotInterested: (prospect: Prospect) => void;
   onDone: () => void;
+  onOffline: () => void;
 }) {
   const t = useT();
   const language = useLanguage();
@@ -146,8 +148,12 @@ export function Visit({
     );
   }
   const p = prospect;
-  const notIn = async () =>
-    (await field.ownerNotIn(p.id)) ? onDone() : setFailed(true);
+  const notIn = async () => {
+    const result = await field.ownerNotIn(p);
+    if (result === 'saved_offline') onOffline();
+    else if (result) onDone();
+    else setFailed(true);
+  };
   return (
     <Screen
       title={p.shopName}
@@ -223,17 +229,21 @@ export function NotInterested({
   field,
   prospect,
   onDone,
+  onOffline,
 }: {
   field: Field;
   prospect: Prospect;
   onDone: () => void;
+  onOffline: () => void;
 }) {
   const t = useT();
   const [reason, setReason] = useState<NotInterestedReason | null>(null);
   const [failed, setFailed] = useState(false);
   const save = async () => {
     if (!reason) return;
-    if (await field.notInterested(prospect.id, reason)) onDone();
+    const result = await field.notInterested(prospect, reason);
+    if (result === 'saved_offline') onOffline();
+    else if (result) onDone();
     else setFailed(true);
   };
   return (

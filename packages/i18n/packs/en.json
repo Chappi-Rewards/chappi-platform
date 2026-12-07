@@ -628,6 +628,32 @@
     "field.city.stockOk": "Kit stock OK",
     "field.city.low": "Low: {items}",
     "field.tab.team": "Team",
-    "field.tab.city": "City"
+    "field.tab.city": "City",
+    "field.sync.title": "Sync",
+    "field.sync.body": "Work you did with no connection stays on this phone until it sends.",
+    "field.sync.outcome": "Visit, {shop}",
+    "field.sync.visit": "Follow-up, {shop}",
+    "field.sync.audit": "Audit, {shop}",
+    "field.sync.savedAt": "Saved {time}, waiting",
+    "field.sync.withPhotos": {
+      "one": "Saved {time}, {count} photo waiting",
+      "other": "Saved {time}, {count} photos waiting"
+    },
+    "field.sync.nothing": "Everything is sent.",
+    "field.sync.refused": {
+      "one": "Chappi could not record {count} item. Ask your supervisor or support.",
+      "other": "Chappi could not record {count} items. Ask your supervisor or support."
+    },
+    "field.sync.send": "Send now",
+    "field.sync.done": "All sent",
+    "field.sync.doneBody": {
+      "one": "{count} item reached the Chappi team.",
+      "other": "{count} items reached the Chappi team."
+    },
+    "field.sync.savedTitle": "Saved on this phone",
+    "field.sync.savedBody": "There is no connection. This is kept on the phone and sends by itself when you are back online.",
+    "field.sync.backToday": "Back to today",
+    "field.sync.badge": "See work waiting to send",
+    "field.me.sync": "Sync"
   }
 }
