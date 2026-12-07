@@ -221,6 +221,43 @@ const makeSale = (mock: Mock) =>
 
 // One working request per operation. A new route in the contract fails this test until it has
 // an example here and a handler in the mock.
+const AGENT = 'mock-field-agent';
+const NEW_SHOP = {
+  clientOnboardingId: 'phone-onb-0001',
+  prospectId: 'pr-mararaba',
+  shopName: 'Mararaba Mini Mart',
+  ownerName: 'Malam Ibrahim',
+  ownerPhone: '+2347030001180',
+  shopType: 'provisions',
+};
+const SHOP_PLACE = {
+  photoUrl: 'https://media.chappi.store/shop-front.jpg',
+  lat: 9.0347,
+  lng: 7.5926,
+  accuracyMetres: 6,
+  landmark: 'Near Mararaba junction',
+};
+const SHOP_KIT = {
+  qrStand: true,
+  shelfStrips: 10,
+  doorSticker: true,
+  productsAdded: 20,
+};
+const OB = '/v1/field/onboardings/ob-phone-onb-0001';
+const onboard = async (mock: Mock, steps: ('location' | 'kit')[] = []) => {
+  await call(
+    mock,
+    'post',
+    '/v1/field/onboardings',
+    NEW_SHOP,
+    'onb-start',
+    AGENT,
+  );
+  if (steps.includes('location'))
+    await call(mock, 'put', `${OB}/location`, SHOP_PLACE, 'onb-place', AGENT);
+  if (steps.includes('kit'))
+    await call(mock, 'put', `${OB}/kit`, SHOP_KIT, 'onb-kit', AGENT);
+};
 const EXAMPLES: Record<
   string,
   {
@@ -602,6 +639,35 @@ const EXAMPLES: Record<
     body: { note: 'Budget approved by the board' },
     token: ADMIN,
   },
+  getFieldToday: { path: '/v1/field/today', token: AGENT },
+  getProspect: { path: '/v1/field/prospects/pr-mararaba', token: AGENT },
+
+  startOnboarding: {
+    path: '/v1/field/onboardings',
+    body: NEW_SHOP,
+    token: AGENT,
+    status: 201,
+  },
+  getOnboarding: { path: OB, token: AGENT, setup: (mock) => onboard(mock) },
+  setOnboardingLocation: {
+    path: `${OB}/location`,
+    body: SHOP_PLACE,
+    token: AGENT,
+    setup: (mock) => onboard(mock),
+  },
+  setOnboardingKit: {
+    path: `${OB}/kit`,
+    body: SHOP_KIT,
+    token: AGENT,
+    setup: (mock) => onboard(mock),
+  },
+  finishOnboarding: {
+    path: `${OB}/finish`,
+    body: {},
+    token: AGENT,
+    setup: (mock) => onboard(mock, ['location', 'kit']),
+  },
+
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
 
@@ -3724,6 +3790,195 @@ describe('ops: field operations and city launches', () => {
       (await post(mock, 'cities/kaduna/checklist/nothing/done', note, 'c7'))
         .status,
     ).toBe(404);
+  });
+});
+
+describe('field agent app: the day, onboarding and kit', () => {
+  const get = (mock: Mock, path: string, token = AGENT) =>
+    call(mock, 'get', path, undefined, 'k', token);
+  const send = (
+    mock: Mock,
+    method: string,
+    path: string,
+    body: unknown,
+    key: string,
+    token = AGENT,
+  ) => call(mock, method, path, body, key, token);
+
+  it("shows the agent's planned shops, month and bonus, and only to field agents", async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const today = (await get(mock, '/v1/field/today')).body;
+    expect(today).toMatchObject({
+      agentId: 'fa-yusuf',
+      onboardedToday: 0,
+      onboardedThisMonth: 31,
+      monthlyTarget: 40,
+      bonusEarnedKobo: 24 * SHOP_ACTIVATION_BONUS_KOBO,
+      bonusPendingKobo: 7 * SHOP_ACTIVATION_BONUS_KOBO,
+    });
+    expect(today.plan.map((p: { name: string }) => p.name)).toEqual([
+      'Mararaba Mini Mart',
+      'Sule & Sons',
+    ]);
+    expect(
+      (await get(mock, '/v1/field/prospects/pr-mararaba')).body,
+    ).toMatchObject({
+      source: 'rep_referral',
+      referredBy: 'Hauwa Bello, Northern Star Distribution',
+    });
+    expect((await get(mock, '/v1/field/today', MERCHANT)).status).toBe(403);
+    expect((await get(mock, '/v1/field/today', ADMIN)).status).toBe(403);
+    expect((await get(mock, '/v1/me')).body.roles).toEqual(['field_agent']);
+  });
+
+  it('puts a shop live only after the owner, location, kit and test sale are done', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const started = await send(
+      mock,
+      'post',
+      '/v1/field/onboardings',
+      NEW_SHOP,
+      'o1',
+    );
+    expect(started.status).toBe(201);
+    expect(started.body).toMatchObject({
+      area: 'Karu',
+      phoneLast4: '1180',
+      ownerSetup: {
+        appInstalled: true,
+        identity: 'checked',
+        payoutAccount: true,
+      },
+      testSale: { status: 'waiting' },
+    });
+    expect(started.body).not.toHaveProperty('ownerPhone');
+    // Sent again from an offline phone with a new key: the same onboarding comes back.
+    expect(
+      (await send(mock, 'post', '/v1/field/onboardings', NEW_SHOP, 'o1-again'))
+        .body.id,
+    ).toBe(started.body.id);
+    expect(
+      (await send(mock, 'post', `${OB}/finish`, {}, 'o2')).body.error,
+    ).toBe('location_missing');
+    expect(
+      (
+        await send(
+          mock,
+          'put',
+          `${OB}/location`,
+          { ...SHOP_PLACE, lat: 51.5 },
+          'o3',
+        )
+      ).status,
+    ).toBe(400);
+    await send(mock, 'put', `${OB}/location`, SHOP_PLACE, 'o4');
+    expect(
+      (await send(mock, 'post', `${OB}/finish`, {}, 'o5')).body.error,
+    ).toBe('kit_missing');
+    expect(
+      (
+        await send(
+          mock,
+          'put',
+          `${OB}/kit`,
+          { ...SHOP_KIT, shelfStrips: 31 },
+          'o6',
+        )
+      ).body.error,
+    ).toBe('kit_short');
+    const kitted = await send(mock, 'put', `${OB}/kit`, SHOP_KIT, 'o7');
+    expect(kitted.body.testSale).toEqual({
+      status: 'received',
+      amountKobo: 45000,
+    });
+    const live = await send(mock, 'post', `${OB}/finish`, {}, 'o8');
+    expect(live.body.storeId).toBe('st-phone-onb-0001');
+    expect((await send(mock, 'post', `${OB}/finish`, {}, 'o9')).status).toBe(
+      409,
+    );
+    const today = (await get(mock, '/v1/field/today')).body;
+    expect(today).toMatchObject({ onboardedToday: 1, onboardedThisMonth: 32 });
+    expect(today.plan.map((p: { id: string }) => p.id)).toEqual(['pr-sule']);
+    expect(
+      (await get(mock, '/v1/stores/st-phone-onb-0001')).body,
+    ).toMatchObject({
+      name: 'Mararaba Mini Mart',
+      landmark: 'Near Mararaba junction',
+      plan: 'basic',
+    });
+    expect(
+      (await get(mock, '/v1/ops/merchants/st-phone-onb-0001', SUPPORT)).body,
+    ).toMatchObject({
+      merchant: { identityStatus: 'verified' },
+    });
+    expect(
+      (
+        await send(
+          mock,
+          'post',
+          '/v1/field/onboardings',
+          { ...NEW_SHOP, clientOnboardingId: 'phone-onb-0002' },
+          'o10',
+        )
+      ).body.error,
+    ).toBe('phone_in_use');
+    // The kit came out of the bag: 30 strips less the 10 placed leaves 20.
+    const second = {
+      ...NEW_SHOP,
+      clientOnboardingId: 'phone-onb-0003',
+      prospectId: 'pr-sule',
+      ownerPhone: '+2347030002276',
+    };
+    await send(mock, 'post', '/v1/field/onboardings', second, 'o11');
+    const next = '/v1/field/onboardings/ob-phone-onb-0003/kit';
+    const tooMany = { ...SHOP_KIT, shelfStrips: 21 };
+    expect((await send(mock, 'put', next, tooMany, 'o12')).body.error).toBe(
+      'kit_short',
+    );
+    const enough = { ...SHOP_KIT, shelfStrips: 20 };
+    expect((await send(mock, 'put', next, enough, 'o13')).status).toBe(200);
+  });
+
+  it("holds the shop back when the bank's identity check fails, and refuses bad details", async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const failing = {
+      ...NEW_SHOP,
+      prospectId: undefined,
+      ownerPhone: '+2347030000000',
+    };
+    const started = await send(
+      mock,
+      'post',
+      '/v1/field/onboardings',
+      failing,
+      'f1',
+    );
+    expect(started.body.ownerSetup.identity).toBe('failed');
+    await send(mock, 'put', `${OB}/location`, SHOP_PLACE, 'f2');
+    await send(mock, 'put', `${OB}/kit`, SHOP_KIT, 'f3');
+    expect(
+      (await send(mock, 'post', `${OB}/finish`, {}, 'f4')).body.error,
+    ).toBe('owner_setup_missing');
+    const bad = {
+      ...NEW_SHOP,
+      clientOnboardingId: 'phone-onb-0009',
+      ownerPhone: '0703 000 1180',
+    };
+    expect(
+      (await send(mock, 'post', '/v1/field/onboardings', bad, 'f5')).status,
+    ).toBe(400);
+    const nowhere = {
+      ...NEW_SHOP,
+      clientOnboardingId: 'phone-onb-0010',
+      prospectId: 'pr-none',
+      ownerPhone: '+2347030002222',
+    };
+    expect(
+      (await send(mock, 'post', '/v1/field/onboardings', nowhere, 'f6')).status,
+    ).toBe(404);
+    expect((await get(mock, '/v1/field/onboardings/ob-nobody')).status).toBe(
+      404,
+    );
   });
 });
 

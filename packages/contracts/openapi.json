@@ -21,7 +21,8 @@
     {"name": "Fraud and risk", "description": "Flags, cases, holds and claw-backs."},
     {"name": "Support", "description": "Help requests from merchants, shoppers and distributors."},
     {"name": "Settings", "description": "Launch parameters and ops roles, read-only."},
-    {"name": "Field and cities", "description": "Field agents, hubs and kit, and city launches."}
+    {"name": "Field and cities", "description": "Field agents, hubs and kit, and city launches."},
+    {"name": "Field", "description": "The field agent app: the day, visits and onboarding."}
   ],
   "paths": {
     "/v1/me": {
@@ -1901,6 +1902,152 @@
           "409": {"$ref": "#/components/responses/Conflict"}
         }
       }
+    },
+    "/v1/field/today": {
+      "get": {
+        "tags": ["Field"],
+        "operationId": "getFieldToday",
+        "summary": "The agent's day: shops planned, onboarding this month and bonus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FieldToday"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/field/prospects/{prospectId}": {
+      "get": {
+        "tags": ["Field"],
+        "operationId": "getProspect",
+        "summary": "A shop the agent plans to visit",
+        "parameters": [{"name": "prospectId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Prospect"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/field/onboardings": {
+      "post": {
+        "tags": ["Field"],
+        "operationId": "startOnboarding",
+        "summary": "Step 1: the shop's details; the owner then sets up their own app",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewOnboarding"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Onboarding"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/field/onboardings/{onboardingId}": {
+      "get": {
+        "tags": ["Field"],
+        "operationId": "getOnboarding",
+        "summary": "An onboarding, with the owner's own setup as the bank reports it",
+        "parameters": [{"name": "onboardingId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Onboarding"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/field/onboardings/{onboardingId}/location": {
+      "put": {
+        "tags": ["Field"],
+        "operationId": "setOnboardingLocation",
+        "summary": "Step 3: shop front photo, location and landmark",
+        "parameters": [
+          {"name": "onboardingId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OnboardingLocation"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Onboarding"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/field/onboardings/{onboardingId}/kit": {
+      "put": {
+        "tags": ["Field"],
+        "operationId": "setOnboardingKit",
+        "summary": "Step 4: kit placed and best sellers added",
+        "parameters": [
+          {"name": "onboardingId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OnboardingKit"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Onboarding"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/field/onboardings/{onboardingId}/finish": {
+      "post": {
+        "tags": ["Field"],
+        "operationId": "finishOnboarding",
+        "summary": "Put the shop live once every step and the test sale are done",
+        "parameters": [
+          {"name": "onboardingId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Onboarding"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
     }
   },
   "components": {
@@ -3642,6 +3789,161 @@
               }
             }
           }
+        }
+      },
+      "PlanItem": {
+        "type": "object",
+        "required": ["kind", "id", "name", "detail", "plannedAt"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["new_shop", "follow_up", "audit"]},
+          "id": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "detail": {"type": "string"},
+          "plannedAt": {"type": ["string", "null"], "format": "date-time"}
+        }
+      },
+      "FieldToday": {
+        "type": "object",
+        "required": [
+          "agentId",
+          "areas",
+          "onboardedToday",
+          "onboardedThisMonth",
+          "monthlyTarget",
+          "bonusEarnedKobo",
+          "bonusPendingKobo",
+          "plan"
+        ],
+        "properties": {
+          "agentId": {"$ref": "#/components/schemas/Id"},
+          "areas": {"type": "array", "items": {"type": "string"}},
+          "onboardedToday": {"type": "integer"},
+          "onboardedThisMonth": {"type": "integer"},
+          "monthlyTarget": {"type": "integer"},
+          "bonusEarnedKobo": {"$ref": "#/components/schemas/Kobo", "description": "Onboarded shops with a first verified sale"},
+          "bonusPendingKobo": {
+            "$ref": "#/components/schemas/Kobo",
+            "description": "Onboarded shops still waiting for a first verified sale"
+          },
+          "plan": {"type": "array", "items": {"$ref": "#/components/schemas/PlanItem"}}
+        }
+      },
+      "Prospect": {
+        "type": "object",
+        "required": [
+          "id",
+          "shopName",
+          "area",
+          "landmark",
+          "plannedAt",
+          "ownerName",
+          "phoneLast4",
+          "source",
+          "referredBy",
+          "status",
+          "reason"
+        ],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "shopName": {"type": "string"},
+          "area": {"type": "string"},
+          "landmark": {"type": "string"},
+          "plannedAt": {"type": ["string", "null"], "format": "date-time"},
+          "ownerName": {"type": "string"},
+          "phoneLast4": {"type": "string"},
+          "source": {"type": "string", "enum": ["field", "rep_referral", "walk_in"]},
+          "referredBy": {"type": ["string", "null"]},
+          "status": {"type": "string", "enum": ["planned", "owner_not_in", "not_interested", "onboarding", "onboarded"]},
+          "reason": {"type": ["string", "null"], "enum": ["fees", "no_smartphone", "thinking", "other", null]}
+        }
+      },
+      "NewOnboarding": {
+        "type": "object",
+        "required": ["clientOnboardingId", "shopName", "ownerName", "ownerPhone", "shopType"],
+        "properties": {
+          "clientOnboardingId": {"type": "string", "minLength": 8, "maxLength": 64},
+          "prospectId": {"type": "string"},
+          "shopName": {"type": "string", "minLength": 2, "maxLength": 80},
+          "ownerName": {"type": "string", "minLength": 2, "maxLength": 80},
+          "ownerPhone": {"type": "string", "pattern": "^\\+234[0-9]{10}$"},
+          "shopType": {"type": "string", "enum": ["provisions", "kiosk", "market_stall", "pharmacy"]}
+        }
+      },
+      "OnboardingLocation": {
+        "type": "object",
+        "required": ["photoUrl", "lat", "lng", "accuracyMetres", "landmark"],
+        "properties": {
+          "photoUrl": {"type": "string", "minLength": 1},
+          "lat": {"type": "number", "minimum": 4, "maximum": 14},
+          "lng": {"type": "number", "minimum": 2, "maximum": 15},
+          "accuracyMetres": {"type": "integer", "minimum": 0},
+          "landmark": {"type": "string", "minLength": 3, "maxLength": 120}
+        }
+      },
+      "OnboardingKit": {
+        "type": "object",
+        "required": ["qrStand", "shelfStrips", "doorSticker", "productsAdded"],
+        "properties": {
+          "qrStand": {"type": "boolean"},
+          "shelfStrips": {"type": "integer", "minimum": 0},
+          "doorSticker": {"type": "boolean"},
+          "productsAdded": {"type": "integer", "minimum": 0}
+        }
+      },
+      "Onboarding": {
+        "type": "object",
+        "required": [
+          "id",
+          "prospectId",
+          "shopName",
+          "ownerName",
+          "phoneLast4",
+          "shopType",
+          "city",
+          "area",
+          "ownerSetup",
+          "location",
+          "kit",
+          "testSale",
+          "storeId",
+          "startedAt",
+          "finishedAt"
+        ],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "prospectId": {"type": ["string", "null"]},
+          "shopName": {"type": "string"},
+          "ownerName": {"type": "string"},
+          "phoneLast4": {"type": "string"},
+          "shopType": {"type": "string", "enum": ["provisions", "kiosk", "market_stall", "pharmacy"]},
+          "city": {"$ref": "#/components/schemas/City"},
+          "area": {"type": "string"},
+          "ownerSetup": {
+            "type": "object",
+            "required": ["appInstalled", "identity", "payoutAccount"],
+            "properties": {
+              "appInstalled": {"type": "boolean"},
+              "identity": {
+                "type": "string",
+                "enum": ["waiting", "checked", "failed"],
+                "description": "The bank's check; the agent never sees the owner's BVN, ID or PIN"
+              },
+              "payoutAccount": {"type": "boolean"}
+            }
+          },
+          "location": {"oneOf": [{"type": "null"}, {"$ref": "#/components/schemas/OnboardingLocation"}]},
+          "kit": {"oneOf": [{"type": "null"}, {"$ref": "#/components/schemas/OnboardingKit"}]},
+          "testSale": {
+            "type": "object",
+            "required": ["status", "amountKobo"],
+            "properties": {
+              "status": {"type": "string", "enum": ["waiting", "received"]},
+              "amountKobo": {"type": ["integer", "null"]}
+            }
+          },
+          "storeId": {"type": ["string", "null"], "description": "Set when the shop goes live"},
+          "startedAt": {"$ref": "#/components/schemas/Timestamp"},
+          "finishedAt": {"type": ["string", "null"], "format": "date-time"}
         }
       }
     }

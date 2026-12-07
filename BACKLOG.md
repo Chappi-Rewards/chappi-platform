@@ -11,3 +11,5 @@ Mock API: delivery jobs offered to distributors on their routes (Chappi Retail a
 Shopper app (U06): daily check-in (one a Lagos day, streak per CHECK_IN_* params, posted to the ledger with CHECK_IN_POINTS_FUNDER) and the shopping list with points expected at a chosen shop, as in the approved design (SCheckIn, SList).
 Ops console: points adjustments by support within a limit set in params.ts ("adjust up to 500 points" in the Role design); the limit is not yet in the operating model (U00-4n).
 Ops console: the field activation target ("Target 80%" in the Field design) needs a value in the operating model and params.ts before U00-4o shows it (U00-4n).
+Mock API (U00-4q): count a shop onboarded in the field app as activated, and pay its bonus, on its first verified sale.
+Field app: the reminder schedule for follow-up visits ("day 7 and day 14" in the design) needs a rule in the operating model and params.ts before the app sets it (U00-4p).

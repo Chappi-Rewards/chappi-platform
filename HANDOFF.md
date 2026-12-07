@@ -3,27 +3,26 @@
 ## What changed
 - Rollout benchmarks removed from docs/spec, the build prompts and the designs, by the project
   owner's decision; city launches stay unordered (DECISIONS.md).
-- U00-4o: field operations and city launches in the contract and mock, from the approved Ops
-  console designs (Field, Agent, Cities, City launch) and the field app's team and city views.
-- Field: each city's month (visits, shops onboarded, shops with a first verified sale, audits done
-  and due) adds up from its agents. An agent shows target, visits today, activation bonus earned
-  (SHOP_ACTIVATION_BONUS_KOBO per activated shop) and any ride-along, which the field lead books
-  from today on, audited.
-- Hubs list kit stock (QR stands, shelf strips, door stickers); an item below its reorder level
-  is flagged low.
-- Cities: launch month, distributors signed against CITY_LAUNCH_MIN_DISTRIBUTORS (new, from the
-  operating model's launch condition), hubs, team and the ten-item launch checklist. The field
-  lead ticks items with a note, audited; the distributor item is refused below the minimum, and
-  the hub item without a hub.
+- U00-4p: the field agent's own day in the contract and mock, from the approved field app designs
+  (Today, Visit, Onboard steps 1 to 4, Onboarding done).
+- Today: planned shops in time order, shops onboarded today and this month against the target, and
+  bonus earned and pending (SHOP_ACTIVATION_BONUS_KOBO per shop). Prospects carry where they came
+  from, including a distributor rep's referral.
+- Onboarding: shop details, then the owner sets up their own app (the agent sees only the bank's
+  identity result), then photo, location and landmark, then kit and best sellers. Finishing puts
+  the shop live in Offers and stock and the ops merchant list, and takes the kit from the bag.
+  An onboarding resent from an offline phone returns the same record; an owner's phone already in
+  use is refused, and kit the bag does not hold is refused.
 
 ## Decisions
-- The design's "verified sale within 14 days" has no rule in the operating model, so the contract
-  counts shops with a first verified sale, the event that pays the activation bonus.
-- The field lead is ops_admin until the field roles arrive with the field agent app (U00-4p).
+- U00-4p was split to stay near 800 lines: visit outcomes, kit and requests, follow-ups,
+  audits, and the supervisor and city manager views are U00-4q.
+- The mock plays the shop owner and the agent's test purchase, so the flow runs end to end.
+- Finishing checks that each step was recorded, not which kit was placed; the design's checklist
+  is not a rule in the operating model.
 
 ## Open issues
-- None new.
+- The design's follow-up reminders on day 7 and day 14 have no rule yet; in BACKLOG.md.
 
 ## Next task
-- Review this; then U00-4p, the field agent app's own writes (onboarding, visits, audits, kit
-  requests, sync) and the supervisor and city manager roles.
+- Review this; then U00-4q: visit outcomes, kit, follow-ups, audits, team and city views.

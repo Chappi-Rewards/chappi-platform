@@ -11,7 +11,8 @@ export type User =
   | 'ops_support'
   | 'ops_fraud'
   | 'ops_finance'
-  | 'ops_admin';
+  | 'ops_admin'
+  | 'field_agent';
 export interface Context {
   params: Record<string, string>;
   query: URLSearchParams;
