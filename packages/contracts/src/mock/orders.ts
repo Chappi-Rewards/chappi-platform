@@ -1,3 +1,5 @@
+import { lagosDate } from './fixtures.js';
+import { noteVerifiedSale } from './fieldwork.js';
 import {
   ONLINE_ORDER_COMMISSION_BPS,
   ORDER_ACCEPTANCE_MINUTES,
@@ -261,6 +263,7 @@ export const ordersHandlers: Record<string, Handler> = {
       };
       ctx.state.sales.push(sale);
       applyCampaigns(ctx, sale);
+      noteVerifiedSale(ctx.state, sale.storeId, lagosDate(ctx.now));
       ctx.state.shopper.points += order.pointsEarned;
       order.saleId = sale.id;
       order.status = 'handed_over';

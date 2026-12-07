@@ -4,6 +4,7 @@ import {
   ONLINE_ORDER_COMMISSION_BPS,
   CAMPAIGN_HOLDOUT_BPS,
   CITY_LAUNCH_MIN_DISTRIBUTORS,
+  FOLLOW_UP_VISIT_DAYS,
   CAMPAIGN_MIN_REWARDS_SHARE_BPS,
   CAMPAIGN_SETUP_FEE_KOBO,
   CREDIT_REPAYMENT_MAX_PAYOUT_BPS,
@@ -35,6 +36,7 @@ import {
 import { repaymentToday } from './mock/credit.js';
 import { capRebate } from './mock/ledger.js';
 import { pickHoldout } from './mock/rewards.js';
+import { noteVerifiedSale } from './mock/fieldwork.js';
 import { createMockFetch, handlers, routes } from './mock/router.js';
 
 const root = contract as unknown as {
@@ -222,6 +224,15 @@ const makeSale = (mock: Mock) =>
 // One working request per operation. A new route in the contract fails this test until it has
 // an example here and a handler in the mock.
 const AGENT = 'mock-field-agent';
+const SUPERVISOR = 'mock-field-supervisor';
+const CITY_MANAGER = 'mock-city-manager';
+const AUDIT = {
+  open: true,
+  realTraffic: true,
+  stripsOnShelf: true,
+  photoUrls: ['https://media.chappi.store/shelf-1.jpg'],
+  note: '',
+};
 const NEW_SHOP = {
   clientOnboardingId: 'phone-onb-0001',
   prospectId: 'pr-mararaba',
@@ -668,6 +679,32 @@ const EXAMPLES: Record<
     setup: (mock) => onboard(mock, ['location', 'kit']),
   },
 
+  recordProspectOutcome: {
+    path: '/v1/field/prospects/pr-sule/outcome',
+    body: { outcome: 'not_interested', reason: 'fees' },
+    token: AGENT,
+  },
+  getFieldKit: { path: '/v1/field/kit', token: AGENT },
+  requestKit: {
+    path: '/v1/field/kit-requests',
+    body: { item: 'doorStickers', quantity: 20 },
+    token: AGENT,
+    status: 201,
+  },
+  listFollowUps: { path: '/v1/field/follow-ups', token: AGENT },
+  recordFollowUpVisit: {
+    path: '/v1/field/follow-ups/st-bello/visits',
+    body: { actions: ['showed_sale', 'added_products'] },
+    token: AGENT,
+  },
+  listFieldAudits: { path: '/v1/field/audits', token: AGENT },
+  submitFieldAudit: {
+    path: '/v1/field/audits/au-halima',
+    body: AUDIT,
+    token: AGENT,
+  },
+  getFieldTeam: { path: '/v1/field/team', token: SUPERVISOR },
+  getTeamAgent: { path: '/v1/field/team/fa-sani', token: SUPERVISOR },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
 
@@ -3816,9 +3853,14 @@ describe('field agent app: the day, onboarding and kit', () => {
       bonusEarnedKobo: 24 * SHOP_ACTIVATION_BONUS_KOBO,
       bonusPendingKobo: 7 * SHOP_ACTIVATION_BONUS_KOBO,
     });
-    expect(today.plan.map((p: { name: string }) => p.name)).toEqual([
-      'Mararaba Mini Mart',
-      'Sule & Sons',
+    expect(
+      today.plan.map((p: { kind: string; name: string }) => [p.kind, p.name]),
+    ).toEqual([
+      ['new_shop', 'Mararaba Mini Mart'],
+      ['new_shop', 'Sule & Sons'],
+      ['follow_up', 'Bello Kiosk'],
+      ['follow_up', 'Hadiza Provisions'],
+      ['audit', 'Halima Stores'],
     ]);
     expect(
       (await get(mock, '/v1/field/prospects/pr-mararaba')).body,
@@ -3898,7 +3940,11 @@ describe('field agent app: the day, onboarding and kit', () => {
     );
     const today = (await get(mock, '/v1/field/today')).body;
     expect(today).toMatchObject({ onboardedToday: 1, onboardedThisMonth: 32 });
-    expect(today.plan.map((p: { id: string }) => p.id)).toEqual(['pr-sule']);
+    expect(
+      today.plan
+        .filter((p: { kind: string }) => p.kind === 'new_shop')
+        .map((p: { id: string }) => p.id),
+    ).toEqual(['pr-sule']);
     expect(
       (await get(mock, '/v1/stores/st-phone-onb-0001')).body,
     ).toMatchObject({
@@ -3979,6 +4025,294 @@ describe('field agent app: the day, onboarding and kit', () => {
     expect((await get(mock, '/v1/field/onboardings/ob-nobody')).status).toBe(
       404,
     );
+  });
+});
+
+describe('field agent app: follow-ups, audits, kit and the team', () => {
+  const get = (mock: Mock, path: string, token = AGENT) =>
+    call(mock, 'get', path, undefined, 'k', token);
+  const send = (
+    mock: Mock,
+    path: string,
+    body: unknown,
+    key: string,
+    token = AGENT,
+  ) => call(mock, 'post', path, body, key, token);
+  const day = (offset: number) =>
+    new Date(NOW.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+
+  it('closes a visit with a reason, or keeps it when the owner is out', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const path = '/v1/field/prospects/pr-sule/outcome';
+    expect(
+      (await send(mock, path, { outcome: 'owner_not_in' }, 'v1')).body.status,
+    ).toBe('owner_not_in');
+    expect(
+      (await send(mock, path, { outcome: 'not_interested' }, 'v2')).status,
+    ).toBe(400);
+    const closed = await send(
+      mock,
+      path,
+      { outcome: 'not_interested', reason: 'no_smartphone' },
+      'v3',
+    );
+    expect(closed.body).toMatchObject({
+      status: 'not_interested',
+      reason: 'no_smartphone',
+    });
+    expect(
+      (await send(mock, path, { outcome: 'owner_not_in' }, 'v4')).status,
+    ).toBe(409);
+    const plan = (await get(mock, '/v1/field/today')).body.plan;
+    expect(plan.map((p: { id: string }) => p.id)).not.toContain('pr-sule');
+  });
+
+  it('asks the hub for kit it can cover', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    expect((await get(mock, '/v1/field/kit')).body).toMatchObject({
+      hubName: 'Nyanya hub',
+      bag: { doorStickers: 5 },
+    });
+    const asked = await send(
+      mock,
+      '/v1/field/kit-requests',
+      { item: 'doorStickers', quantity: 100 },
+      'k1',
+    );
+    expect(asked.body).toMatchObject({
+      hubName: 'Nyanya hub',
+      status: 'requested',
+      quantity: 100,
+    });
+    expect(
+      (
+        await send(
+          mock,
+          '/v1/field/kit-requests',
+          { item: 'doorStickers', quantity: 21 },
+          'k2',
+        )
+      ).body.error,
+    ).toBe('hub_short');
+    expect(
+      (
+        await send(
+          mock,
+          '/v1/field/kit-requests',
+          { item: 'flags', quantity: 1 },
+          'k3',
+        )
+      ).status,
+    ).toBe(400);
+  });
+
+  it('schedules follow-ups on the parameter days and records each visit', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const list = (await get(mock, '/v1/field/follow-ups')).body;
+    expect(FOLLOW_UP_VISIT_DAYS).toEqual([7, 14]);
+    expect(
+      list.noSaleYet.map(
+        (f: { shopName: string; day: number; nextVisitOn: string }) => [
+          f.shopName,
+          f.day,
+          f.nextVisitOn,
+        ],
+      ),
+    ).toEqual([
+      ['Bello Kiosk', 9, day(-2)],
+      ['Garba Provisions', 5, day(2)],
+      ['Hassan Stores', 3, day(4)],
+    ]);
+    expect(list.selling.map((f: { shopName: string }) => f.shopName)).toEqual([
+      'Karu Corner Shop',
+      'Hadiza Provisions',
+    ]);
+    expect(list).toMatchObject({
+      bonusEarnedKobo: 24 * SHOP_ACTIVATION_BONUS_KOBO,
+    });
+    const visit = '/v1/field/follow-ups/st-hadiza/visits';
+    expect((await send(mock, visit, { actions: [] }, 'f1')).status).toBe(400);
+    expect(
+      (
+        await send(
+          mock,
+          visit,
+          { actions: ['showed_sale', 'showed_sale'] },
+          'f2',
+        )
+      ).status,
+    ).toBe(400);
+    const done = await send(mock, visit, { actions: ['showed_sale'] }, 'f3');
+    expect(done.body).toMatchObject({
+      nextVisitOn: day(7),
+      visits: [{ on: day(0), actions: ['showed_sale'] }],
+    });
+    expect(
+      (await send(mock, visit, { actions: ['added_products'] }, 'f4')).body
+        .error,
+    ).toBe('visited_today');
+    const plan = (await get(mock, '/v1/field/today')).body.plan;
+    expect(
+      plan
+        .filter((p: { kind: string }) => p.kind === 'follow_up')
+        .map((p: { name: string }) => p.name),
+    ).toEqual(['Bello Kiosk']);
+    expect(
+      (
+        await send(
+          mock,
+          '/v1/field/follow-ups/st-nobody/visits',
+          { actions: ['showed_sale'] },
+          'f5',
+        )
+      ).status,
+    ).toBe(404);
+  });
+
+  it('opens a support ticket when the owner needs help', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await send(
+      mock,
+      '/v1/field/follow-ups/st-bello/visits',
+      { actions: ['needs_support'] },
+      'n1',
+    );
+    const inbox = (await get(mock, '/v1/ops/support/tickets', SUPPORT)).body
+      .items;
+    expect(
+      inbox.find((t: { fromName: string }) => t.fromName === 'Bello Kiosk'),
+    ).toMatchObject({
+      channel: 'phone',
+      storeId: 'st-bello',
+      waitingSince: NOW.toISOString(),
+    });
+  });
+
+  it("pays the agent's bonus once, on a field shop's first verified sale", () => {
+    const state = seed(NOW);
+    const yusuf = () =>
+      state.field.agents.find((a) => a.id === 'fa-yusuf')!.activated;
+    expect(yusuf()).toBe(24);
+    noteVerifiedSale(state, 'st-bello', day(0));
+    noteVerifiedSale(state, 'st-bello', day(0));
+    expect(yusuf()).toBe(25);
+    const bello = state.field.app.work.followUps.find(
+      (f) => f.storeId === 'st-bello',
+    )!;
+    expect(bello).toMatchObject({ firstSaleOn: day(0), verifiedSales: 2 });
+    noteVerifiedSale(state, 'st-alhaji-musa', day(0));
+    expect(yusuf()).toBe(25);
+  });
+
+  it('puts a shop onboarded today into follow-up, due on day 7', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    await onboard(mock, ['location', 'kit']);
+    await call(mock, 'post', `${OB}/finish`, {}, 'fin', AGENT);
+    const list = (await get(mock, '/v1/field/follow-ups')).body;
+    expect(list.noSaleYet[list.noSaleYet.length - 1]).toMatchObject({
+      shopName: 'Mararaba Mini Mart',
+      day: 0,
+      nextVisitOn: day(7),
+      productsAdded: 20,
+    });
+  });
+
+  it('submits an audit, and wrong-looking traffic opens a fraud case', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const audits = (await get(mock, '/v1/field/audits')).body.items;
+    expect(audits.map((a: { id: string }) => a.id)).toEqual([
+      'au-halima',
+      'au-garki',
+      'au-kubwa',
+    ]);
+    const path = '/v1/field/audits/au-garki';
+    expect(
+      (await send(mock, path, { ...AUDIT, photoUrls: [] }, 'a1')).status,
+    ).toBe(400);
+    const done = await send(
+      mock,
+      path,
+      { ...AUDIT, realTraffic: false, note: 'Shop was closed at noon.' },
+      'a2',
+    );
+    expect(done.body).toMatchObject({
+      status: 'done',
+      result: { realTraffic: false },
+    });
+    expect((await send(mock, path, AUDIT, 'a3')).status).toBe(409);
+    const cases = (await get(mock, '/v1/ops/fraud-cases', FRAUD)).body.items;
+    expect(
+      cases.find((c: { storeId: string }) => c.storeId === 'st-garki').flags[0],
+    ).toMatchObject({ rule: 'field_audit' });
+    expect(
+      (await get(mock, '/v1/ops/field/agents/fa-yusuf', ADMIN)).body.auditsDone,
+    ).toBe(7);
+    expect(
+      (await send(mock, '/v1/field/audits/au-none', AUDIT, 'a4')).status,
+    ).toBe(404);
+  });
+
+  it('shows a supervisor their team and lets them book a ride-along', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const team = (await get(mock, '/v1/field/team', SUPERVISOR)).body;
+    expect(team).toMatchObject({
+      supervisorName: 'Halima Danjuma',
+      areas: ['Nyanya', 'Karu', 'Kubwa'],
+    });
+    expect(team.agents).toHaveLength(4);
+    expect(
+      (await get(mock, '/v1/field/team/fa-sani', SUPERVISOR)).body,
+    ).toMatchObject({ activatedBps: 5294 });
+    expect((await get(mock, '/v1/field/team', AGENT)).status).toBe(403);
+    expect((await get(mock, '/v1/me', SUPERVISOR)).body.roles).toEqual([
+      'field_supervisor',
+    ]);
+    const booked = await send(
+      mock,
+      '/v1/ops/field/agents/fa-sani/ride-along',
+      { on: day(1) },
+      'r1',
+      SUPERVISOR,
+    );
+    expect(booked.body.rideAlong).toEqual({
+      on: day(1),
+      supervisorName: 'Halima Danjuma',
+    });
+    expect(
+      (await get(mock, '/v1/ops/audit-log', ADMIN)).body.items[0],
+    ).toMatchObject({
+      actorName: 'Halima Danjuma',
+      action: 'field.ride_along',
+    });
+    expect(
+      (
+        await send(
+          mock,
+          '/v1/ops/field/agents/fa-sani/ride-along',
+          { on: day(1) },
+          'r2',
+          AGENT,
+        )
+      ).status,
+    ).toBe(403);
+  });
+
+  it("shows a city manager their own city's field month and hubs only", async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    expect(
+      (await get(mock, '/v1/ops/field?city=abuja', CITY_MANAGER)).body,
+    ).toMatchObject({ city: 'abuja', onboarded: 115 });
+    expect(
+      (await get(mock, '/v1/ops/field?city=kano', CITY_MANAGER)).status,
+    ).toBe(403);
+    const hubs = (
+      await get(mock, '/v1/ops/field/hubs?city=kaduna', CITY_MANAGER)
+    ).body.items;
+    expect(hubs.map((h: { name: string }) => h.name)).toEqual([
+      'Nyanya hub',
+      'Kubwa hub',
+    ]);
+    expect((await get(mock, '/v1/ops/cities', CITY_MANAGER)).status).toBe(403);
   });
 });
 

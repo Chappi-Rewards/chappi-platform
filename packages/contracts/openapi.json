@@ -2048,6 +2048,183 @@
           "409": {"$ref": "#/components/responses/Conflict"}
         }
       }
+    },
+    "/v1/field/prospects/{prospectId}/outcome": {
+      "post": {
+        "tags": ["Field"],
+        "operationId": "recordProspectOutcome",
+        "summary": "The owner was out, or the shop is not interested and why",
+        "parameters": [
+          {"name": "prospectId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProspectOutcome"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Prospect"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/field/kit": {
+      "get": {
+        "tags": ["Field"],
+        "operationId": "getFieldKit",
+        "summary": "Kit in the agent's bag and the hub they collect from",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FieldKit"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/field/kit-requests": {
+      "post": {
+        "tags": ["Field"],
+        "operationId": "requestKit",
+        "summary": "Ask the hub for more of one kit item",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewKitRequest"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/KitRequest"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/field/follow-ups": {
+      "get": {
+        "tags": ["Field"],
+        "operationId": "listFollowUps",
+        "summary": "Shops the agent onboarded: those with no sale yet and those now selling, with bonus earned and pending",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FollowUpList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/field/follow-ups/{storeId}/visits": {
+      "post": {
+        "tags": ["Field"],
+        "operationId": "recordFollowUpVisit",
+        "summary": "What happened at a follow-up visit; asking for support opens a ticket",
+        "parameters": [
+          {"name": "storeId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FollowUpVisit"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FollowUp"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/field/audits": {
+      "get": {
+        "tags": ["Field"],
+        "operationId": "listFieldAudits",
+        "summary": "Audits assigned to the agent: random, display checks and fraud team requests",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FieldAuditList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/field/audits/{auditId}": {
+      "post": {
+        "tags": ["Field"],
+        "operationId": "submitFieldAudit",
+        "summary": "Submit an audit with photos; traffic that looks wrong opens a fraud case",
+        "parameters": [
+          {"name": "auditId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AuditSubmission"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FieldAudit"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/field/team": {
+      "get": {
+        "tags": ["Field"],
+        "operationId": "getFieldTeam",
+        "summary": "The supervisor's agents and their month",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FieldTeam"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/field/team/{agentId}": {
+      "get": {
+        "tags": ["Field"],
+        "operationId": "getTeamAgent",
+        "summary": "One of the supervisor's agents",
+        "parameters": [{"name": "agentId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FieldAgent"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
     }
   },
   "components": {
@@ -2095,7 +2272,7 @@
       },
       "Role": {
         "type": "string",
-        "enum": ["shopper", "merchant_owner", "merchant_staff", "field_agent", "distributor", "brand", "ops_support", "ops_fraud", "ops_finance", "ops_admin"]
+        "enum": ["shopper", "merchant_owner", "merchant_staff", "field_agent", "field_supervisor", "city_manager", "distributor", "brand", "ops_support", "ops_fraud", "ops_finance", "ops_admin"]
       },
       "Me": {
         "type": "object",
@@ -3202,7 +3379,8 @@
               "product_weekly_sales_above_baseline",
               "phone_rewarded_at_too_many_stores",
               "shopper_unit_limit",
-              "anomaly_score"
+              "anomaly_score",
+              "field_audit"
             ]
           },
           "detail": {"type": "string", "description": "For ops staff, in English"}
@@ -3589,7 +3767,7 @@
                     {"type": "number"},
                     {"type": "string"},
                     {"type": "boolean"},
-                    {"type": "array", "items": {"type": "string"}}
+                    {"type": "array", "items": {"type": ["string", "number"]}}
                   ]
                 }
               }
@@ -3944,6 +4122,154 @@
           "storeId": {"type": ["string", "null"], "description": "Set when the shop goes live"},
           "startedAt": {"$ref": "#/components/schemas/Timestamp"},
           "finishedAt": {"type": ["string", "null"], "format": "date-time"}
+        }
+      },
+      "ProspectOutcome": {
+        "type": "object",
+        "required": ["outcome"],
+        "properties": {
+          "outcome": {"type": "string", "enum": ["owner_not_in", "not_interested"]},
+          "reason": {
+            "type": "string",
+            "enum": ["fees", "no_smartphone", "thinking", "other"],
+            "description": "Needed when not interested"
+          }
+        }
+      },
+      "FieldKit": {
+        "type": "object",
+        "required": ["bag", "hubId", "hubName"],
+        "properties": {
+          "bag": {"$ref": "#/components/schemas/KitCount"},
+          "hubId": {"$ref": "#/components/schemas/Id"},
+          "hubName": {"type": "string"}
+        }
+      },
+      "NewKitRequest": {
+        "type": "object",
+        "required": ["item", "quantity"],
+        "properties": {
+          "item": {"type": "string", "enum": ["qrStands", "shelfStrips", "doorStickers"]},
+          "quantity": {"type": "integer", "minimum": 1, "maximum": 500}
+        }
+      },
+      "KitRequest": {
+        "type": "object",
+        "required": ["id", "hubId", "hubName", "item", "quantity", "status", "requestedAt"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "hubId": {"$ref": "#/components/schemas/Id"},
+          "hubName": {"type": "string"},
+          "item": {"type": "string", "enum": ["qrStands", "shelfStrips", "doorStickers"]},
+          "quantity": {"type": "integer"},
+          "status": {"type": "string", "enum": ["requested", "collected"]},
+          "requestedAt": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "FollowUp": {
+        "type": "object",
+        "required": [
+          "storeId",
+          "shopName",
+          "onboardedOn",
+          "day",
+          "appOpens",
+          "verifiedSales",
+          "salesThisWeek",
+          "productsAdded",
+          "firstSaleOn",
+          "nextVisitOn",
+          "visits"
+        ],
+        "properties": {
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "shopName": {"type": "string"},
+          "onboardedOn": {"type": "string", "format": "date"},
+          "day": {"type": "integer", "description": "Days since onboarding"},
+          "appOpens": {"type": "integer"},
+          "verifiedSales": {"type": "integer"},
+          "salesThisWeek": {"type": "integer"},
+          "productsAdded": {"type": "integer"},
+          "firstSaleOn": {"type": ["string", "null"], "format": "date"},
+          "nextVisitOn": {
+            "type": ["string", "null"],
+            "format": "date",
+            "description": "The next follow-up day from FOLLOW_UP_VISIT_DAYS not yet visited"
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["on", "actions"],
+              "properties": {
+                "on": {"type": "string", "format": "date"},
+                "actions": {"type": "array", "items": {"$ref": "#/components/schemas/FollowUpAction"}}
+              }
+            }
+          }
+        }
+      },
+      "FollowUpAction": {"type": "string", "enum": ["showed_sale", "added_products", "needs_support"]},
+      "FollowUpList": {
+        "type": "object",
+        "required": ["noSaleYet", "selling", "bonusEarnedKobo", "bonusPendingKobo"],
+        "properties": {
+          "noSaleYet": {"type": "array", "items": {"$ref": "#/components/schemas/FollowUp"}},
+          "selling": {"type": "array", "items": {"$ref": "#/components/schemas/FollowUp"}},
+          "bonusEarnedKobo": {"$ref": "#/components/schemas/Kobo"},
+          "bonusPendingKobo": {"$ref": "#/components/schemas/Kobo"}
+        }
+      },
+      "FollowUpVisit": {
+        "type": "object",
+        "required": ["actions"],
+        "properties": {
+          "actions": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"$ref": "#/components/schemas/FollowUpAction"}
+          }
+        }
+      },
+      "FieldAudit": {
+        "type": "object",
+        "required": ["id", "storeId", "shopName", "area", "kind", "campaignName", "dueOn", "status", "result"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "shopName": {"type": "string"},
+          "area": {"type": "string"},
+          "kind": {"type": "string", "enum": ["random", "display_check", "fraud_request"]},
+          "campaignName": {"type": ["string", "null"]},
+          "dueOn": {"type": "string", "format": "date"},
+          "status": {"type": "string", "enum": ["due", "done"]},
+          "result": {"oneOf": [{"type": "null"}, {"$ref": "#/components/schemas/AuditSubmission"}]}
+        }
+      },
+      "FieldAuditList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/FieldAudit"}}}
+      },
+      "AuditSubmission": {
+        "type": "object",
+        "required": ["open", "realTraffic", "stripsOnShelf", "photoUrls", "note"],
+        "properties": {
+          "open": {"type": "boolean", "description": "The shop is open and trading"},
+          "realTraffic": {"type": "boolean", "description": "Today's Chappi sales look like the real traffic seen"},
+          "stripsOnShelf": {"type": "boolean", "description": "Offer products are on the shelf with strips"},
+          "photoUrls": {"type": "array", "minItems": 1, "maxItems": 10, "items": {"type": "string", "minLength": 1}},
+          "note": {"type": "string", "maxLength": 1000}
+        }
+      },
+      "FieldTeam": {
+        "type": "object",
+        "required": ["supervisorName", "areas", "agents"],
+        "properties": {
+          "supervisorName": {"type": "string"},
+          "areas": {"type": "array", "items": {"type": "string"}},
+          "agents": {"type": "array", "items": {"$ref": "#/components/schemas/FieldAgentSummary"}}
         }
       }
     }

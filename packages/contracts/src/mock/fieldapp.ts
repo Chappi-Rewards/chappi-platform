@@ -4,6 +4,12 @@ import {
 } from '../../../config/params.js';
 import type { Agent } from './field.js';
 import { lagosDate } from './fixtures.js';
+import {
+  duePlan,
+  sampleFieldWork,
+  startFollowUp,
+  type FieldWork,
+} from './fieldwork.js';
 import { error, ok, type Context, type Handler, type S } from './reply.js';
 
 type Onboarding = S['Onboarding'] & { ownerPhone: string; agentId: string };
@@ -12,6 +18,7 @@ type Kit = S['KitCount'];
 
 export interface FieldApp {
   user: S['Me'];
+  work: FieldWork;
   agentId: string;
   prospects: Prospect[];
   onboardings: Onboarding[];
@@ -55,6 +62,7 @@ export function sampleFieldApp(now: Date): FieldApp {
       language: null,
       storeIds: [],
     },
+    work: sampleFieldWork(now),
     agentId: 'fa-yusuf',
     prospects: [
       prospect(
@@ -90,7 +98,10 @@ function agentOf(ctx: Context): Agent | null {
   );
 }
 
-function withAgent(ctx: Context, act: (agent: Agent) => ReturnType<Handler>) {
+export function withAgent(
+  ctx: Context,
+  act: (agent: Agent) => ReturnType<Handler>,
+) {
   const agent = agentOf(ctx);
   return agent
     ? act(agent)
@@ -98,7 +109,7 @@ function withAgent(ctx: Context, act: (agent: Agent) => ReturnType<Handler>) {
 }
 
 // Fields the mock keeps for itself never leave it.
-function without<T extends object>(record: T, ...keys: string[]): T {
+export function without<T extends object>(record: T, ...keys: string[]): T {
   const out = { ...record } as Record<string, unknown>;
   for (const key of keys) delete out[key];
   return out as T;
@@ -159,7 +170,8 @@ export const fieldAppHandlers: Record<string, Handler> = {
             name: p.shopName,
             detail: `${p.area}, ${p.landmark}`,
             plannedAt: p.plannedAt,
-          })),
+          }))
+          .concat(duePlan(ctx.state, agent.id, today)),
       });
     }),
 
@@ -373,6 +385,14 @@ export const fieldAppHandlers: Record<string, Handler> = {
       o.storeId = storeId;
       o.finishedAt = ctx.now.toISOString();
       agent.onboarded += 1;
+      startFollowUp(
+        ctx.state,
+        agent.id,
+        storeId,
+        o.shopName,
+        lagosDate(ctx.now),
+        o.kit!.productsAdded,
+      );
       const prospect = ctx.state.field.app.prospects.find(
         (p) => p.id === o.prospectId,
       );
