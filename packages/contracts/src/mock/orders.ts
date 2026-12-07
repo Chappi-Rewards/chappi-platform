@@ -260,6 +260,8 @@ export const ordersHandlers: Record<string, Handler> = {
         redeemedKobo: 0,
         amountDueKobo: order.totalKobo,
         recordedAt: ctx.now.toISOString(),
+        // Paid through Chappi when the order was placed.
+        paymentMethod: null,
       };
       ctx.state.sales.push(sale);
       applyCampaigns(ctx, sale);

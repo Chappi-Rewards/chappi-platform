@@ -2225,6 +2225,45 @@
           "404": {"$ref": "#/components/responses/NotFound"}
         }
       }
+    },
+    "/v1/auth/codes": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "sendSignInCode",
+        "summary": "Send a 6-digit sign-in code by SMS to a registered phone",
+        "security": [],
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignInCodeRequest"}}}
+        },
+        "responses": {
+          "202": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignInCodeSent"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/auth/sessions": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "signIn",
+        "summary": "Sign in with the phone and the code it received",
+        "security": [],
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignInRequest"}}}
+        },
+        "responses": {
+          "201": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Session"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
     }
   },
   "components": {
@@ -2369,7 +2408,8 @@
             "description": "Made on the phone, so a sale synced twice is recorded once"
           },
           "lines": {"type": "array", "items": {"$ref": "#/components/schemas/NewSaleLine"}},
-          "recordedAt": {"$ref": "#/components/schemas/Timestamp", "description": "When the sale happened, for sales made offline"}
+          "recordedAt": {"$ref": "#/components/schemas/Timestamp", "description": "When the sale happened, for sales made offline"},
+          "paymentMethod": {"$ref": "#/components/schemas/PaymentMethod"}
         }
       },
       "SaleLine": {
@@ -2408,7 +2448,8 @@
           "pointsRedeemed",
           "redeemedKobo",
           "amountDueKobo",
-          "recordedAt"
+          "recordedAt",
+          "paymentMethod"
         ],
         "properties": {
           "id": {"$ref": "#/components/schemas/Id"},
@@ -2425,7 +2466,8 @@
           "pointsRedeemed": {"type": "integer", "minimum": 0},
           "redeemedKobo": {"$ref": "#/components/schemas/Kobo"},
           "amountDueKobo": {"$ref": "#/components/schemas/Kobo", "description": "What the shopper still pays after points"},
-          "recordedAt": {"$ref": "#/components/schemas/Timestamp"}
+          "recordedAt": {"$ref": "#/components/schemas/Timestamp"},
+          "paymentMethod": {"oneOf": [{"type": "null"}, {"$ref": "#/components/schemas/PaymentMethod"}]}
         }
       },
       "SalePage": {
@@ -4271,6 +4313,37 @@
           "areas": {"type": "array", "items": {"type": "string"}},
           "agents": {"type": "array", "items": {"$ref": "#/components/schemas/FieldAgentSummary"}}
         }
+      },
+      "SignInCodeRequest": {
+        "type": "object",
+        "required": ["phone"],
+        "properties": {"phone": {"type": "string", "pattern": "^\\+234[0-9]{10}$"}}
+      },
+      "SignInCodeSent": {
+        "type": "object",
+        "required": ["sentTo"],
+        "properties": {"sentTo": {"type": "string", "description": "The phone, masked"}}
+      },
+      "SignInRequest": {
+        "type": "object",
+        "required": ["phone", "code"],
+        "properties": {
+          "phone": {"type": "string", "pattern": "^\\+234[0-9]{10}$"},
+          "code": {"type": "string", "pattern": "^[0-9]{6}$"}
+        }
+      },
+      "Session": {
+        "type": "object",
+        "required": ["token", "me"],
+        "properties": {
+          "token": {"type": "string", "description": "Bearer token for every later call"},
+          "me": {"$ref": "#/components/schemas/Me"}
+        }
+      },
+      "PaymentMethod": {
+        "type": "string",
+        "enum": ["cash", "pos", "transfer"],
+        "description": "How the customer paid the shop; money taken this way is not in the shop's payout"
       }
     }
   }

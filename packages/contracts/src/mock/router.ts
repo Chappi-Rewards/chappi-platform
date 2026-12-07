@@ -1,6 +1,6 @@
 import { OFFER_CONFIRMATION_EXPIRY_DAYS } from '../../../config/params.js';
 import contract from '../../openapi.json' with { type: 'json' };
-import { seed, type Seed } from './fixtures.js';
+import { SAMPLE_PHONE_CODE, seed, type Seed } from './fixtures.js';
 import {
   error,
   ok,
@@ -28,6 +28,8 @@ import { fieldWorkHandlers } from './fieldwork.js';
 
 const DAY_MS = 86_400_000;
 const WRITE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
+// Routes that work before signing in.
+const PUBLIC = new Set(['sendSignInCode', 'signIn']);
 
 function matches(product: S['Product'], words: string | null): boolean {
   if (!words) return true;
@@ -68,6 +70,14 @@ function recordOf(state: Seed, user: User): S['Me'] {
   return state.me;
 }
 
+function userByPhone(state: Seed, phone: string): User | null {
+  return (
+    (Object.values(TOKENS) as User[]).find(
+      (u) => recordOf(state, u).phone === phone,
+    ) ?? null
+  );
+}
+
 // The shopper record also holds mock-only fields (points, PIN); only contract fields go out.
 function publicMe(shopper: S['Me']): S['Me'] {
   const { id, phone, name, roles, language, storeIds } = shopper;
@@ -92,6 +102,32 @@ export const handlers: Record<string, Handler> = {
   ...fieldAppHandlers,
   ...fieldWorkHandlers,
   getMe: ({ state, user }) => ok(publicMe(recordOf(state, user))),
+
+  // Sign-in for every app. The mock sends no SMS: the code is always SAMPLE_PHONE_CODE, and the
+  // token it returns is the sample user's mock token, so later calls act as that user.
+  sendSignInCode: ({ state, body }) => {
+    const phone = (body as { phone?: unknown } | null)?.phone;
+    if (typeof phone !== 'string' || !/^\+234[0-9]{10}$/.test(phone))
+      return error(
+        400,
+        'invalid_phone',
+        'Give the phone as +234 and 10 digits',
+      );
+    if (!userByPhone(state, phone))
+      return error(404, 'not_registered', 'No Chappi account uses this phone');
+    return ok({ sentTo: `${phone.slice(0, 7)}****${phone.slice(-3)}` }, 202);
+  },
+
+  signIn: ({ state, body }) => {
+    const { phone, code } = (body ?? {}) as { phone?: string; code?: string };
+    const user = typeof phone === 'string' ? userByPhone(state, phone) : null;
+    if (!user)
+      return error(404, 'not_registered', 'No Chappi account uses this phone');
+    if (code !== SAMPLE_PHONE_CODE)
+      return error(400, 'wrong_code', 'That code is not right');
+    const token = Object.keys(TOKENS).find((t) => TOKENS[t] === user)!;
+    return ok({ token, me: publicMe(recordOf(state, user)) }, 201);
+  },
 
   setMyLanguage: ({ state, body, user }) => {
     const language = (body as { language?: unknown } | null)?.language;
@@ -202,7 +238,7 @@ export function createMockFetch(options: MockOptions = {}): typeof fetch {
         'no_route',
         `${request.method} ${url.pathname} is not in the contract`,
       );
-    if (options.signedIn === false)
+    if (options.signedIn === false && !PUBLIC.has(route.operationId))
       return error(401, 'unauthorised', 'Sign in first');
     const values = url.pathname
       .match(route.pattern)!

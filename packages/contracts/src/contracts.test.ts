@@ -705,6 +705,16 @@ const EXAMPLES: Record<
   },
   getFieldTeam: { path: '/v1/field/team', token: SUPERVISOR },
   getTeamAgent: { path: '/v1/field/team/fa-sani', token: SUPERVISOR },
+  sendSignInCode: {
+    path: '/v1/auth/codes',
+    body: { phone: '+2348030000001' },
+    status: 202,
+  },
+  signIn: {
+    path: '/v1/auth/sessions',
+    body: { phone: '+2348030000001', code: SAMPLE_PHONE_CODE },
+    status: 201,
+  },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
 
@@ -4313,6 +4323,75 @@ describe('field agent app: follow-ups, audits, kit and the team', () => {
       'Kubwa hub',
     ]);
     expect((await get(mock, '/v1/ops/cities', CITY_MANAGER)).status).toBe(403);
+  });
+});
+
+describe('sign-in and how a sale was paid', () => {
+  it('signs a registered phone in with its code and returns a working token', async () => {
+    const mock = createMockFetch({ now: () => NOW, signedIn: false });
+    const ask = (body: unknown, key: string) =>
+      call(mock, 'post', '/v1/auth/codes', body, key, '');
+    expect((await ask({ phone: '+2348030000001' }, 's1')).body).toEqual({
+      sentTo: '+234803****001',
+    });
+    expect((await ask({ phone: '08030000001' }, 's2')).status).toBe(400);
+    expect((await ask({ phone: '+2348099999999' }, 's3')).body.error).toBe(
+      'not_registered',
+    );
+    const signIn = (code: string, key: string) =>
+      call(
+        mock,
+        'post',
+        '/v1/auth/sessions',
+        { phone: '+2348030000001', code },
+        key,
+        '',
+      );
+    expect((await signIn('111111', 's4')).body.error).toBe('wrong_code');
+    const session = (await signIn(SAMPLE_PHONE_CODE, 's5')).body;
+    expect(session).toMatchObject({
+      token: MERCHANT,
+      me: { name: 'Musa Abdullahi' },
+    });
+    const staff = await call(
+      mock,
+      'post',
+      '/v1/auth/sessions',
+      { phone: '+2348030000014', code: SAMPLE_PHONE_CODE },
+      's6',
+      '',
+    );
+    expect(staff.body.token).toBe(ADMIN);
+    expect(
+      (await call(mock, 'get', '/v1/me', undefined, 'k', MERCHANT)).status,
+    ).toBe(401);
+  });
+
+  it('keeps how the customer paid, and refuses anything else', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const path = '/v1/stores/st-alhaji-musa/sales';
+    const pos = await call(
+      mock,
+      'post',
+      path,
+      { ...SALE, paymentMethod: 'pos' },
+      'p1',
+    );
+    expect(pos.body.paymentMethod).toBe('pos');
+    const none = await call(
+      mock,
+      'post',
+      path,
+      { ...SALE, clientSaleId: 'phone-sale-0002' },
+      'p2',
+    );
+    expect(none.body.paymentMethod).toBeNull();
+    const card = {
+      ...SALE,
+      clientSaleId: 'phone-sale-0003',
+      paymentMethod: 'card',
+    };
+    expect((await call(mock, 'post', path, card, 'p3')).status).toBe(400);
   });
 });
 

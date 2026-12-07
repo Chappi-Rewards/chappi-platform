@@ -1837,6 +1837,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a 6-digit sign-in code by SMS to a registered phone */
+        post: operations["sendSignInCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign in with the phone and the code it received */
+        post: operations["signIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1925,6 +1959,7 @@ export interface components {
             lines: components["schemas"]["NewSaleLine"][];
             /** @description When the sale happened, for sales made offline */
             recordedAt?: components["schemas"]["Timestamp"];
+            paymentMethod?: components["schemas"]["PaymentMethod"];
         };
         SaleLine: {
             productId: components["schemas"]["Id"];
@@ -1959,6 +1994,7 @@ export interface components {
             /** @description What the shopper still pays after points */
             amountDueKobo: components["schemas"]["Kobo"];
             recordedAt: components["schemas"]["Timestamp"];
+            paymentMethod: null | components["schemas"]["PaymentMethod"];
         };
         SalePage: {
             items: components["schemas"]["Sale"][];
@@ -3086,6 +3122,27 @@ export interface components {
             areas: string[];
             agents: components["schemas"]["FieldAgentSummary"][];
         };
+        SignInCodeRequest: {
+            phone: string;
+        };
+        SignInCodeSent: {
+            /** @description The phone, masked */
+            sentTo: string;
+        };
+        SignInRequest: {
+            phone: string;
+            code: string;
+        };
+        Session: {
+            /** @description Bearer token for every later call */
+            token: string;
+            me: components["schemas"]["Me"];
+        };
+        /**
+         * @description How the customer paid the shop; money taken this way is not in the shop's payout
+         * @enum {string}
+         */
+        PaymentMethod: "cash" | "pos" | "transfer";
     };
     responses: {
         /** @description The request is not valid */
@@ -6340,6 +6397,64 @@ export interface operations {
             };
             401: components["responses"]["Unauthorised"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sendSignInCode: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInCodeSent"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    signIn: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
