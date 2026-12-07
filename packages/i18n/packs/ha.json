@@ -603,6 +603,31 @@
     "field.kit.hubShort": "",
     "field.kit.sent": "",
     "field.kit.sentBody": "",
-    "field.me.kit": ""
+    "field.me.kit": "",
+    "field.alerts.view": "",
+    "field.team.title": "",
+    "field.team.body": {
+      "one": "",
+      "other": ""
+    },
+    "field.team.line": "",
+    "field.agent.activated": "",
+    "field.agent.visitsToday": "",
+    "field.agent.rideAlong": "",
+    "field.agent.book": "",
+    "field.agent.booked": "",
+    "field.agent.bookedTitle": "",
+    "field.agent.bookedBody": "",
+    "field.agent.back": "",
+    "field.city.title": "",
+    "field.city.body": "",
+    "field.city.visited": "",
+    "field.city.onboarded": "",
+    "field.city.activated": "",
+    "field.city.activatedValue": "",
+    "field.city.stockOk": "",
+    "field.city.low": "",
+    "field.tab.team": "",
+    "field.tab.city": ""
   }
 }

@@ -603,6 +603,31 @@
     "field.kit.hubShort": "The hub does not hold that many. Ask for fewer.",
     "field.kit.sent": "Request sent",
     "field.kit.sentBody": "Collect {count} {item} at {hub}.",
-    "field.me.kit": "Kit in my bag"
+    "field.me.kit": "Kit in my bag",
+    "field.alerts.view": "View",
+    "field.team.title": "My team",
+    "field.team.body": {
+      "one": "{count} agent in {areas}",
+      "other": "{count} agents in {areas}"
+    },
+    "field.team.line": "{onboarded} onboarded, {active} active",
+    "field.agent.activated": "With a verified sale in 14 days",
+    "field.agent.visitsToday": "Visits logged today",
+    "field.agent.rideAlong": "Plan a ride-along. Choose the day you go out with them.",
+    "field.agent.book": "Book the ride-along",
+    "field.agent.booked": "Ride-along booked for {date} with {name}.",
+    "field.agent.bookedTitle": "Ride-along booked",
+    "field.agent.bookedBody": "You go out with {name} on {date}.",
+    "field.agent.back": "Back to my team",
+    "field.city.title": "City",
+    "field.city.body": "City manager view, this month",
+    "field.city.visited": "Shops visited",
+    "field.city.onboarded": "Onboarded",
+    "field.city.activated": "Verified sale within 14 days",
+    "field.city.activatedValue": "{count}, {share}",
+    "field.city.stockOk": "Kit stock OK",
+    "field.city.low": "Low: {items}",
+    "field.tab.team": "Team",
+    "field.tab.city": "City"
   }
 }
