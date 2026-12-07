@@ -2301,6 +2301,24 @@
           "401": {"$ref": "#/components/responses/Unauthorised"}
         }
       }
+    },
+    "/v1/photos": {
+      "post": {
+        "tags": ["Field"],
+        "operationId": "uploadPhoto",
+        "summary": "Store a compressed JPEG taken in the field (shop front, audit shelf) and get its URL to put in a record",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewPhoto"}}}},
+        "responses": {
+          "201": {
+            "description": "Stored",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StoredPhoto"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
     }
   },
   "components": {
@@ -4396,6 +4414,19 @@
         "type": "object",
         "required": ["items"],
         "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Bank"}}}
+      },
+      "NewPhoto": {
+        "type": "object",
+        "required": ["contentType", "dataBase64"],
+        "properties": {
+          "contentType": {"type": "string", "enum": ["image/jpeg"]},
+          "dataBase64": {"type": "string", "minLength": 4, "description": "The JPEG, base64; at most PHOTO_MAX_BYTES once decoded"}
+        }
+      },
+      "StoredPhoto": {
+        "type": "object",
+        "required": ["url", "bytes"],
+        "properties": {"url": {"type": "string"}, "bytes": {"type": "integer", "minimum": 1}}
       }
     }
   }

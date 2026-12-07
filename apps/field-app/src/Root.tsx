@@ -7,6 +7,7 @@ import { randomUUID } from 'expo-crypto';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { App, type AppConfig } from './App.js';
+import { expoDevice } from './deviceExpo.js';
 
 // API mode and address come from the environment: EXPO_PUBLIC_API_MODE is mock (the default,
 // the whole API inside the app) or live, with EXPO_PUBLIC_API_URL for live.
@@ -14,6 +15,7 @@ const CONFIG: AppConfig = {
   mode: process.env.EXPO_PUBLIC_API_MODE,
   baseUrl: process.env.EXPO_PUBLIC_API_URL,
   newId: randomUUID,
+  device: expoDevice,
 };
 
 export function Root() {

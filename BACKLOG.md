@@ -28,3 +28,5 @@ Merchant help: WhatsApp chat and call buttons need the confirmed Chappi support 
 Merchant app: shop QR for transfers and shop lookup (design MShopQR), and POS terminal and owner identity rows in shop details, need routes and a QR payload rule.
 Apps: move Screen, Body, Row, Segments and the phone helpers into packages/mobile-core; the merchant and field apps each have a copy.
 Field app: sign in with staff number and PIN (design FSignIn) needs Identity routes for staff credentials.
+Field onboarding: the QR the owner scans to install Chappi for Business (design FOnboard) needs the store listing or install link.
+API build: store field photos in Nobus object storage in Lagos behind POST /v1/photos.

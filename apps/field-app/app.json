@@ -13,6 +13,21 @@
     },
     "extra": {
       "apiMode": "mock"
-    }
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Chappi Field takes photos of shop fronts and shelves for onboarding and audits.",
+          "photosPermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Chappi Field records where a shop is when you onboard it."
+        }
+      ]
+    ]
   }
 }

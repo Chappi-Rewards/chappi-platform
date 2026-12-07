@@ -390,6 +390,12 @@ const EXAMPLES: Record<
   },
   getStoreWallet: { path: '/v1/stores/st-alhaji-musa/wallet', setup: makeSale },
   listBanks: { path: '/v1/banks' },
+  uploadPhoto: {
+    path: '/v1/photos',
+    body: { contentType: 'image/jpeg', dataBase64: '/9j/4AAQSkZJRg==' },
+    token: AGENT,
+    status: 201,
+  },
   listStorePayouts: { path: '/v1/stores/st-alhaji-musa/payouts' },
   getPayout: { path: '/v1/payouts/payout-2026-12-04' },
   listMonthlyStatements: { path: '/v1/stores/st-alhaji-musa/statements' },
@@ -4554,5 +4560,33 @@ describe('schema checker', () => {
         root,
       ),
     ).toHaveLength(3);
+  });
+});
+
+describe('field photos', () => {
+  it('stores only JPEGs within the size limit, and only for the field team', async () => {
+    const api = createApi({ mode: 'mock', token: () => AGENT });
+    const send = (dataBase64: string) =>
+      api.POST('/v1/photos', {
+        params: {
+          header: {
+            'Idempotency-Key': `photo-${dataBase64.length}-${dataBase64.slice(0, 6)}`,
+          },
+        },
+        body: { contentType: 'image/jpeg', dataBase64 },
+      });
+    expect((await send('/9j/4AAQSkZJRg==')).data).toMatchObject({ bytes: 10 });
+    expect((await send('iVBORw0KGgo=')).response.status).toBe(400); // a PNG
+    const tooBig = `/9j/${'A'.repeat(Math.ceil((params.PHOTO_MAX_BYTES * 4) / 3))}`;
+    expect(
+      (await send(tooBig.slice(0, tooBig.length - (tooBig.length % 4))))
+        .response.status,
+    ).toBe(400);
+    const shop = createApi({ mode: 'mock', token: () => 'mock-merchant' });
+    const refused = await shop.POST('/v1/photos', {
+      params: { header: { 'Idempotency-Key': 'photo-from-shop' } },
+      body: { contentType: 'image/jpeg', dataBase64: '/9j/4AAQSkZJRg==' },
+    });
+    expect(refused.response.status).toBe(403);
   });
 });
