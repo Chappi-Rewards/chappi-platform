@@ -1,25 +1,20 @@
 # Handoff
 
 ## What changed
-- U00-4k: the Ops console's money safety in the contract and mock, following the U03 prompt and
-  the fraud engine in docs/spec/stack.md.
-- Fraud cases: flags from the limits, hold a store's bonuses, then request a release or a
-  claw-back; a second, different person approves or rejects. Every decision is kept on the case.
-- Payout runs: the day's run shows money left out by open holds, and goes to the bank only after
-  two different approvers.
-- Audit log: every ops write, with who did it, readable by admins.
-- The `ops` role splits into ops_support, ops_fraud, ops_finance and ops_admin, with a mock user
-  for each.
+- Daily check-in rule, decided by the project owner: 1 point a day, then 2 points a day once a
+  shopper has checked in 10 days in a row, while the streak lasts; a missed day starts again at 1.
+- Funded by a new Chappi engagement budget, so no check-in point is unfunded.
+- Added to the operating model (launch parameters and money rules), docs/spec/params.md and
+  model.md, params.ts (CHECK_IN_DAILY_POINTS, CHECK_IN_STREAK_DAYS, CHECK_IN_STREAK_DAILY_POINTS,
+  CHECK_IN_POINTS_FUNDER) and its test, and DECISIONS.md.
+- The approved design has the check-in and the shopping list with expected points (SCheckIn,
+  SCheckInStreak, SList, SListStore).
 
 ## Decisions
-- Acceptance from U03: support can look but never hold, release or approve; a claw-back or
-  release never completes without a second approver; the tests prove both.
-- Claw-backs come out of held bonuses, never more than is held. The Ledger reversal entry that
-  follows belongs to the Fraud and Ledger T-tasks.
+- A check-in day is the Lagos calendar day, as for payouts.
 
 ## Open issues
-- None new.
+- None new. Building check-in and the list is in BACKLOG.md for U06.
 
 ## Next task
-- Review U00-4k after U00-4j (#33); then U00-4l merchants, shoppers, catalogue review and data
-  requests.
+- Review #35, #36, #37, then this; then U00-4o field operations and city launches.

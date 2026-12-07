@@ -8,3 +8,4 @@ Params: the store's commission on bills and airtime it sells, from the aggregato
 Mock API: run the other seven campaign types (instant discount, bundle, trial, repeat purchase, sell-through target, stocking, display) as Campaigns builds them (U00-4h).
 Mock API: seed a live Sunrise Malt campaign with two weeks of rewards across 20 or more shoppers, so Brand Hub screens show results from the start (U00-4i).
 Mock API: delivery jobs offered to distributors on their routes (Chappi Retail and online-order deliveries), with the Delivery service in Phase 2 (U00-4j).
+Shopper app (U06): daily check-in (one a Lagos day, streak per CHECK_IN_* params, posted to the ledger with CHECK_IN_POINTS_FUNDER) and the shopping list with points expected at a chosen shop, as in the approved design (SCheckIn, SList).
