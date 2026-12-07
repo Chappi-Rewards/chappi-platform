@@ -34,6 +34,12 @@ export const DELIVERY_FEE_POLICY = 'shopper_at_cost';
 export const CHAPPI_STORE_FEE_POLICY = 'merchant_list_rate';
 export const POINT_SPENDING_APPROVAL_METHODS = ['pin', 'fingerprint'] as const;
 export const LEGACY_POINTS_FUNDER = 'chappi_launch_budget';
+// docs/spec/params.md: daily check-in. Points a day until the streak reaches CHECK_IN_STREAK_DAYS
+// check-ins in a row, then CHECK_IN_STREAK_DAILY_POINTS a day while it lasts; a missed day restarts it.
+export const CHECK_IN_DAILY_POINTS = 1;
+export const CHECK_IN_STREAK_DAYS = 10;
+export const CHECK_IN_STREAK_DAILY_POINTS = 2;
+export const CHECK_IN_POINTS_FUNDER = 'chappi_engagement_budget';
 
 // docs/spec/model.md: fraud limits and operating rules.
 export const CAMPAIGN_PRODUCT_SHOPPER_DAILY_UNITS = 3;

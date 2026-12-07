@@ -23,3 +23,5 @@ U00-3 and U00-4: the project owner approved react-native-web (development, to te
 Redemption: the project owner decided that a sale paid partly with points earns points only on the part paid in cash or by transfer. Added as step 4 of the redemption flow in the operating model and docs/spec/flows/redemption.md.
 
 Payouts: the project owner decided that payouts go out every day, weekends and public holidays included; there is no holiday calendar. MERCHANT_PAYOUT_MAX_WORKING_DAYS and DISTRIBUTOR_PAYMENT_MAX_WORKING_DAYS are renamed MERCHANT_PAYOUT_MAX_DAYS and DISTRIBUTOR_PAYMENT_MAX_DAYS (still 1). The operating model and docs/spec (players, model, stack, payouts flow) say the same.
+
+Daily check-in: the project owner decided that shoppers earn 1 point a day for checking in, and 2 points a day once they have checked in 10 days in a row, for as long as the streak lasts; a missed day starts again at 1 point. A new Chappi engagement budget funds these points, so none is unfunded. Added to the operating model (launch parameters and money rules), docs/spec and params.ts.

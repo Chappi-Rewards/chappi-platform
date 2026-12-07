@@ -281,7 +281,7 @@ These rules are enforced in code, not left to judgement. A change to any of them
 **Money**
 
 - Customer funds, campaign wallets and points value sit with the CBN-licensed payment partner, ring-fenced.
-- Merchant-funded points are charged to the merchant at the time of the sale. Chappi funds points only for launch campaigns with a fixed budget.
+- Merchant-funded points are charged to the merchant at the time of the sale. Chappi funds points only for launch campaigns with a fixed budget and for daily check-ins, which the Chappi engagement budget funds.
 - Merchant sales are paid out the next day, every day of the week. Campaign bonuses are paid weekly after the hold.
 
 **Managed supply switch-on.** Chappi Retail supplies a category in a city only when all four hold over three consecutive months of Chappi data:
@@ -328,6 +328,7 @@ A category that falls below any condition for two consecutive months is switched
 | Sale QR | Single use, expires after 15 minutes |
 | Spending points | Approved with a 4-digit transaction PIN or fingerprint; 5 wrong PIN entries lock it for 30 minutes |
 | Points issued before launch | Converted at 10 old points to 1 point, rounded up to the next whole point, funded from the Chappi launch budget, expiring 12 months after conversion |
+| Daily check-in | 1 point a day for checking in on the shopper app; after 10 check-ins in a row, 2 points a day for as long as the streak continues; a missed day starts again at 1 point; funded from the Chappi engagement budget |
 | Chappi Partner Store qualification | 6 consecutive months on Chappi with a verified sale every week; average Chappi sales of at least ₦1.5 million a month over those 6 months; at least 100 points redemptions a month on average; fraud flag rate under 2%; at least 95% of orders accepted; stock checks done on time; no missed credit repayment |
 | Chappi Partner Store standard, to keep the badge | Every month: fraud flag rate under 2%, at least 95% of orders accepted, stock checks done on time. Two months in a row below it removes the badge until the store qualifies again |
 | Growth credit, Chappi Partner Stores only | Made by the finance partner; up to 3 months of the store's average monthly Chappi sales and never more than ₦5 million; term up to 12 months; paid directly to approved suppliers for store improvement or a second outlet; repayments deducted from payouts, never more than 20% of any payout |
