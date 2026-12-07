@@ -25,6 +25,13 @@ function merchantStore(ctx: Context, storeId: string): Reply | null {
     return error(404, 'not_found', 'No such store');
   if (!ctx.state.me.storeIds.includes(storeId))
     return error(403, 'forbidden', 'Not your store');
+  if (ctx.state.storeProfiles[storeId]?.status === 'suspended') {
+    return error(
+      403,
+      'store_suspended',
+      'This store is suspended; contact Chappi support',
+    );
+  }
   return null;
 }
 

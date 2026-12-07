@@ -9,3 +9,5 @@ Mock API: run the other seven campaign types (instant discount, bundle, trial, r
 Mock API: seed a live Sunrise Malt campaign with two weeks of rewards across 20 or more shoppers, so Brand Hub screens show results from the start (U00-4i).
 Mock API: delivery jobs offered to distributors on their routes (Chappi Retail and online-order deliveries), with the Delivery service in Phase 2 (U00-4j).
 Shopper app (U06): daily check-in (one a Lagos day, streak per CHECK_IN_* params, posted to the ledger with CHECK_IN_POINTS_FUNDER) and the shopping list with points expected at a chosen shop, as in the approved design (SCheckIn, SList).
+Ops console: points adjustments by support within a limit set in params.ts ("adjust up to 500 points" in the Role design); the limit is not yet in the operating model (U00-4n).
+Ops console: the field activation target ("Target 80%" in the Field design) needs a value in the operating model and params.ts before U00-4o shows it (U00-4n).

@@ -96,13 +96,13 @@ export function samplePayoutRuns(now: Date): S['PayoutRun'][] {
   ];
 }
 
-function allowed(ctx: Context, roles: OpsRole[]): Reply | null {
+export function allowed(ctx: Context, roles: OpsRole[]): Reply | null {
   return isOps(ctx.user) && roles.includes(ctx.user)
     ? null
     : error(403, 'forbidden', 'Your role cannot do this');
 }
 
-function audit(
+export function audit(
   ctx: Context,
   action: string,
   target: string,
@@ -120,7 +120,7 @@ function audit(
 }
 
 const actorId = (ctx: Context) => ctx.state.opsUsers[ctx.user as OpsRole].id;
-const note = (ctx: Context) => {
+export const note = (ctx: Context) => {
   const text = (ctx.body as { note?: unknown } | null)?.note;
   return typeof text === 'string' && text.trim().length >= 3
     ? text.trim()

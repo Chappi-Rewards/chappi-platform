@@ -18,7 +18,9 @@
     {"name": "Bills and airtime", "description": "Airtime, data and bills through the aggregator."},
     {"name": "Credit rail", "description": "Merchant credit through the licensed finance partner."},
     {"name": "Campaigns", "description": "Brand campaigns, funded from the brand wallet."},
-    {"name": "Fraud and risk", "description": "Flags, cases, holds and claw-backs."}
+    {"name": "Fraud and risk", "description": "Flags, cases, holds and claw-backs."},
+    {"name": "Support", "description": "Help requests from merchants, shoppers and distributors."},
+    {"name": "Settings", "description": "Launch parameters and ops roles, read-only."}
   ],
   "paths": {
     "/v1/me": {
@@ -1354,6 +1356,415 @@
           "403": {"$ref": "#/components/responses/Forbidden"}
         }
       }
+    },
+    "/v1/ops/merchants": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "listOpsMerchants",
+        "summary": "Search stores by name, owner or area",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Words in the store name, owner name or area",
+            "schema": {"type": "string"}
+          },
+          {"name": "city", "in": "query", "required": false, "schema": {"$ref": "#/components/schemas/City"}},
+          {"$ref": "#/components/parameters/Cursor"},
+          {"$ref": "#/components/parameters/Limit"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsMerchantPage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/merchants/{storeId}": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "getOpsMerchant",
+        "summary": "A store's profile: identity, sales, fees against the cap, credit, cases and notes",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsMerchantProfile"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/ops/merchants/{storeId}/notes": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "addMerchantNote",
+        "summary": "Add a note to the store's history",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}, {"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsNote"}}}},
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsMerchantProfile"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/ops/merchants/{storeId}/status": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "setMerchantStatus",
+        "summary": "Suspend a store, which stops its sales, or reinstate it",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}, {"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MerchantStatusChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsMerchantProfile"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/shoppers": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "findOpsShoppers",
+        "summary": "Find a shopper by phone number",
+        "parameters": [
+          {
+            "name": "phone",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^\\+234[0-9]{10}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsShopperList"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/shoppers/{shopperId}/points": {
+      "get": {
+        "tags": ["Ledger"],
+        "operationId": "getShopperPointsHistory",
+        "summary": "Every points movement for a shopper, newest first",
+        "parameters": [{"name": "shopperId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PointsHistory"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/me/data-requests": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "requestMyData",
+        "summary": "The shopper asks for a copy of their data or for its deletion",
+        "description": "Handled through the Ops console within the period the Nigeria Data Protection Act sets.",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewDataRequest"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "The request",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DataRequest"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/data-requests": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "listDataRequests",
+        "summary": "Data access and deletion requests, oldest open first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DataRequestList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/data-requests/{requestId}/complete": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "completeDataRequest",
+        "summary": "Mark a data request done, with what was sent or deleted",
+        "parameters": [
+          {"name": "requestId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsNote"}}}},
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DataRequest"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/catalogue/submissions": {
+      "post": {
+        "tags": ["Catalogue"],
+        "operationId": "submitProduct",
+        "summary": "A store adds a product the catalogue lacks; it waits for review",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewProductSubmission"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "The product, in review",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Product"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/catalogue/submissions": {
+      "get": {
+        "tags": ["Catalogue"],
+        "operationId": "listCatalogueSubmissions",
+        "summary": "Products waiting for review, oldest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CatalogueSubmissionList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/catalogue/submissions/{productId}/approve": {
+      "post": {
+        "tags": ["Catalogue"],
+        "operationId": "approveCatalogueSubmission",
+        "summary": "Put the product live, or merge it into a matching catalogue product",
+        "parameters": [
+          {"name": "productId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SubmissionApproval"}}}
+        },
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Product"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/catalogue/submissions/{productId}/reject": {
+      "post": {
+        "tags": ["Catalogue"],
+        "operationId": "rejectCatalogueSubmission",
+        "summary": "Reject the product with a reason the store sees",
+        "parameters": [
+          {"name": "productId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsNote"}}}},
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CatalogueSubmission"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/support/tickets": {
+      "post": {
+        "tags": ["Support"],
+        "operationId": "openSupportTicket",
+        "summary": "A merchant, shopper or distributor asks for help in the app",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewSupportTicket"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportTicket"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"}
+        }
+      },
+      "get": {
+        "tags": ["Support"],
+        "operationId": "listMySupportTickets",
+        "summary": "My own tickets and their replies, newest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportTicketList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/support/tickets/{ticketId}/messages": {
+      "post": {
+        "tags": ["Support"],
+        "operationId": "replyToSupportTicket",
+        "summary": "Add a message; the asker or ops support can write",
+        "parameters": [
+          {"name": "ticketId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportMessageText"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportTicket"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/support/tickets": {
+      "get": {
+        "tags": ["Support"],
+        "operationId": "listSupportInbox",
+        "summary": "Tickets for support, longest waiting first",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string", "enum": ["open", "resolved"]}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportTicketList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/support/tickets/{ticketId}": {
+      "get": {
+        "tags": ["Support"],
+        "operationId": "getSupportTicket",
+        "summary": "A ticket with the store or shopper it is about",
+        "parameters": [{"name": "ticketId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportTicketDetail"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/ops/support/tickets/{ticketId}/resolve": {
+      "post": {
+        "tags": ["Support"],
+        "operationId": "resolveSupportTicket",
+        "summary": "Close the ticket with a note; it goes in the audit log",
+        "parameters": [
+          {"name": "ticketId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsNote"}}}},
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SupportTicket"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/settings": {
+      "get": {
+        "tags": ["Settings"],
+        "operationId": "getOpsSettings",
+        "summary": "Launch parameters, read-only, and what each ops role can do",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsSettings"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
     }
   },
   "components": {
@@ -2615,6 +3026,308 @@
         "properties": {
           "items": {"type": "array", "items": {"$ref": "#/components/schemas/AuditEntry"}},
           "nextCursor": {"type": ["string", "null"]}
+        }
+      },
+      "MerchantStatus": {"type": "string", "enum": ["active", "suspended"]},
+      "OpsMerchant": {
+        "type": "object",
+        "required": [
+          "storeId",
+          "name",
+          "ownerName",
+          "phoneLast4",
+          "city",
+          "area",
+          "plan",
+          "identityStatus",
+          "status",
+          "joinedOn",
+          "openCases"
+        ],
+        "properties": {
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "ownerName": {"type": "string"},
+          "phoneLast4": {"type": "string", "pattern": "^[0-9]{4}$"},
+          "city": {"$ref": "#/components/schemas/City"},
+          "area": {"type": "string"},
+          "plan": {"type": "string", "enum": ["basic", "pro"]},
+          "identityStatus": {
+            "type": "string",
+            "enum": ["verified", "pending", "failed"],
+            "description": "BVN and ID checked by the bank partner"
+          },
+          "status": {"$ref": "#/components/schemas/MerchantStatus"},
+          "joinedOn": {"type": "string", "format": "date"},
+          "openCases": {"type": "integer", "minimum": 0}
+        }
+      },
+      "OpsMerchantPage": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/OpsMerchant"}},
+          "nextCursor": {"type": ["string", "null"]}
+        }
+      },
+      "OpsNoteEntry": {
+        "type": "object",
+        "required": ["text", "authorName", "at"],
+        "properties": {
+          "text": {"type": "string"},
+          "authorName": {"type": "string"},
+          "at": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "OpsMerchantProfile": {
+        "type": "object",
+        "required": [
+          "merchant",
+          "landmark",
+          "monthSalesKobo",
+          "monthFeesKobo",
+          "monthFeeCapKobo",
+          "creditOwedKobo",
+          "cases",
+          "notes"
+        ],
+        "properties": {
+          "merchant": {"$ref": "#/components/schemas/OpsMerchant"},
+          "landmark": {"type": "string"},
+          "monthSalesKobo": {"$ref": "#/components/schemas/Kobo"},
+          "monthFeesKobo": {"$ref": "#/components/schemas/Kobo"},
+          "monthFeeCapKobo": {"$ref": "#/components/schemas/Kobo"},
+          "creditOwedKobo": {"$ref": "#/components/schemas/Kobo"},
+          "cases": {"type": "array", "items": {"$ref": "#/components/schemas/Id"}},
+          "notes": {"type": "array", "items": {"$ref": "#/components/schemas/OpsNoteEntry"}}
+        }
+      },
+      "OpsNote": {
+        "type": "object",
+        "required": ["note"],
+        "properties": {"note": {"type": "string", "minLength": 3, "maxLength": 1000}}
+      },
+      "MerchantStatusChange": {
+        "type": "object",
+        "required": ["status", "note"],
+        "properties": {"status": {"$ref": "#/components/schemas/MerchantStatus"}, "note": {"type": "string", "minLength": 3}}
+      },
+      "OpsShopper": {
+        "type": "object",
+        "required": ["shopperId", "name", "phoneLast4", "points", "language", "joinedOn"],
+        "properties": {
+          "shopperId": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "phoneLast4": {"type": "string", "pattern": "^[0-9]{4}$"},
+          "points": {"type": "integer", "minimum": 0},
+          "language": {"type": ["string", "null"]},
+          "joinedOn": {"type": "string", "format": "date"}
+        }
+      },
+      "OpsShopperList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/OpsShopper"}}}
+      },
+      "PointsMovement": {
+        "type": "object",
+        "required": ["at", "kind", "points", "storeName", "reference"],
+        "properties": {
+          "at": {"$ref": "#/components/schemas/Timestamp"},
+          "kind": {"type": "string", "enum": ["opening_balance", "earned", "brand_earned", "redeemed", "bill_purchase"]},
+          "points": {"type": "integer", "description": "Positive in, negative out"},
+          "storeName": {"type": ["string", "null"]},
+          "reference": {"type": ["string", "null"]}
+        }
+      },
+      "PointsHistory": {
+        "type": "object",
+        "required": ["shopperId", "balance", "items"],
+        "properties": {
+          "shopperId": {"$ref": "#/components/schemas/Id"},
+          "balance": {"type": "integer", "minimum": 0},
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/PointsMovement"}}
+        }
+      },
+      "NewDataRequest": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {"kind": {"type": "string", "enum": ["access", "deletion"]}}
+      },
+      "DataRequest": {
+        "type": "object",
+        "required": ["id", "shopperId", "kind", "status", "requestedAt", "completedAt", "note"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "shopperId": {"$ref": "#/components/schemas/Id"},
+          "kind": {"type": "string", "enum": ["access", "deletion"]},
+          "status": {"type": "string", "enum": ["received", "completed"]},
+          "requestedAt": {"$ref": "#/components/schemas/Timestamp"},
+          "completedAt": {"type": ["string", "null"], "format": "date-time"},
+          "note": {"type": ["string", "null"]}
+        }
+      },
+      "DataRequestList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/DataRequest"}}}
+      },
+      "NewProductSubmission": {
+        "type": "object",
+        "required": ["clientSubmissionId", "brand", "name", "size", "category", "gtin"],
+        "properties": {
+          "clientSubmissionId": {"type": "string", "minLength": 8, "maxLength": 64},
+          "brand": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 2},
+          "size": {"type": "string", "minLength": 1},
+          "category": {"type": "string", "minLength": 2},
+          "gtin": {"type": ["string", "null"], "description": "Null for unbarcoded goods"},
+          "photoUrl": {"type": ["string", "null"]}
+        }
+      },
+      "CatalogueSubmission": {
+        "type": "object",
+        "required": ["product", "submittedBy", "storeName", "submittedAt", "decision", "reason", "mergedInto"],
+        "properties": {
+          "product": {"$ref": "#/components/schemas/Product"},
+          "submittedBy": {"$ref": "#/components/schemas/Id"},
+          "storeName": {"type": "string"},
+          "submittedAt": {"$ref": "#/components/schemas/Timestamp"},
+          "decision": {"type": "string", "enum": ["waiting", "approved", "merged", "rejected"]},
+          "reason": {"type": ["string", "null"]},
+          "mergedInto": {"type": ["string", "null"], "description": "The catalogue product it was merged into"}
+        }
+      },
+      "CatalogueSubmissionList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/CatalogueSubmission"}}}
+      },
+      "SubmissionApproval": {
+        "type": "object",
+        "properties": {
+          "mergeIntoProductId": {"type": "string", "description": "Set to merge into an existing product instead of adding a new one"}
+        }
+      },
+      "SupportChannel": {"type": "string", "enum": ["app", "whatsapp", "phone", "portal"]},
+      "NewSupportTicket": {
+        "type": "object",
+        "required": ["subject", "text"],
+        "properties": {
+          "subject": {"type": "string", "minLength": 3, "maxLength": 120},
+          "text": {"type": "string", "minLength": 3, "maxLength": 2000},
+          "storeId": {"type": "string", "description": "The store it is about, when the asker runs more than one"}
+        }
+      },
+      "SupportMessageText": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 2000}}
+      },
+      "SupportMessage": {
+        "type": "object",
+        "required": ["from", "authorName", "text", "at"],
+        "properties": {
+          "from": {"type": "string", "enum": ["customer", "support"]},
+          "authorName": {"type": "string"},
+          "text": {"type": "string"},
+          "at": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "SupportTicket": {
+        "type": "object",
+        "required": [
+          "id",
+          "subject",
+          "channel",
+          "fromName",
+          "storeId",
+          "shopperId",
+          "status",
+          "openedAt",
+          "waitingSince",
+          "messages",
+          "resolution"
+        ],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "subject": {"type": "string"},
+          "channel": {"$ref": "#/components/schemas/SupportChannel"},
+          "fromName": {"type": "string"},
+          "storeId": {"type": ["string", "null"]},
+          "shopperId": {"type": ["string", "null"]},
+          "status": {"type": "string", "enum": ["open", "resolved"]},
+          "openedAt": {"$ref": "#/components/schemas/Timestamp"},
+          "waitingSince": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the customer's unanswered message came in; null once support has replied"
+          },
+          "messages": {"type": "array", "items": {"$ref": "#/components/schemas/SupportMessage"}},
+          "resolution": {"type": ["string", "null"]}
+        }
+      },
+      "SupportTicketList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/SupportTicket"}}}
+      },
+      "SupportTicketDetail": {
+        "type": "object",
+        "required": ["ticket", "store"],
+        "properties": {
+          "ticket": {"$ref": "#/components/schemas/SupportTicket"},
+          "store": {
+            "type": ["object", "null"],
+            "required": ["id", "name", "area", "lastSaleAt", "salesToday"],
+            "properties": {
+              "id": {"$ref": "#/components/schemas/Id"},
+              "name": {"type": "string"},
+              "area": {"type": "string"},
+              "lastSaleAt": {"type": ["string", "null"], "format": "date-time"},
+              "salesToday": {"type": "integer", "description": "Sales the store recorded today"}
+            }
+          }
+        }
+      },
+      "OpsSettings": {
+        "type": "object",
+        "required": ["params", "roles"],
+        "properties": {
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "value"],
+              "properties": {
+                "name": {"type": "string", "description": "The name in packages/config/params.ts"},
+                "value": {
+                  "oneOf": [
+                    {"type": "number"},
+                    {"type": "string"},
+                    {"type": "boolean"},
+                    {"type": "array", "items": {"type": "string"}}
+                  ]
+                }
+              }
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["role", "people", "canDo"],
+              "properties": {
+                "role": {"type": "string", "enum": ["ops_support", "ops_fraud", "ops_finance", "ops_admin"]},
+                "people": {"type": "integer"},
+                "canDo": {
+                  "type": "array",
+                  "items": {"type": "string"},
+                  "description": "Action codes; the console words them from the language pack"
+                }
+              }
+            }
+          }
         }
       }
     }

@@ -22,6 +22,7 @@ import {
   TRANSACTION_PIN_LOCK_MINUTES,
   TRANSACTION_PIN_MAX_ATTEMPTS,
 } from '../../config/params.js';
+import * as params from '../../config/params.js';
 import contract from '../openapi.json' with { type: 'json' };
 import { problems, type Schema } from './check.js';
 import { apiMode, createApi } from './client.js';
@@ -197,6 +198,23 @@ const releaseRequested = async (mock: Mock) => {
     FRAUD,
   );
 };
+const NEW_PRODUCT = {
+  clientSubmissionId: 'store-product-0001',
+  brand: 'Mama Hadiza',
+  name: 'Kuli kuli',
+  size: 'Small bag',
+  category: 'Snacks',
+  gtin: null,
+};
+const deletionRequested = (mock: Mock) =>
+  call(
+    mock,
+    'post',
+    '/v1/me/data-requests',
+    { kind: 'deletion' },
+    'data-key',
+    SHOPPER,
+  );
 const makeSale = (mock: Mock) =>
   call(mock, 'post', '/v1/stores/st-alhaji-musa/sales', SALE);
 
@@ -493,6 +511,81 @@ const EXAMPLES: Record<
     token: FINANCE,
   },
   listAuditLog: { path: '/v1/ops/audit-log', token: ADMIN, setup: held },
+  listOpsMerchants: { path: '/v1/ops/merchants?q=nyanya', token: SUPPORT },
+  getOpsMerchant: { path: '/v1/ops/merchants/st-dala', token: SUPPORT },
+  addMerchantNote: {
+    path: '/v1/ops/merchants/st-barka/notes',
+    body: { note: 'Owner asked about the Pro plan' },
+    token: SUPPORT,
+  },
+  setMerchantStatus: {
+    path: '/v1/ops/merchants/st-dala/status',
+    body: { status: 'suspended', note: 'Phone farm' },
+    token: FRAUD,
+  },
+  findOpsShoppers: {
+    path: '/v1/ops/shoppers?phone=%2B2348030000002',
+    token: SUPPORT,
+  },
+  getShopperPointsHistory: {
+    path: '/v1/ops/shoppers/u-aisha/points',
+    token: SUPPORT,
+  },
+  requestMyData: {
+    path: '/v1/me/data-requests',
+    body: { kind: 'access' },
+    token: SHOPPER,
+    status: 201,
+  },
+  listDataRequests: {
+    path: '/v1/ops/data-requests',
+    token: SUPPORT,
+    setup: deletionRequested,
+  },
+  completeDataRequest: {
+    path: '/v1/ops/data-requests/data-1/complete',
+    body: { note: 'Account and phone number deleted' },
+    token: SUPPORT,
+    setup: deletionRequested,
+  },
+  submitProduct: {
+    path: '/v1/catalogue/submissions',
+    body: NEW_PRODUCT,
+    status: 201,
+  },
+  listCatalogueSubmissions: {
+    path: '/v1/ops/catalogue/submissions',
+    token: SUPPORT,
+  },
+  approveCatalogueSubmission: {
+    path: '/v1/ops/catalogue/submissions/p-tomato/approve',
+    body: {},
+    token: SUPPORT,
+  },
+  rejectCatalogueSubmission: {
+    path: '/v1/ops/catalogue/submissions/p-tomato/reject',
+    body: { note: 'Add a photo of the basket' },
+    token: ADMIN,
+  },
+  openSupportTicket: {
+    path: '/v1/support/tickets',
+    body: { subject: 'Payout not seen', text: 'My payout has not come today.' },
+    status: 201,
+  },
+  listMySupportTickets: { path: '/v1/support/tickets' },
+  replyToSupportTicket: {
+    path: '/v1/support/tickets/tk-1/messages',
+    body: { text: 'I can see it. The points are with your customer now.' },
+    token: SUPPORT,
+  },
+  listSupportInbox: { path: '/v1/ops/support/tickets', token: SUPPORT },
+  getSupportTicket: { path: '/v1/ops/support/tickets/tk-1', token: SUPPORT },
+  resolveSupportTicket: {
+    path: '/v1/ops/support/tickets/tk-1/resolve',
+    body: { note: 'Offline sale synced; points posted' },
+    token: SUPPORT,
+  },
+  getOpsSettings: { path: '/v1/ops/settings', token: SUPPORT },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
 
@@ -2972,6 +3065,483 @@ describe('ops: fraud cases, payout runs and the audit log', () => {
       'sent',
     );
     expect((await call(mock, 'post', url, {}, 'p5', ADMIN)).status).toBe(409);
+  });
+});
+
+describe('ops: merchants, shoppers, data requests and catalogue review', () => {
+  const ops = (mock: Mock, path: string, token = SUPPORT) =>
+    call(mock, 'get', `/v1/ops/${path}`, undefined, 'k', token);
+  const opsPost = (
+    mock: Mock,
+    path: string,
+    body: unknown,
+    key: string,
+    token = SUPPORT,
+  ) => call(mock, 'post', `/v1/ops/${path}`, body, key, token);
+
+  it('finds stores and shows each profile with fees against the cap and open cases', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    expect(
+      (await ops(mock, 'merchants?q=nyanya')).body.items.map(
+        (m: { name: string }) => m.name,
+      ),
+    ).toEqual(['Alhaji Musa Stores']);
+    expect(
+      (await ops(mock, 'merchants?city=kano')).body.items[0],
+    ).toMatchObject({ name: 'Dala Mini Mart', openCases: 1 });
+    expect((await ops(mock, 'merchants?q=garba')).body.items[0]).toMatchObject({
+      storeId: 'st-barka',
+      identityStatus: 'pending',
+    });
+    const profile = (await ops(mock, 'merchants/st-alhaji-musa')).body;
+    const wallet = (await call(mock, 'get', '/v1/stores/st-alhaji-musa/wallet'))
+      .body;
+    expect(profile).toMatchObject({
+      monthSalesKobo: wallet.monthSalesKobo,
+      monthFeesKobo: wallet.monthFeesKobo,
+      monthFeeCapKobo: wallet.monthFeeCapKobo,
+      creditOwedKobo: 0,
+    });
+    expect((await ops(mock, 'merchants/st-dala')).body.cases).toEqual([
+      'case-1',
+    ]);
+    expect((await ops(mock, 'merchants/st-nope')).status).toBe(404);
+    expect((await ops(mock, 'merchants', MERCHANT)).status).toBe(403);
+  });
+
+  it('keeps notes, and lets fraud or admin suspend a store, which stops its sales', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const noted = await opsPost(
+      mock,
+      'merchants/st-alhaji-musa/notes',
+      { note: 'Called about payout timing' },
+      'n1',
+    );
+    expect(noted.body.notes[0]).toMatchObject({
+      text: 'Called about payout timing',
+      authorName: 'Amina Yusuf',
+    });
+    const suspend = { status: 'suspended', note: 'Investigating a phone farm' };
+    expect(
+      (await opsPost(mock, 'merchants/st-alhaji-musa/status', suspend, 'n2'))
+        .status,
+    ).toBe(403);
+    const done = await opsPost(
+      mock,
+      'merchants/st-alhaji-musa/status',
+      suspend,
+      'n3',
+      FRAUD,
+    );
+    expect(done.body.merchant.status).toBe('suspended');
+    expect((await makeSale(mock)).body.error).toBe('store_suspended');
+    expect(
+      (
+        await opsPost(
+          mock,
+          'merchants/st-alhaji-musa/status',
+          suspend,
+          'n4',
+          ADMIN,
+        )
+      ).status,
+    ).toBe(409);
+    await opsPost(
+      mock,
+      'merchants/st-alhaji-musa/status',
+      { status: 'active', note: 'Cleared after visit' },
+      'n5',
+      ADMIN,
+    );
+    const again = { ...SALE, clientSaleId: 'phone-sale-0002' };
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/stores/st-alhaji-musa/sales',
+          again,
+          'after-reinstate',
+        )
+      ).status,
+    ).toBe(201);
+    const log = (await ops(mock, 'audit-log', ADMIN)).body.items.map(
+      (e: { action: string }) => e.action,
+    );
+    expect(log).toEqual([
+      'merchant.active',
+      'merchant.suspended',
+      'merchant.note',
+    ]);
+  });
+
+  it('finds a shopper by phone and shows points movements that add up to the balance', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    expect(
+      (await ops(mock, 'shoppers?phone=%2B2348030000002')).body.items[0],
+    ).toMatchObject({ name: 'Aisha Bello', phoneLast4: '0002', points: 2450 });
+    expect(
+      (await ops(mock, 'shoppers?phone=%2B2348039999999')).body.items,
+    ).toEqual([]);
+    expect((await ops(mock, 'shoppers?phone=0803')).status).toBe(400);
+    await makeSale(mock);
+    const pin = { method: 'pin', pin: SAMPLE_SHOPPER_PIN };
+    await call(
+      mock,
+      'post',
+      '/v1/sale-claims',
+      { token: 'qr-sale-1', payWithPoints: true, approval: pin },
+      'h1',
+      SHOPPER,
+    );
+    await call(
+      mock,
+      'post',
+      '/v1/bill-purchases',
+      { ...AIRTIME, amountKobo: 50000 },
+      'h2',
+      SHOPPER,
+    );
+    const history = (await ops(mock, 'shoppers/u-aisha/points')).body;
+    expect(
+      history.items.map((m: { kind: string; points: number }) => [
+        m.kind,
+        m.points,
+      ]),
+    ).toEqual([
+      ['bill_purchase', -500],
+      ['redeemed', -1550],
+      ['opening_balance', 2450],
+    ]);
+    expect(
+      history.items.reduce(
+        (sum: number, m: { points: number }) => sum + m.points,
+        0,
+      ),
+    ).toBe(history.balance);
+    expect((await ops(mock, 'shoppers/u-nope/points')).status).toBe(404);
+  });
+
+  it('takes a data request from the shopper and lets support complete it', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    expect((await deletionRequested(mock)).body).toMatchObject({
+      id: 'data-1',
+      kind: 'deletion',
+      status: 'received',
+    });
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/me/data-requests',
+          { kind: 'deletion' },
+          'd2',
+          SHOPPER,
+        )
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await call(
+          mock,
+          'post',
+          '/v1/me/data-requests',
+          { kind: 'access' },
+          'd3',
+        )
+      ).status,
+    ).toBe(403);
+    expect((await ops(mock, 'data-requests')).body.items).toHaveLength(1);
+    expect((await ops(mock, 'data-requests', FRAUD)).status).toBe(403);
+    expect(
+      (await opsPost(mock, 'data-requests/data-1/complete', { note: '' }, 'd4'))
+        .status,
+    ).toBe(400);
+    const done = await opsPost(
+      mock,
+      'data-requests/data-1/complete',
+      { note: 'Account and phone number deleted' },
+      'd5',
+    );
+    expect(done.body).toMatchObject({
+      status: 'completed',
+      note: 'Account and phone number deleted',
+    });
+    expect(
+      (
+        await opsPost(
+          mock,
+          'data-requests/data-1/complete',
+          { note: 'again' },
+          'd6',
+        )
+      ).status,
+    ).toBe(409);
+  });
+
+  it('reviews products a store adds: approve, merge or reject', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const added = await call(
+      mock,
+      'post',
+      '/v1/catalogue/submissions',
+      NEW_PRODUCT,
+      'c1',
+    );
+    expect(added.body).toMatchObject({
+      status: 'in_review',
+      name: 'Kuli kuli',
+      gtin: null,
+    });
+    const dupe = {
+      ...NEW_PRODUCT,
+      clientSubmissionId: 'store-product-0002',
+      gtin: '2000000000015',
+    };
+    expect(
+      (await call(mock, 'post', '/v1/catalogue/submissions', dupe, 'c2')).body
+        .error,
+    ).toBe('already_in_catalogue');
+    const queue = (await ops(mock, 'catalogue/submissions')).body.items;
+    expect(queue.map((q: { product: { id: string } }) => q.product.id)).toEqual(
+      ['p-tomato', added.body.id],
+    );
+    expect(queue[0]).toMatchObject({
+      storeName: 'Alhaji Musa Stores',
+      decision: 'waiting',
+    });
+    const live = await opsPost(
+      mock,
+      `catalogue/submissions/${added.body.id}/approve`,
+      {},
+      'c3',
+    );
+    expect(live.body.status).toBe('live');
+    const merged = await opsPost(
+      mock,
+      'catalogue/submissions/p-tomato/approve',
+      { mergeIntoProductId: 'p-milk' },
+      'c4',
+      ADMIN,
+    );
+    expect(merged.body.id).toBe('p-milk');
+    expect(
+      (await call(mock, 'get', '/v1/catalogue/products?q=tomatoes')).body.items,
+    ).toEqual([]);
+    expect(
+      (
+        await opsPost(
+          mock,
+          'catalogue/submissions/p-tomato/reject',
+          { note: 'late' },
+          'c5',
+        )
+      ).status,
+    ).toBe(409);
+    expect((await ops(mock, 'catalogue/submissions', FINANCE)).status).toBe(
+      403,
+    );
+    expect((await ops(mock, 'catalogue/submissions')).body.items).toEqual([]);
+  });
+});
+
+describe('ops: support inbox and settings', () => {
+  const get = (mock: Mock, path: string, token = SUPPORT) =>
+    call(mock, 'get', path, undefined, 'k', token);
+  const post = (
+    mock: Mock,
+    path: string,
+    body: unknown,
+    key: string,
+    token = SUPPORT,
+  ) => call(mock, 'post', path, body, key, token);
+
+  it('puts the longest-waiting ticket first and shows the store it is about', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const inbox = (await get(mock, '/v1/ops/support/tickets')).body.items;
+    expect(inbox.map((t: { fromName: string }) => t.fromName)).toEqual([
+      'Northern Star Distribution',
+      'Aisha B.',
+      'Alhaji Musa Stores',
+    ]);
+    const sale = await call(
+      mock,
+      'post',
+      '/v1/stores/st-alhaji-musa/sales',
+      SALE,
+      's1',
+    );
+    const detail = (await get(mock, '/v1/ops/support/tickets/tk-1')).body;
+    expect(detail.store).toMatchObject({
+      id: 'st-alhaji-musa',
+      area: 'Nyanya',
+      lastSaleAt: sale.body.recordedAt,
+      salesToday: 1,
+    });
+    expect(
+      (await get(mock, '/v1/ops/support/tickets/tk-2')).body.store,
+    ).toBeNull();
+    expect((await get(mock, '/v1/ops/support/tickets/tk-9')).status).toBe(404);
+    for (const token of [MERCHANT, FRAUD, FINANCE])
+      expect((await get(mock, '/v1/ops/support/tickets', token)).status).toBe(
+        403,
+      );
+  });
+
+  it('lets each asker open and follow only their own tickets', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const ask = { subject: 'Restock not arrived', text: 'Order R-1 is late.' };
+    const opened = await post(mock, '/v1/support/tickets', ask, 'o1', MERCHANT);
+    expect(opened.body).toMatchObject({
+      channel: 'app',
+      fromName: 'Alhaji Musa Stores',
+      storeId: 'st-alhaji-musa',
+      waitingSince: NOW.toISOString(),
+    });
+    const fromPortal = await post(
+      mock,
+      '/v1/support/tickets',
+      ask,
+      'o2',
+      DISTRIBUTOR,
+    );
+    expect(fromPortal.body).toMatchObject({ channel: 'portal', storeId: null });
+    const fromShopper = await post(
+      mock,
+      '/v1/support/tickets',
+      ask,
+      'o3',
+      SHOPPER,
+    );
+    expect(fromShopper.body).toMatchObject({
+      fromName: 'Aisha B.',
+      shopperId: 'u-aisha',
+    });
+    expect(
+      (await post(mock, '/v1/support/tickets', ask, 'o4', SUPPORT)).status,
+    ).toBe(403);
+    expect(
+      (await post(mock, '/v1/support/tickets', ask, 'o5', BRAND)).status,
+    ).toBe(403);
+    expect(
+      (
+        await post(
+          mock,
+          '/v1/support/tickets',
+          { ...ask, storeId: 'st-dala' },
+          'o6',
+          MERCHANT,
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await post(
+          mock,
+          '/v1/support/tickets',
+          { subject: 'x', text: '' },
+          'o7',
+          MERCHANT,
+        )
+      ).status,
+    ).toBe(400);
+    const mine = (await get(mock, '/v1/support/tickets', MERCHANT)).body.items;
+    expect(mine.map((t: { id: string }) => t.id)).toEqual([
+      opened.body.id,
+      'tk-1',
+    ]);
+    expect((await get(mock, '/v1/support/tickets', SUPPORT)).status).toBe(403);
+    expect(
+      (
+        await post(
+          mock,
+          '/v1/support/tickets/tk-1/messages',
+          { text: 'Hello' },
+          'o8',
+          SHOPPER,
+        )
+      ).status,
+    ).toBe(404);
+  });
+
+  it('stops the clock when support answers, resolves with an audited note, and reopens when the asker writes again', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const path = '/v1/support/tickets/tk-1/messages';
+    const answered = await post(
+      mock,
+      path,
+      { text: 'The points are posted now.' },
+      'r1',
+    );
+    expect(answered.body).toMatchObject({ waitingSince: null });
+    expect(answered.body.messages.at(-1)).toMatchObject({
+      from: 'support',
+      authorName: 'Amina Yusuf',
+    });
+    expect(
+      (await post(mock, path, { text: 'Thanks' }, 'r2', FRAUD)).status,
+    ).toBe(403);
+    const resolvePath = '/v1/ops/support/tickets/tk-1/resolve';
+    expect((await post(mock, resolvePath, { note: 'x' }, 'r3')).status).toBe(
+      400,
+    );
+    const resolved = await post(
+      mock,
+      resolvePath,
+      { note: 'Offline sale synced' },
+      'r4',
+    );
+    expect(resolved.body).toMatchObject({
+      status: 'resolved',
+      resolution: 'Offline sale synced',
+    });
+    expect(
+      (await post(mock, resolvePath, { note: 'Again please' }, 'r5')).status,
+    ).toBe(409);
+    expect(
+      (await post(mock, path, { text: 'One more thing' }, 'r6')).status,
+    ).toBe(409);
+    const log = (await get(mock, '/v1/ops/audit-log', ADMIN)).body.items;
+    expect(log[0]).toMatchObject({ action: 'support.resolve', target: 'tk-1' });
+    const again = await post(
+      mock,
+      path,
+      { text: 'It happened again' },
+      'r7',
+      MERCHANT,
+    );
+    expect(again.body).toMatchObject({
+      status: 'open',
+      resolution: null,
+      waitingSince: NOW.toISOString(),
+    });
+    expect(
+      (await get(mock, '/v1/ops/support/tickets?status=resolved')).body.items,
+    ).toEqual([]);
+  });
+
+  it('shows every launch parameter read-only, and each role with its people', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const settings = (await get(mock, '/v1/ops/settings', FINANCE)).body;
+    const value = (name: string) =>
+      settings.params.find((p: { name: string }) => p.name === name).value;
+    expect(value('MERCHANT_MONTHLY_FEE_CAP_BPS')).toBe(
+      MERCHANT_MONTHLY_FEE_CAP_BPS,
+    );
+    expect(value('VERIFIED_BUYER_FEE_KOBO')).toBe(VERIFIED_BUYER_FEE_KOBO);
+    expect(value('POINT_SPENDING_APPROVAL_METHODS')).toEqual([
+      'pin',
+      'fingerprint',
+    ]);
+    expect(settings.params).toHaveLength(Object.keys(params).length);
+    const support = settings.roles.find(
+      (r: { role: string }) => r.role === 'ops_support',
+    );
+    expect(support).toMatchObject({ people: 1 });
+    expect(support.canDo).toContain('answer_support');
+    expect(support.canDo).not.toContain('approve_payout_runs');
+    expect((await get(mock, '/v1/ops/settings', MERCHANT)).status).toBe(403);
   });
 });
 

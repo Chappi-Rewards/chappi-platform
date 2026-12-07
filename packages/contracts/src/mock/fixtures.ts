@@ -16,6 +16,13 @@ import {
   samplePayoutRuns,
   type OpsRole,
 } from './ops.js';
+import { sampleTickets, type Ticket } from './support.js';
+import {
+  SAMPLE_PROFILES,
+  sampleSubmissions,
+  type StoreProfile,
+  type Submission,
+} from './people.js';
 import type { RewardRecord } from './rewards.js';
 
 type S = components['schemas'];
@@ -61,6 +68,12 @@ export interface Seed {
   cases: S['FraudCase'][];
   payoutRuns: S['PayoutRun'][];
   audit: S['AuditEntry'][];
+  storeProfiles: Record<string, StoreProfile>;
+  dataRequests: S['DataRequest'][];
+  submissions: Submission[];
+  tickets: Ticket[];
+  shopperOpenedAt: string;
+  shopperOpeningPoints: number;
   phoneCodes: Map<string, string>;
   stores: S['Store'][];
   products: S['Product'][];
@@ -440,6 +453,12 @@ export function seed(now: Date, partnerStore = false): Seed {
     cases: sampleCases(now),
     payoutRuns: samplePayoutRuns(now),
     audit: [],
+    storeProfiles: structuredClone(SAMPLE_PROFILES),
+    dataRequests: [],
+    submissions: sampleSubmissions(now),
+    tickets: sampleTickets(now),
+    shopperOpenedAt: new Date(now.getTime() - 30 * DAY_MS).toISOString(),
+    shopperOpeningPoints: 2450,
     heldBonuses: [
       {
         amountKobo: 450000,

@@ -99,6 +99,18 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   money out; every ops write is in the audit log. Roles: `mock-ops-support` (Amina Yusuf) can only
   look; `mock-ops-fraud` (Bashir Lawal) holds and requests; `mock-ops-finance` (Halima Garba)
   approves cases and runs; `mock-ops-admin` (Kabiru Danjuma) does all of it and reads the audit log.
+- Ops, people and catalogue: `GET /v1/ops/merchants` and `/{storeId}`, with `/notes` and `/status`
+  (suspending a store stops its sales); `GET /v1/ops/shoppers?phone=` and `/{shopperId}/points`;
+  `POST /v1/me/data-requests` from the shopper, `GET /v1/ops/data-requests` and `/{id}/complete`;
+  `POST /v1/catalogue/submissions` from a store, `GET /v1/ops/catalogue/submissions` and
+  `/{productId}/approve` (live, or merged into a catalogue product) or `/reject`.
+- Support: `POST` and `GET /v1/support/tickets` (a merchant, shopper or distributor asks for
+  help and follows their own tickets), `POST /v1/support/tickets/{ticketId}/messages` (the asker or
+  support writes); `GET /v1/ops/support/tickets` (longest waiting first) and `/{ticketId}`, with the
+  store it is about, and `/resolve`, audited. A support reply stops the waiting clock; the asker
+  writing again reopens a resolved ticket.
+- Settings: `GET /v1/ops/settings` lists every parameter in `params.ts`, read-only, and each ops
+  role with its people and the actions the mock lets it take.
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after
