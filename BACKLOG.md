@@ -19,3 +19,5 @@ Merchant app: payments collected through Chappi (a transfer account per sale, Ch
 Language packs: Hausa for the merchant.* keys, from a native speaker.
 Merchant app: a Low stock lane in Products, once a low-stock threshold is set in params.ts.
 Merchant app: scan a product barcode with the camera (needs expo-camera) in Add a product and the till.
+Restock: pay a distributor now from the Chappi shop account (design MRestockPay) needs a payment option in NewRestockOrder and Payments routes.
+Restock: a photo of short or damaged goods on the delivery problem screen needs an upload route.

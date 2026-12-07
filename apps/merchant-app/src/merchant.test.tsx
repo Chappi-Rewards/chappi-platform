@@ -6,10 +6,11 @@ import { SAMPLE_PHONE_CODE } from '../../../packages/contracts/src/mock/fixtures
 import { Translator } from '../../../packages/i18n/src/index.mjs';
 import { I18nProvider } from '../../../packages/mobile-core/src/index.js';
 import { App, makeApi } from './App.js';
-import { placeSampleOrders } from './demo.js';
+import { placeSampleOrders, placeSampleRestock } from './demo.js';
 import { koboToTyped, nairaToKobo, toUnits } from './money.js';
 import { Orders, timeLeft } from './orders.js';
 import { Products } from './products.js';
+import { allArrived, Restock } from './restock.js';
 import { toInternational, toLocal } from './phone.js';
 import { greetingKey } from './screens/Home.js';
 import { SaleDone } from './screens/SaleDone.js';
@@ -36,7 +37,10 @@ async function signedIn() {
       holder.token = session.token;
     }
   };
-  return { api, session, asShopper };
+  const actAs = (token: string | null) => {
+    holder.token = token ?? session.token;
+  };
+  return { api, session, asShopper, actAs };
 }
 
 describe('phone numbers', () => {
@@ -266,5 +270,55 @@ describe('online orders', () => {
     );
     const done = await orders.handOver(a!.id, code ?? '');
     expect(done).toMatchObject({ status: 'handed_over' });
+  });
+});
+
+describe('restock', () => {
+  it('orders at least the minimum, within stock credit, and confirms a short delivery', async () => {
+    const { api, session, actAs } = await signedIn();
+    const restock = new Restock(api, session.storeId!, newId);
+    const suppliers = (await restock.suppliers())!;
+    expect(suppliers.length).toBeGreaterThan(0);
+    const offers = (await restock.open(suppliers[0]!))!;
+    const [first, second] = offers;
+    restock.add(first!);
+    expect(restock.quantity(first!.product.id)).toBe(first!.minimumQuantity);
+    restock.add(first!);
+    restock.remove(first!.product.id);
+    restock.remove(first!.product.id);
+    expect(restock.lines).toHaveLength(0); // below the minimum the line goes
+    restock.add(first!);
+    restock.add(second!);
+    expect(restock.totalKobo).toBe(
+      first!.priceKobo * first!.minimumQuantity +
+        second!.priceKobo * second!.minimumQuantity,
+    );
+
+    const credit = await restock.stockCredit();
+    if (credit && credit.availableKobo < restock.totalKobo) {
+      restock.payment = 'stock_credit';
+      expect(await restock.place()).toBe('no_credit');
+    }
+    restock.payment = 'pay_on_delivery';
+    const placed = await restock.place();
+    expect(placed).toMatchObject({
+      status: 'placed',
+      payment: 'pay_on_delivery',
+    });
+    expect(restock.lines).toHaveLength(0);
+
+    expect(
+      await placeSampleRestock(api, session.storeId!, actAs, newId),
+    ).toBeGreaterThan(0);
+    const accepted = (await restock.orders())!.find(
+      (o) => o.status === 'accepted',
+    )!;
+    expect(accepted.deliveryWindow).not.toBeNull();
+    const received = allArrived(accepted);
+    const short = accepted.lines[0]!;
+    received[short.productId] = short.quantity - 1;
+    const done = (await restock.confirmDelivery(accepted.id, received))!;
+    expect(done.status).toBe('disputed');
+    expect(done.deliveredKobo).toBe(accepted.totalKobo - short.unitPriceKobo);
   });
 });
