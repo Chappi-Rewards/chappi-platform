@@ -21,3 +21,6 @@ infra/mtn/ansible/inventory/*.ini
 .env.*
 !.env.example
 storybook-static/
+.next/
+next-env.d.ts
+*.tsbuildinfo

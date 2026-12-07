@@ -32,3 +32,4 @@ Field onboarding: the QR the owner scans to install Chappi for Business (design 
 API build: store field photos in Nobus object storage in Lagos behind POST /v1/photos.
 Field follow-up: Call the owner (design FShopFollow) needs a call route or the owner's number for the agent; the API shows only the last four digits.
 Field team view: Message the agent (design FAgent) needs a messaging route between supervisors and agents.
+Ops console: sign in with work email, password and authenticator code through Keycloak (design OSignIn), and keep the session across reloads.
