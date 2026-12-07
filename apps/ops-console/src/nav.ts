@@ -3,6 +3,11 @@
 export const SECTIONS = [
   { href: '/merchants', key: 'ops.nav.merchants', needs: ['view_merchants'] },
   { href: '/shoppers', key: 'ops.nav.shoppers', needs: ['view_shoppers'] },
+  {
+    href: '/fraud',
+    key: 'ops.nav.fraud',
+    needs: ['hold_and_claw_back', 'decide_fraud_actions'],
+  },
   { href: '/support', key: 'ops.nav.support', needs: ['answer_support'] },
 ] as const;
 

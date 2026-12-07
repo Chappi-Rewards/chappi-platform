@@ -33,3 +33,4 @@ API build: store field photos in Nobus object storage in Lagos behind POST /v1/p
 Field follow-up: Call the owner (design FShopFollow) needs a call route or the owner's number for the agent; the API shows only the last four digits.
 Field team view: Message the agent (design FAgent) needs a messaging route between supervisors and agents.
 Ops console: sign in with work email, password and authenticator code through Keycloak (design OSignIn), and keep the session across reloads.
+Ops fraud: show names, not user IDs, for who asked and who approved a decision (CaseDecision carries IDs only).
