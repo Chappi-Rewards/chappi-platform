@@ -31,3 +31,7 @@ Rollout: the project owner decided that rollout benchmarks stay with leadership 
 Pace: the project owner decided Chappi is built as an MVP, fast. A task may change up to 25 files and about 1,500 lines (tests and generated code excluded), and the agent merges its own pull request once every CI check passes; the project owner reviews merged work (CLAUDE.md rules 9 and 24).
 
 Hosting: the project owner chose Nobus Cloud in Lagos over MTN Cloud, whose sign-up stalled. Nobus offers managed Kubernetes, managed PostgreSQL and object storage in Lagos, billed in naira; Redis runs as a container. Managed PostgreSQL carries the ledger once automatic failover and Lagos-only backups are confirmed on the account; until then two servers under Patroni. docs/spec (stack, nfr, partners) and the operating model say the same. infra/mtn is rebuilt for Nobus in T01-2.
+
+Till: the project owner confirmed that the shopper scans the sale's single-use QR (or confirms an SMS code), not that the shop scans the shopper's QR, so a shop cannot claim points with saved screenshots of customers' codes. The merchant and shopper designs are to be brought in line (BACKLOG.md).
+
+U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-status-bar), the Lato and Poppins font packages from @expo-google-fonts, and qrcode-generator (MIT, no dependencies) to draw the sale QR from plain views; covered by the project owner's standing approval for the Expo stack.

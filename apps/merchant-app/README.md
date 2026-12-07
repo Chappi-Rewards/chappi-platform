@@ -1,3 +1,37 @@
 # Merchant app
 
-The React Native merchant app shell will be built in T14.
+Chappi for Business: the shop owner's Android app (iOS later from the same code), built with
+Expo SDK 58 on React Native 0.88. Screens come from the approved design (Merchant app page) and
+use the shared components in `packages/mobile-core` and the language packs in `packages/i18n`.
+
+## Run it on a phone
+
+1. From the repository root: `pnpm install`.
+2. `pnpm --filter @chappi/merchant-app start`, then scan the QR code it prints with Expo Go on
+   an Android phone on the same Wi-Fi.
+3. Sign in with `0803 000 0001` (Alhaji Musa Stores) and the code `246810`.
+
+The app runs in mock mode by default: the whole API from `packages/contracts` runs inside the
+app, with sample data, so no server is needed. `EXPO_PUBLIC_API_MODE=live` and
+`EXPO_PUBLIC_API_URL` point it at a real API. `pnpm --filter @chappi/merchant-app bundle:check`
+builds the Android bundle without a phone.
+
+## What it does so far (U01-1)
+
+- Sign in with the phone number and a 6-digit SMS code.
+- Home: today's Chappi sales, sales verified, points given, the next payout, and online orders
+  waiting to be accepted.
+- Till: pick products from the shop's offers (never past the stock on the shelf), choose how the
+  customer paid (cash, POS or transfer) and record the sale.
+- The sale's QR, which the customer scans with their Chappi app to earn points. It shows how long
+  it stays open (`SALE_QR_EXPIRY_MINUTES`); a customer without the app confirms with a code sent
+  to their phone. The sale can also be finished without customer points.
+
+## Code
+
+- `src/session.ts` and `src/till.ts` hold the logic and are tested against the in-app API
+  (`src/merchant.test.tsx`); screens in `src/screens` only show it.
+- Every write carries an Idempotency-Key; a sale's key is its `clientSaleId`, so a retry is
+  recorded once. IDs come from expo-crypto on the phone.
+- Every word on screen comes from the language packs (`merchant.*` keys). Hausa keys are present
+  and empty until translated, so English shows meanwhile.
