@@ -16,7 +16,7 @@ app, with sample data, so no server is needed. `EXPO_PUBLIC_API_MODE=live` and
 `EXPO_PUBLIC_API_URL` point it at a real API. `pnpm --filter @chappi/merchant-app bundle:check`
 builds the Android bundle without a phone.
 
-## What it does so far (U01-1, U01-2)
+## What it does so far (U01-1, U01-2, U01-3a)
 
 - Sign in with the phone number and a 6-digit SMS code.
 - Home: today's Chappi sales, sales verified, points given, the next payout, and online orders
@@ -32,12 +32,17 @@ builds the Android bundle without a phone.
 - Orders tab: New, Preparing and Ready. Accept before the timer runs out, decline with a reason
   (full refund), mark packed with any items out (refunded), and hand over with the customer's
   six-digit pickup code, which makes it a verified sale with points.
+- Restock tab: the distributors that serve the shop and their prices. The first tap on a
+  product adds the distributor's minimum order; pay on delivery, or with stock credit when the
+  shop has enough left. My orders shows each order's state; when a delivery comes, confirm that
+  everything arrived or count what is short, and the shop pays only for what arrived.
 - In mock mode two sample orders are placed as the sample shopper after sign-in, so the Orders
-  tab has work in it (`src/demo.ts`). With a real API this does not run.
+  tab has work in it, and a restock order goes to each distributor, with the sample distributor
+  confirming its own, so there is a delivery to confirm (`src/demo.ts`). With a real API this does not run.
 
 ## Code
 
-- `src/session.ts`, `src/till.ts`, `src/products.ts`, `src/orders.ts` and `src/money.ts` hold the logic and are tested against the in-app API
+- `src/session.ts`, `src/till.ts`, `src/products.ts`, `src/orders.ts`, `src/restock.ts` and `src/money.ts` hold the logic and are tested against the in-app API
   (`src/merchant.test.tsx`); screens in `src/screens` only show it.
 - Every write carries an Idempotency-Key; a sale's key is its `clientSaleId`, so a retry is
   recorded once. IDs come from expo-crypto on the phone.

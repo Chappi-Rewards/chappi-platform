@@ -14,9 +14,10 @@ import {
   touchTargetMin,
   useT,
 } from '../../../packages/mobile-core/src/index.js';
-import { placeSampleOrders } from './demo.js';
+import { placeSampleOrders, placeSampleRestock } from './demo.js';
 import { Orders, type Order } from './orders.js';
 import { Products, type Offer, type Product } from './products.js';
+import { allArrived, Restock, type RestockOrder } from './restock.js';
 import { Home } from './screens/Home.js';
 import {
   DeclineOrder,
@@ -26,6 +27,13 @@ import {
   OrdersScreen,
   type OrderMove,
 } from './screens/Orders.js';
+import {
+  ConfirmDelivery,
+  DeliveryDone,
+  DeliveryIssue,
+  RestockScreen,
+  SupplierCatalogue,
+} from './screens/Restock.js';
 import {
   AddProduct,
   NewProductForm,
@@ -53,14 +61,24 @@ export type Place =
   | 'products'
   | 'productEdit'
   | 'addProduct'
-  | 'newProduct';
+  | 'newProduct'
+  | 'restock'
+  | 'supplier'
+  | 'delivery'
+  | 'deliveryIssue'
+  | 'deliveryDone';
 const TABS: {
   place: Place;
-  key: 'merchant.tab.home' | 'merchant.tab.till' | 'merchant.tab.orders';
+  key:
+    | 'merchant.tab.home'
+    | 'merchant.tab.till'
+    | 'merchant.tab.orders'
+    | 'merchant.tab.restock';
 }[] = [
   { place: 'home', key: 'merchant.tab.home' },
   { place: 'till', key: 'merchant.tab.till' },
   { place: 'orders', key: 'merchant.tab.orders' },
+  { place: 'restock', key: 'merchant.tab.restock' },
 ];
 
 export interface AppConfig {
@@ -100,15 +118,18 @@ export function App({
 
 function Shell({ config, start }: { config: AppConfig; start: Place }) {
   const t = useT();
-  const { session, actAsShopper } = useMemo(() => {
-    const holder: { session?: Session; shopper: boolean } = { shopper: false };
-    const api = makeApi(config, () =>
-      holder.shopper ? 'mock-shopper' : (holder.session?.token ?? null),
+  const { session, actAs } = useMemo(() => {
+    const holder: { session?: Session; as: string | null } = { as: null };
+    const api = makeApi(
+      config,
+      () => holder.as ?? holder.session?.token ?? null,
     );
     holder.session = new Session(api, config.newId);
     return {
       session: holder.session,
-      actAsShopper: (on: boolean) => (holder.shopper = on),
+      actAs: (token: string | null) => {
+        holder.as = token;
+      },
     };
   }, [config]);
   const [place, setPlace] = useState<Place>(start);
@@ -122,19 +143,37 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
     () => new Orders(session.api, storeId, config.newId),
     [storeId],
   );
+  const restock = useMemo(
+    () => new Restock(session.api, storeId, config.newId),
+    [storeId],
+  );
+  const [delivery, setDelivery] = useState<RestockOrder | null>(null);
+  const confirmDelivery = async (received: Record<string, number>) => {
+    const done = await restock.confirmDelivery(delivery!.id, received);
+    if (!done) return;
+    setDelivery(done);
+    setPlace('deliveryDone');
+  };
   const products = useMemo(
     () => new Products(session.api, storeId, config.newId),
     [storeId],
   );
 
   const signedIn = async () => {
-    if (apiMode(config.mode) === 'mock' && session.storeId)
+    if (apiMode(config.mode) === 'mock' && session.storeId) {
       await placeSampleOrders(
         session.api,
         session.storeId,
-        actAsShopper,
+        actAs,
         config.newId,
       );
+      await placeSampleRestock(
+        session.api,
+        session.storeId,
+        actAs,
+        config.newId,
+      );
+    }
     setPlace('home');
   };
   const moveOrder = (o: Order, move: OrderMove) => {
@@ -232,6 +271,41 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
             }}
           />
         );
+      case 'restock':
+        return (
+          <RestockScreen
+            restock={restock}
+            onOpen={(s) => {
+              restock.supplier = s;
+              setPlace('supplier');
+            }}
+            onConfirm={(o) => {
+              setDelivery(o);
+              setPlace('delivery');
+            }}
+          />
+        );
+      case 'supplier':
+        return (
+          <SupplierCatalogue
+            restock={restock}
+            onSent={() => setPlace('restock')}
+          />
+        );
+      case 'delivery':
+        return (
+          <ConfirmDelivery
+            order={delivery!}
+            onAllArrived={() => confirmDelivery(allArrived(delivery!))}
+            onIssue={() => setPlace('deliveryIssue')}
+          />
+        );
+      case 'deliveryIssue':
+        return <DeliveryIssue order={delivery!} onConfirm={confirmDelivery} />;
+      case 'deliveryDone':
+        return (
+          <DeliveryDone order={delivery!} onBack={() => setPlace('restock')} />
+        );
       case 'handedOver':
         return <HandedOver order={order!} onBack={() => setPlace('orders')} />;
       case 'products':
@@ -276,7 +350,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
     }
   })();
 
-  const tabbed = place === 'home' || place === 'till' || place === 'orders';
+  const tabbed = TABS.some((tab) => tab.place === place);
   return (
     <View style={styles.app}>
       <View style={styles.main}>{screen}</View>
