@@ -1446,6 +1446,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/field": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This month's field work in a city: visits, onboarding, first sales and audits */
+        get: operations["getFieldSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/field/agents/{agentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One field agent's month */
+        get: operations["getFieldAgent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/field/agents/{agentId}/ride-along": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the agent's supervisor out with them on a day */
+        post: operations["assignRideAlong"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/field/hubs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hubs and the kit each holds; an item is low below its reorder level */
+        get: operations["listFieldHubs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/cities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every city, its launch month and how far its launch checklist has come */
+        get: operations["listCities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/cities/{city}/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A city's launch checklist */
+        get: operations["getCityChecklist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ops/cities/{city}/checklist/{itemId}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a launch checklist item done; the distributor item needs the signed minimum */
+        post: operations["completeChecklistItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2409,6 +2528,101 @@ export interface components {
                 people: number;
                 /** @description Action codes; the console words them from the language pack */
                 canDo: string[];
+            }[];
+        };
+        FieldAgentSummary: {
+            id: components["schemas"]["Id"];
+            name: string;
+            areas: string[];
+            onboarded: number;
+            /** @description Share of shops onboarded this month that have made their first verified sale */
+            activatedBps: number;
+            auditsDone: number;
+            auditsDue: number;
+        };
+        FieldSummary: {
+            city: components["schemas"]["City"];
+            month: string;
+            shopsVisited: number;
+            onboarded: number;
+            /** @description Shops onboarded this month with their first verified sale */
+            activated: number;
+            activatedBps: number;
+            auditsDone: number;
+            /** @description The random audits plus display checks assigned this month */
+            auditsDue: number;
+            agents: components["schemas"]["FieldAgentSummary"][];
+        };
+        FieldAgent: {
+            id: components["schemas"]["Id"];
+            name: string;
+            city: components["schemas"]["City"];
+            areas: string[];
+            supervisorName: string;
+            /** @description Shops to onboard this month, set by the field lead */
+            monthlyTarget: number;
+            onboarded: number;
+            /** @description Shops onboarded this month with their first verified sale */
+            activated: number;
+            activatedBps: number;
+            auditsDone: number;
+            auditsDue: number;
+            visitsToday: number;
+            /** @description The shop activation bonus for each onboarded shop with a verified sale */
+            bonusEarnedKobo: components["schemas"]["Kobo"];
+            rideAlong: {
+                /** Format: date */
+                on: string;
+                supervisorName: string;
+            } | null;
+        };
+        RideAlongRequest: {
+            /** Format: date */
+            on: string;
+        };
+        KitCount: {
+            qrStands: number;
+            shelfStrips: number;
+            doorStickers: number;
+        };
+        FieldHub: {
+            id: components["schemas"]["Id"];
+            name: string;
+            city: components["schemas"]["City"];
+            stock: components["schemas"]["KitCount"];
+            reorderLevel: components["schemas"]["KitCount"];
+            low: ("qrStands" | "shelfStrips" | "doorStickers")[];
+        };
+        FieldHubList: {
+            items: components["schemas"]["FieldHub"][];
+        };
+        /** @enum {string} */
+        ChecklistItemId: "city_manager_hired" | "hub_signed" | "distributors_signed" | "field_team_trained" | "kit_printed" | "language_packs_checked" | "launch_campaign_lined_up" | "support_hours_cover_city" | "intercity_security_protocol" | "launch_budget_released";
+        CityLaunch: {
+            city: components["schemas"]["City"];
+            launchMonth: string;
+            /** @enum {string} */
+            status: "preparing" | "live";
+            distributorsSigned: number;
+            distributorsRequired: number;
+            hubs: string[];
+            /** @enum {string} */
+            teamStatus: "recruiting" | "hired";
+            checklistDone: number;
+            checklistTotal: number;
+        };
+        CityList: {
+            items: components["schemas"]["CityLaunch"][];
+        };
+        CityChecklist: {
+            city: components["schemas"]["City"];
+            items: {
+                id: components["schemas"]["ChecklistItemId"];
+                done: boolean;
+                /** Format: date-time */
+                doneAt: string | null;
+                doneBy: string | null;
+                note: string | null;
             }[];
         };
     };
@@ -5030,6 +5244,194 @@ export interface operations {
             };
             401: components["responses"]["Unauthorised"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getFieldSummary: {
+        parameters: {
+            query?: {
+                city?: components["schemas"]["City"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getFieldAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldAgent"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    assignRideAlong: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                agentId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RideAlongRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldAgent"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listFieldHubs: {
+        parameters: {
+            query?: {
+                city?: components["schemas"]["City"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldHubList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listCities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getCityChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                city: components["schemas"]["City"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityChecklist"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    completeChecklistItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                city: components["schemas"]["City"];
+                itemId: components["schemas"]["ChecklistItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityChecklist"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
 }

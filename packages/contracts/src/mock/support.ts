@@ -46,6 +46,8 @@ export const ROLE_ACTIONS: Record<OpsRole, string[]> = {
     'decide_fraud_actions',
     'suspend_merchants',
     'approve_payout_runs',
+    'assign_ride_alongs',
+    'complete_launch_checklist',
     'read_audit_log',
   ],
 };

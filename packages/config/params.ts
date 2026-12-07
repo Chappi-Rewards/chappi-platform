@@ -50,6 +50,8 @@ export const MERCHANT_BASELINE_WEEKS = 4;
 export const BONUS_HOLD_DAYS = 7;
 // docs/spec/model.md: Distributors, rule 5; paid to a field agent or distributor rep on the shop's first verified sale.
 export const SHOP_ACTIVATION_BONUS_KOBO = 500000;
+// docs/spec/model.md: Distributors, rule 7; no city opens with fewer distributors signed.
+export const CITY_LAUNCH_MIN_DISTRIBUTORS = 2;
 export const MONTHLY_STORE_AUDIT_BPS = 200;
 export const MISSED_ORDER_CONFIRMATIONS_BEFORE_HIDE = 3;
 export const OFFER_CONFIRMATION_EXPIRY_DAYS = 7;
