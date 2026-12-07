@@ -34,3 +34,4 @@ Field follow-up: Call the owner (design FShopFollow) needs a call route or the o
 Field team view: Message the agent (design FAgent) needs a messaging route between supervisors and agents.
 Ops console: sign in with work email, password and authenticator code through Keycloak (design OSignIn), and keep the session across reloads.
 Ops fraud: show names, not user IDs, for who asked and who approved a decision (CaseDecision carries IDs only).
+Ops console campaigns (designs OCampaigns, OCampaign, OCampaignSetup, OApproval) need ops campaign routes: list across brands, review and approval before launch.
