@@ -1565,6 +1565,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/field/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The agent's day: shops planned, onboarding this month and bonus */
+        get: operations["getFieldToday"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/prospects/{prospectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A shop the agent plans to visit */
+        get: operations["getProspect"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/onboardings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Step 1: the shop's details; the owner then sets up their own app */
+        post: operations["startOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/onboardings/{onboardingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An onboarding, with the owner's own setup as the bank reports it */
+        get: operations["getOnboarding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/onboardings/{onboardingId}/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Step 3: shop front photo, location and landmark */
+        put: operations["setOnboardingLocation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/onboardings/{onboardingId}/kit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Step 4: kit placed and best sellers added */
+        put: operations["setOnboardingKit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/onboardings/{onboardingId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put the shop live once every step and the test sale are done */
+        post: operations["finishOnboarding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2624,6 +2743,98 @@ export interface components {
                 doneBy: string | null;
                 note: string | null;
             }[];
+        };
+        PlanItem: {
+            /** @enum {string} */
+            kind: "new_shop" | "follow_up" | "audit";
+            id: components["schemas"]["Id"];
+            name: string;
+            detail: string;
+            /** Format: date-time */
+            plannedAt: string | null;
+        };
+        FieldToday: {
+            agentId: components["schemas"]["Id"];
+            areas: string[];
+            onboardedToday: number;
+            onboardedThisMonth: number;
+            monthlyTarget: number;
+            /** @description Onboarded shops with a first verified sale */
+            bonusEarnedKobo: components["schemas"]["Kobo"];
+            /** @description Onboarded shops still waiting for a first verified sale */
+            bonusPendingKobo: components["schemas"]["Kobo"];
+            plan: components["schemas"]["PlanItem"][];
+        };
+        Prospect: {
+            id: components["schemas"]["Id"];
+            shopName: string;
+            area: string;
+            landmark: string;
+            /** Format: date-time */
+            plannedAt: string | null;
+            ownerName: string;
+            phoneLast4: string;
+            /** @enum {string} */
+            source: "field" | "rep_referral" | "walk_in";
+            referredBy: string | null;
+            /** @enum {string} */
+            status: "planned" | "owner_not_in" | "not_interested" | "onboarding" | "onboarded";
+            /** @enum {string|null} */
+            reason: "fees" | "no_smartphone" | "thinking" | "other" | null;
+        };
+        NewOnboarding: {
+            clientOnboardingId: string;
+            prospectId?: string;
+            shopName: string;
+            ownerName: string;
+            ownerPhone: string;
+            /** @enum {string} */
+            shopType: "provisions" | "kiosk" | "market_stall" | "pharmacy";
+        };
+        OnboardingLocation: {
+            photoUrl: string;
+            lat: number;
+            lng: number;
+            accuracyMetres: number;
+            landmark: string;
+        };
+        OnboardingKit: {
+            qrStand: boolean;
+            shelfStrips: number;
+            doorSticker: boolean;
+            productsAdded: number;
+        };
+        Onboarding: {
+            id: components["schemas"]["Id"];
+            prospectId: string | null;
+            shopName: string;
+            ownerName: string;
+            phoneLast4: string;
+            /** @enum {string} */
+            shopType: "provisions" | "kiosk" | "market_stall" | "pharmacy";
+            city: components["schemas"]["City"];
+            area: string;
+            ownerSetup: {
+                appInstalled: boolean;
+                /**
+                 * @description The bank's check; the agent never sees the owner's BVN, ID or PIN
+                 * @enum {string}
+                 */
+                identity: "waiting" | "checked" | "failed";
+                payoutAccount: boolean;
+            };
+            location: null | components["schemas"]["OnboardingLocation"];
+            kit: null | components["schemas"]["OnboardingKit"];
+            testSale: {
+                /** @enum {string} */
+                status: "waiting" | "received";
+                amountKobo: number | null;
+            };
+            /** @description Set when the shop goes live */
+            storeId: string | null;
+            startedAt: components["schemas"]["Timestamp"];
+            /** Format: date-time */
+            finishedAt: string | null;
         };
     };
     responses: {
@@ -5425,6 +5636,208 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CityChecklist"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getFieldToday: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldToday"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getProspect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prospectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prospect"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startOnboarding: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewOnboarding"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                onboardingId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setOnboardingLocation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                onboardingId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingLocation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    setOnboardingKit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                onboardingId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingKit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    finishOnboarding: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                onboardingId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
                 };
             };
             400: components["responses"]["BadRequest"];

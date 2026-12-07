@@ -116,6 +116,12 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   `/ride-along` (field lead, from today on); `GET /v1/ops/field/hubs` (kit below its reorder level
   is flagged); `GET /v1/ops/cities` and `/{city}/checklist`, with `/{itemId}/done` (field lead,
   audited). The distributor item needs `CITY_LAUNCH_MIN_DISTRIBUTORS` signed, and the hub item a hub.
+- Field agent app: `GET /v1/field/today` (planned shops, the month and bonus earned and pending),
+  `GET /v1/field/prospects/{id}`; `POST /v1/field/onboardings`, `GET` one, `PUT .../location`,
+  `PUT .../kit` and `POST .../finish`, which puts the shop live only once the owner's setup,
+  location, kit and test sale are done, and takes the kit from the agent's bag.
+  `mock-field-agent` is Yusuf Adamu. The mock plays the owner (setup done at once; a phone ending
+  `0000` fails the bank's identity check) and the agent's test purchase (on saving the kit).
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after

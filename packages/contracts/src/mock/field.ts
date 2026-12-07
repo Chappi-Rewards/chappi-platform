@@ -3,6 +3,7 @@ import {
   SHOP_ACTIVATION_BONUS_KOBO,
 } from '../../../config/params.js';
 import { lagosDate } from './fixtures.js';
+import { sampleFieldApp, type FieldApp } from './fieldapp.js';
 import { allowed, audit, type OpsRole } from './ops.js';
 import { error, ok, type Context, type Handler, type S } from './reply.js';
 
@@ -11,7 +12,7 @@ type Kit = S['KitCount'];
 type ItemId = S['ChecklistItemId'];
 
 // One field agent's month so far. Sample values; the field agent app (U00-4p) will write them.
-interface Agent {
+export interface Agent {
   id: string;
   name: string;
   city: City;
@@ -25,6 +26,8 @@ interface Agent {
   auditsDone: number;
   auditsDue: number;
   rideAlong: S['FieldAgent']['rideAlong'];
+  bag: Kit;
+  hubId: string;
 }
 
 interface CityState {
@@ -37,6 +40,7 @@ interface CityState {
 }
 
 export interface FieldState {
+  app: FieldApp;
   agents: Agent[];
   hubs: S['FieldHub'][];
   cities: CityState[];
@@ -82,6 +86,8 @@ function agent(
     auditsDone,
     auditsDue: 8,
     rideAlong: null,
+    bag: { qrStands: 0, shelfStrips: 0, doorStickers: 0 },
+    hubId: areas[0] === 'Kubwa' ? 'hub-kubwa' : 'hub-nyanya',
   };
 }
 
@@ -133,13 +139,16 @@ export function sampleField(now: Date): FieldState {
     'support_hours_cover_city',
     'intercity_security_protocol',
   ];
+  const agents = [
+    agent('fa-fatima', 'Fatima Lawal', ['Nyanya'], [38, 32, 8, 170, 6]),
+    agent('fa-yusuf', 'Yusuf Adamu', ['Nyanya', 'Karu'], [31, 24, 6, 160, 5]),
+    agent('fa-grace', 'Grace Okoro', ['Kubwa'], [29, 23, 7, 150, 5]),
+    agent('fa-sani', 'Sani Musa', ['Karu'], [17, 9, 3, 132, 4]),
+  ];
+  agents[1].bag = { qrStands: 8, shelfStrips: 30, doorStickers: 5 };
   return {
-    agents: [
-      agent('fa-fatima', 'Fatima Lawal', ['Nyanya'], [38, 32, 8, 170, 6]),
-      agent('fa-yusuf', 'Yusuf Adamu', ['Nyanya', 'Karu'], [31, 24, 6, 160, 5]),
-      agent('fa-grace', 'Grace Okoro', ['Kubwa'], [29, 23, 7, 150, 5]),
-      agent('fa-sani', 'Sani Musa', ['Karu'], [17, 9, 3, 132, 4]),
-    ],
+    app: sampleFieldApp(now),
+    agents,
     hubs: [
       hub('hub-nyanya', 'Nyanya hub', 'abuja', [40, 300, 120]),
       hub('hub-kubwa', 'Kubwa hub', 'abuja', [25, 180, 15]),
