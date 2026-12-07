@@ -47,6 +47,7 @@ test('all launch parameters have the specified values and units', () => {
     CHECK_IN_STREAK_DAILY_POINTS: 2,
     CHECK_IN_POINTS_FUNDER: 'chappi_engagement_budget',
     FOLLOW_UP_VISIT_DAYS: [7, 14],
+    SALE_SYNC_RETRY_SECONDS: 30,
     RATE_LIMIT_SIGNED_IN_PER_MINUTE: 120,
     RATE_LIMIT_ANONYMOUS_PER_MINUTE: 30,
     RATE_LIMIT_WINDOW_SECONDS: 60,

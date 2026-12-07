@@ -5,6 +5,7 @@ import { Poppins_700Bold } from '@expo-google-fonts/poppins/700Bold';
 import { Poppins_800ExtraBold } from '@expo-google-fonts/poppins/800ExtraBold';
 import { randomUUID } from 'expo-crypto';
 import { useFonts } from 'expo-font';
+import Storage from 'expo-sqlite/kv-store';
 import { StatusBar } from 'expo-status-bar';
 import { App, type AppConfig } from './App.js';
 
@@ -14,6 +15,11 @@ const CONFIG: AppConfig = {
   mode: process.env.EXPO_PUBLIC_API_MODE,
   baseUrl: process.env.EXPO_PUBLIC_API_URL,
   newId: randomUUID,
+  // Sales saved offline and the shop's offers stay in SQLite on the phone, across restarts.
+  store: {
+    get: (key) => Storage.getItem(key),
+    set: (key, value) => Storage.setItem(key, value),
+  },
 };
 
 export function Root() {

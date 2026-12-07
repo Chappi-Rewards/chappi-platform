@@ -303,6 +303,38 @@
     "merchant.partner.stockChecks": "",
     "merchant.partner.repayments": "",
     "merchant.partner.met": "",
-    "merchant.partner.notMet": ""
+    "merchant.partner.notMet": "",
+    "merchant.offline.title": "",
+    "merchant.offline.body": "",
+    "merchant.offline.full": "",
+    "merchant.offline.save": "",
+    "merchant.offline.phone": "",
+    "merchant.offline.points": "",
+    "merchant.offline.listTitle": "",
+    "merchant.offline.count": {
+      "one": "",
+      "other": ""
+    },
+    "merchant.offline.when": "",
+    "merchant.offline.walkIn": "",
+    "merchant.offline.items": {
+      "one": "",
+      "other": ""
+    },
+    "merchant.offline.auto": "",
+    "merchant.offline.refused": {
+      "one": "",
+      "other": ""
+    },
+    "merchant.offline.send": "",
+    "merchant.offline.sent": "",
+    "merchant.offline.sentBody": {
+      "one": "",
+      "other": ""
+    },
+    "merchant.offline.codeFor": "",
+    "merchant.offline.codeBody": "",
+    "merchant.offline.back": "",
+    "merchant.offline.badge": ""
   }
 }

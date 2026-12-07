@@ -18,7 +18,13 @@ import { greetingKey } from './screens/Home.js';
 import { SaleDone } from './screens/SaleDone.js';
 import { secondsLeft } from './screens/SaleQr.js';
 import { Session } from './session.js';
-import { Till } from './till.js';
+import { Till, type Offer as TillOffer } from './till.js';
+import { SalesSync } from './sync.js';
+import {
+  MemoryStore,
+  OfflineCache,
+} from '../../../packages/mobile-core/src/offline.js';
+import type { ChappiApi } from '../../../packages/contracts/src/client.js';
 
 let ids = 0;
 const newId = () => `test-key-${++ids}`;
@@ -95,7 +101,8 @@ describe('the till', () => {
     till.add(offers.find((o) => o.product.id === 'p-malt')!);
     till.add(offers.find((o) => o.product.id === 'p-malt')!);
     till.paymentMethod = 'pos';
-    const sale = (await till.record())!;
+    await till.record();
+    const sale = till.sale!;
     expect(sale).toMatchObject({ status: 'pending', paymentMethod: 'pos' });
     const left = secondsLeft(sale.qr!.expiresAt, Date.now());
     expect(left).toBeGreaterThan(SALE_QR_EXPIRY_MINUTES * 60 - 5);
@@ -155,7 +162,8 @@ describe('screens', () => {
     const till = new Till(api, 'st-alhaji-musa', newId);
     till.add((await till.offers())!.find((o) => o.product.id === 'p-malt')!);
     till.paymentMethod = 'transfer';
-    const sale = (await till.record())!;
+    await till.record();
+    const sale = till.sale!;
     expect(
       render(<SaleDone sale={sale} onNewSale={() => undefined} />),
     ).toContain('Saved without customer points.');
@@ -397,5 +405,82 @@ describe('wallet', () => {
     if (credit.partnerStore.status === 'partner_store')
       expect(growth).toMatchObject({ type: 'growth' });
     else expect(growth).toBe('not_available');
+  });
+});
+
+describe('offline sales', () => {
+  // The same API with no connection: every call fails before reaching Chappi.
+  const unplugged = (api: ChappiApi): ChappiApi => {
+    const fail = () => Promise.reject(new TypeError('Network request failed'));
+    return { ...api, GET: fail, POST: fail, PUT: fail } as ChappiApi;
+  };
+
+  it('keeps the till working offline, saves the sale on the phone and sends it later once', async () => {
+    const { api, session } = await signedIn();
+    const storeId = session.storeId!;
+    const phone = new MemoryStore();
+    const cache = new OfflineCache<TillOffer[]>(phone, `offers:${storeId}`);
+    expect(
+      (await new Till(api, storeId, newId, cache).offers())!.length,
+    ).toBeGreaterThan(0);
+
+    const offline = new Till(unplugged(api), storeId, newId, cache);
+    const offers = (await offline.offers())!;
+    expect(offers.length).toBeGreaterThan(0); // from the copy on the phone
+    expect(
+      (await offline.offers(offers[0]!.product.name))!.length,
+    ).toBeGreaterThan(0);
+    offline.add(offers[0]!);
+    offline.paymentMethod = 'pos';
+    expect(await offline.record()).toBe('offline');
+    expect(offline.items).toBe(1); // the basket waits to be saved
+
+    const sync = new SalesSync(unplugged(api), storeId, phone, newId);
+    expect(await offline.saveOffline(sync, '0803 412')).toBe('invalid_phone');
+    expect(await offline.saveOffline(sync, '0803 000 0002')).toBeNull();
+    expect(offline.items).toBe(0);
+    expect(sync.state).toMatchObject({ pending: 1, online: false });
+    expect(await sync.sync()).toEqual({ sent: 0, remaining: 1 });
+    expect(await sync.overLimit()).toBe(false);
+
+    const back = new SalesSync(api, storeId, phone, newId);
+    expect(await back.sync()).toEqual({ sent: 1, remaining: 0 });
+    expect(back.state).toMatchObject({ pending: 0, online: true });
+    const [sent] = back.lastSent;
+    expect(sent).toMatchObject({ paymentMethod: 'pos' });
+    expect(back.awaitingCode).toHaveLength(1);
+
+    const till = new Till(api, storeId, newId);
+    till.sale = back.awaitingCode[0]!.sale;
+    expect(await till.confirmPhoneCode(SAMPLE_PHONE_CODE)).toBeNull();
+    expect(till.sale!.status).toBe('verified');
+    back.codeConfirmed(sent!.id);
+    expect(back.awaitingCode).toHaveLength(0);
+    expect(await back.sync()).toEqual({ sent: 0, remaining: 0 });
+  });
+
+  it('moves a sale Chappi refuses to its own list instead of deleting it', async () => {
+    const { api, session } = await signedIn();
+    const phone = new MemoryStore();
+    const sync = new SalesSync(api, session.storeId!, phone, newId);
+    await sync.save({
+      clientSaleId: 'till-unknown-product',
+      recordedAt: new Date().toISOString(),
+      paymentMethod: 'cash',
+      lines: [
+        {
+          productId: 'p-not-sold-here',
+          name: 'Nothing',
+          quantity: 1,
+          priceKobo: 100,
+        },
+      ],
+      totalKobo: 100,
+      customerPhone: null,
+    });
+    expect(await sync.sync()).toEqual({ sent: 1, remaining: 0 });
+    expect((await sync.refused()).map((s) => s.clientSaleId)).toEqual([
+      'till-unknown-product',
+    ]);
   });
 });

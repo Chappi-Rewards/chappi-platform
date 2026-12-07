@@ -303,6 +303,38 @@
     "merchant.partner.stockChecks": "Stock checks done on time",
     "merchant.partner.repayments": "No missed repayments",
     "merchant.partner.met": "Met",
-    "merchant.partner.notMet": "Not yet"
+    "merchant.partner.notMet": "Not yet",
+    "merchant.offline.title": "No connection",
+    "merchant.offline.body": "This sale could not reach Chappi. Save it on this phone and it sends by itself when you are back online.",
+    "merchant.offline.full": "Sales saved on this phone have waited more than {days} days. Connect to send them before saving more.",
+    "merchant.offline.save": "Save {amount} on this phone",
+    "merchant.offline.phone": "Customer's phone number, for points",
+    "merchant.offline.points": "Once the sale is sent, the customer gets a code by SMS. Enter it within {hours} hours and their points arrive.",
+    "merchant.offline.listTitle": "Saved offline",
+    "merchant.offline.count": {
+      "one": "{count} sale is saved on this phone",
+      "other": "{count} sales are saved on this phone"
+    },
+    "merchant.offline.when": "{time}, {customer}",
+    "merchant.offline.walkIn": "walk-in customer",
+    "merchant.offline.items": {
+      "one": "{count} item, {method}",
+      "other": "{count} items, {method}"
+    },
+    "merchant.offline.auto": "They send by themselves when you are back online.",
+    "merchant.offline.refused": {
+      "one": "Chappi could not record {count} sale. Ask support for help with it.",
+      "other": "Chappi could not record {count} sales. Ask support for help with them."
+    },
+    "merchant.offline.send": "Try sending now",
+    "merchant.offline.sent": "Sales sent",
+    "merchant.offline.sentBody": {
+      "one": "{count} sale reached Chappi.",
+      "other": "{count} sales reached Chappi."
+    },
+    "merchant.offline.codeFor": "Code sent to {phone}",
+    "merchant.offline.codeBody": "Ask the customer for the code we sent them by SMS. Their points arrive once it is confirmed.",
+    "merchant.offline.back": "Back to home",
+    "merchant.offline.badge": "See sales saved on this phone"
   }
 }

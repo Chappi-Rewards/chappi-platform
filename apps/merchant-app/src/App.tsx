@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   apiMode,
@@ -7,7 +7,13 @@ import {
 } from '../../../packages/contracts/src/client.js';
 import { Translator } from '../../../packages/i18n/src/index.mjs';
 import {
+  MemoryStore,
+  OfflineCache,
+  type KeyValueStore,
+} from '../../../packages/mobile-core/src/offline.js';
+import {
   I18nProvider,
+  SyncBadge,
   color,
   space,
   textStyle,
@@ -65,7 +71,19 @@ import { CustomerPhone, SaleQr } from './screens/SaleQr.js';
 import { EnterCode, SignIn } from './screens/SignIn.js';
 import { TillScreen } from './screens/Till.js';
 import { Session } from './session.js';
-import { Till } from './till.js';
+import {
+  SalesSync,
+  SYNC_RETRY_MS,
+  type AwaitingCode,
+  type SyncState,
+} from './sync.js';
+import { Till, type Offer as TillOffer } from './till.js';
+import {
+  OfflineCode,
+  OfflineSales,
+  SaveOffline,
+  SyncDone,
+} from './screens/Offline.js';
 
 export type Place =
   | 'signIn'
@@ -95,7 +113,11 @@ export type Place =
   | 'accountSaved'
   | 'credit'
   | 'applyCredit'
-  | 'creditDecision';
+  | 'creditDecision'
+  | 'saveOffline'
+  | 'offlineSales'
+  | 'syncDone'
+  | 'offlineCode';
 const TABS: {
   place: Place;
   key:
@@ -116,6 +138,8 @@ export interface AppConfig {
   mode?: string;
   baseUrl?: string;
   newId: () => string;
+  // Where the phone keeps offline sales and the offers copy; memory only when not given.
+  store?: KeyValueStore;
 }
 
 // Builds the API client the app talks to. In mock mode the whole API runs inside the app,
@@ -164,6 +188,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
     };
   }, [config]);
   const [place, setPlace] = useState<Place>(start);
+  const phoneStore = useMemo(() => config.store ?? new MemoryStore(), [config]);
   const [till, setTill] = useState<Till | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -225,9 +250,38 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
     setPlace('productEdit');
   };
 
+  const sync = useMemo(
+    () => new SalesSync(session.api, storeId, phoneStore, config.newId),
+    [storeId],
+  );
+  const [syncState, setSyncState] = useState<SyncState>(sync.state);
+  const [awaiting, setAwaiting] = useState<AwaitingCode | null>(null);
+  // Sales saved offline are sent at sign-in, after each sale and every retry interval while any wait.
+  useEffect(() => {
+    if (!storeId) return;
+    const stop = sync.subscribe(() => setSyncState(sync.state));
+    void sync.refresh().then(async () => {
+      if (sync.state.pending > 0) await sync.sync();
+    });
+    const timer = setInterval(() => {
+      if (sync.state.pending > 0 && !sync.state.syncing) void sync.sync();
+    }, SYNC_RETRY_MS);
+    return () => {
+      stop();
+      clearInterval(timer);
+    };
+  }, [sync]);
   const openTill = () => {
     const storeId = session.storeId;
-    if (storeId) setTill(new Till(session.api, storeId, config.newId));
+    if (storeId)
+      setTill(
+        new Till(
+          session.api,
+          storeId,
+          config.newId,
+          new OfflineCache<TillOffer[]>(phoneStore, `offers:${storeId}`),
+        ),
+      );
     setPlace('till');
   };
   const nextSale = () => {
@@ -264,7 +318,14 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
         );
       case 'till':
         return till ? (
-          <TillScreen till={till} onRecorded={() => setPlace('saleQr')} />
+          <TillScreen
+            till={till}
+            onRecorded={() => {
+              setPlace('saleQr');
+              if (sync.state.pending > 0) void sync.sync();
+            }}
+            onOffline={() => setPlace('saveOffline')}
+          />
         ) : null;
       case 'saleQr':
         return (
@@ -443,6 +504,38 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
             onNew={() => setPlace('newProduct')}
           />
         );
+      case 'saveOffline':
+        return (
+          <SaveOffline
+            till={till!}
+            sync={sync}
+            onSaved={() => setPlace('offlineSales')}
+          />
+        );
+      case 'offlineSales':
+        return <OfflineSales sync={sync} onSent={() => setPlace('syncDone')} />;
+      case 'syncDone':
+        return (
+          <SyncDone
+            sync={sync}
+            onCode={(a) => {
+              setAwaiting(a);
+              setPlace('offlineCode');
+            }}
+            onBack={() => setPlace('home')}
+          />
+        );
+      case 'offlineCode':
+        return (
+          <OfflineCode
+            till={new Till(session.api, storeId, config.newId)}
+            awaiting={awaiting!}
+            onDone={() => {
+              sync.codeConfirmed(awaiting!.sale.id);
+              setPlace('syncDone');
+            }}
+          />
+        );
       case 'newProduct':
         return (
           <NewProductForm
@@ -459,6 +552,16 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
   const tabbed = TABS.some((tab) => tab.place === place);
   return (
     <View style={styles.app}>
+      {tabbed && (syncState.pending > 0 || !syncState.online) ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('merchant.offline.badge')}
+          onPress={() => setPlace('offlineSales')}
+          style={styles.badge}
+        >
+          <SyncBadge {...syncState} />
+        </Pressable>
+      ) : null}
       <View style={styles.main}>{screen}</View>
       {tabbed ? (
         <View style={styles.tabs} accessibilityRole="tablist">
@@ -490,6 +593,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
 const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: color.white },
   main: { flex: 1 },
+  badge: { paddingHorizontal: space[4], paddingTop: space[2] },
   tabs: {
     flexDirection: 'row',
     borderTopWidth: 1,
