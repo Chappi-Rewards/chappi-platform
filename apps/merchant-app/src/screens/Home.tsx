@@ -42,8 +42,8 @@ export function Home({
   onNewSale,
   onProducts,
   notice,
-  onSignOut,
-  onHelp,
+  onMe,
+  onAlerts,
 }: {
   api: ChappiApi;
   storeId: string;
@@ -51,8 +51,8 @@ export function Home({
   onNewSale: () => void;
   onProducts: () => void;
   notice?: string | null;
-  onSignOut: () => void;
-  onHelp: () => void;
+  onMe: () => void;
+  onAlerts: () => void;
 }) {
   const t = useT();
   const [wallet, setWallet] = useState<Wallet | null>(null);
@@ -130,12 +130,12 @@ export function Home({
           ) : null}
         </>
       )}
-      <Button label={t('merchant.home.help')} onPress={onHelp} kind="quiet" />
       <Button
-        label={t('merchant.home.signOut')}
-        onPress={onSignOut}
+        label={t('merchant.home.alerts')}
+        onPress={onAlerts}
         kind="quiet"
       />
+      <Button label={t('merchant.home.me')} onPress={onMe} kind="quiet" />
     </Screen>
   );
 }

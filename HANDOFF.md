@@ -1,20 +1,21 @@
 # Handoff
 
 ## What changed
-- U01-4b: bills and help in the merchant app. No contract changes.
-- Bills and airtime from the Wallet tab: choose the kind and biller, the number in that
-  biller's format, whole naira within its limits; paid from the next payout. A biller failure
-  shows as not completed, with nothing taken.
-- Help from Home: four common answers whose figures come from params.ts (payout timing, fees and
-  the cap, points not given, offline sales), and a support chat built on support tickets.
+- U01-4c: Me, shop details, language and alerts in the merchant app, completing U01.
+- Me: owner and shop, shop details, credit, language (kept on the phone and saved to the
+  account with PUT /v1/me/language), help and sign out. Home links to Me and Alerts.
+- Alerts gathered from the shop's own records: new orders, accepted restock deliveries, sales
+  waiting to send, unjoined brand campaigns (join in one tap) and the last payout.
+- Back navigation: a Back control on every inner screen and the Android back button, from one
+  PARENT map whose type requires a parent for every screen that is not a tab. Earlier inner
+  screens had none.
 
 ## Decisions
-- Support runs in the app as a ticket conversation. The design's WhatsApp and call buttons wait
-  for a confirmed support number (BACKLOG.md).
-- The design's PIN question is left out until PINs exist.
+- Staff, the shop QR, POS linking and owner identity are left out: no routes yet (BACKLOG.md).
+- Campaign joining is tested in the contract tests; the sample shop has no live campaign.
 
 ## Open issues
 - Not yet run on a physical phone by the project owner; please try it in Expo Go.
 
 ## Next task
-- U01-4c: Me (shop details, language, help, sign out), shop QR and alerts.
+- U02: field app UI.
