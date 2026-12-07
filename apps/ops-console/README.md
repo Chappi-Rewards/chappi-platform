@@ -15,7 +15,7 @@ Mock mode is the default: the whole API runs in the page with sample data.
 `NEXT_PUBLIC_API_MODE=live` and `NEXT_PUBLIC_API_URL` point it at a real API.
 `pnpm --filter @chappi/ops-console build` makes the production build.
 
-## What it does so far (U03-1 to U03-5)
+## What it does so far (U03)
 
 - Sign-in by phone code for people with an ops role; their roles' actions, read from the ops
   settings, decide which sections show.
@@ -32,13 +32,18 @@ Mock mode is the default: the whole API runs in the page with sample data.
 - Finance: the daily payout runs with shops, total and what open fraud cases hold back; a run
   goes to the bank after `PAYOUT_RUN_APPROVALS` different people approve it.
 - Audit log (admins): every console action, who did it, on what, and why.
+- Field (every ops role): each city's month (visits, onboarded, activated, audits), its agents
+  and its hubs' kit against reorder levels; an agent's month, and ride-alongs booked by
+  admins.
+- Cities (every ops role): launch month, status, distributors signed, team and checklist
+  progress; each city's checklist, ticked off by admins with how it was done.
 - Support: the inbox (open and resolved) with channel and waiting time; a ticket with the
   conversation, a reply, the shop beside it (last sale, sales today), and Resolve with what was
   done, which goes into the audit log.
 
 ## Code
 
-- `src/session.ts`, `src/support.ts`, `src/people.ts`, `src/fraud.ts`, `src/finance.ts`, `src/catalogue.ts` and `src/nav.ts` hold the logic, tested in
+- `src/session.ts`, `src/support.ts`, `src/people.ts`, `src/fraud.ts`, `src/finance.ts`, `src/catalogue.ts`, `src/fieldops.ts` and `src/nav.ts` hold the logic, tested in
   `src/ops.test.tsx` against the in-page API. Pages in `app/` are thin; screens are in `src/`.
 - The shared packages import TypeScript with .js and .mjs extensions; `next.config.mjs` maps
   those, and `mts-loader.cjs` compiles .mts, which Next's compiler reads as JavaScript.
