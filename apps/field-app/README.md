@@ -14,7 +14,7 @@ SDK 58 on React Native 0.88 like the merchant app. Screens come from the approve
 Mock mode is the default: the whole API runs inside the app with sample data.
 `EXPO_PUBLIC_API_MODE=live` and `EXPO_PUBLIC_API_URL` point it at a real API.
 
-## What it does so far (U02-1 to U02-4)
+## What it does so far (U02)
 
 - Sign in by phone code; only field staff get in.
 - Today: the agent's areas, onboarded today and this month against target, bonus earned, and
@@ -37,13 +37,18 @@ Mock mode is the default: the whole API runs inside the app with sample data.
 - Each role has its own tabs. Supervisors: Team (their agents' month) and an agent's detail,
   where they book a ride-along on one of the next five days. City managers: City (shops
   visited, onboarded, activated, audits, each hub's kit and its agents).
+- Offline: visit outcomes, follow-up visits and audits done with no connection are kept on
+  the phone (expo-sqlite), photos included, and sent oldest first at sign-in and every
+  `FIELD_WORK_SYNC_RETRY_SECONDS`; each job keeps its own key, so it is recorded once. The badge
+  above the tabs and Sync (from Me) show what waits; work Chappi refuses moves to its own list.
+  Onboarding needs a connection, as the owner's own setup and the bank check do.
 - Me: role, areas, onboarded against target, audits done, and the month's bonus earned and
   pending.
 - Back on every inner screen and the phone's back button, from a typed `PARENT` map.
 
 ## Code
 
-- `src/session.ts`, `src/field.ts`, `src/onboarding.ts`, `src/fieldwork.ts`, `src/team.ts` and `src/photos.ts` hold the logic, tested in `src/field.test.tsx` against the
+- `src/session.ts`, `src/field.ts`, `src/onboarding.ts`, `src/fieldwork.ts`, `src/team.ts`, `src/sync.ts` and `src/photos.ts` hold the logic, tested in `src/field.test.tsx` against the
   in-app API; screens in `src/screens` only show it.
 - `src/ui.tsx` and `src/phone.ts` are copies of the merchant app's (BACKLOG.md: move to
   mobile-core).

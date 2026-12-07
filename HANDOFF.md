@@ -1,19 +1,18 @@
 # Handoff
 
 ## What changed
-- U02-4: supervisor and city manager views in the field app. No contract changes.
-- Tabs follow the role: agents Today, Onboard, Follow-up, Audits, Me; supervisors Team and Me;
-  city managers City and Me. Sign-in lands on the role's first tab; Me shows agent figures to
-  agents only.
-- Team: the supervisor's agents; an agent's month and a ride-along booked on one of the next
-  five days in Lagos. City: the month in the manager's city, hubs with low kit, and agents.
+- U02-5: field work offline, completing U02. No contract changes.
+- Visit outcomes, follow-up visits and audits that cannot reach Chappi are kept on the phone
+  (expo-sqlite), with photos taken offline, and sent oldest first at sign-in and every
+  FIELD_WORK_SYNC_RETRY_SECONDS (new param). Each job has its own key and each photo a key from
+  it, so a job sent twice is recorded once. Refused work moves to its own list.
+- Screens: Saved on this phone, Sync (from Me and the badge above the tabs) and All sent.
 
 ## Decisions
-- The design's Message button on an agent waits for a messaging route (BACKLOG.md).
-- Field work done offline (the design's Sync screen) is the next task, U02-5.
+- Onboarding stays online: the owner's setup and the bank's check need a connection anyway.
 
 ## Open issues
 - Not yet run on a physical phone by the project owner.
 
 ## Next task
-- U02-5: keep field work on the phone when offline and send it later, with the sync screen.
+- U03: ops console UI.

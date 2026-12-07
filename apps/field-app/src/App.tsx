@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { FIELD_WORK_SYNC_RETRY_SECONDS } from '../../../packages/config/params.js';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   apiMode,
@@ -7,7 +8,12 @@ import {
 } from '../../../packages/contracts/src/client.js';
 import { Translator } from '../../../packages/i18n/src/index.mjs';
 import {
+  MemoryStore,
+  type KeyValueStore,
+} from '../../../packages/mobile-core/src/offline.js';
+import {
   I18nProvider,
+  SyncBadge,
   color,
   space,
   textStyle,
@@ -15,6 +21,8 @@ import {
   useT,
 } from '../../../packages/mobile-core/src/index.js';
 import { Field, type PlanItem, type Prospect } from './field.js';
+import { FieldSync, type FieldSyncState } from './sync.js';
+import { SavedOffline, SyncDone, SyncScreen } from './screens/Sync.js';
 import type { Device } from './device.js';
 import {
   FieldWork,
@@ -72,6 +80,9 @@ export type Place =
   | 'agent'
   | 'rideAlongBooked'
   | 'city'
+  | 'savedOffline'
+  | 'sync'
+  | 'syncDone'
   | 'me';
 
 type Tab = {
@@ -138,12 +149,17 @@ const PARENT: Record<Inner, Place> = {
   kitRequested: 'me',
   agent: 'team',
   rideAlongBooked: 'team',
+  savedOffline: 'today',
+  sync: 'me',
+  syncDone: 'me',
 };
 
 export interface AppConfig {
   mode?: string;
   baseUrl?: string;
   newId: () => string;
+  // Where the phone keeps field work done offline; memory only when not given.
+  store?: KeyValueStore;
   // The phone's camera and GPS; Root passes the Expo implementation.
   device: Device;
 }
@@ -186,7 +202,32 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
     );
     return holder.session;
   }, [config]);
-  const field = useMemo(() => new Field(session.api, config.newId), [session]);
+  const phoneStore = useMemo(() => config.store ?? new MemoryStore(), [config]);
+  const userId = session.me?.id ?? '';
+  const sync = useMemo(
+    () => new FieldSync(session.api, phoneStore, userId, config.newId),
+    [userId],
+  );
+  const [syncState, setSyncState] = useState<FieldSyncState>(sync.state);
+  // Work saved offline is sent at sign-in and every retry interval while any waits.
+  useEffect(() => {
+    if (!userId) return;
+    const stop = sync.subscribe(() => setSyncState(sync.state));
+    void sync.refresh().then(async () => {
+      if (sync.state.pending > 0) await sync.sync();
+    });
+    const timer = setInterval(() => {
+      if (sync.state.pending > 0 && !sync.state.syncing) void sync.sync();
+    }, FIELD_WORK_SYNC_RETRY_SECONDS * 1000);
+    return () => {
+      stop();
+      clearInterval(timer);
+    };
+  }, [sync]);
+  const field = useMemo(
+    () => new Field(session.api, config.newId, sync),
+    [sync],
+  );
   const [place, setPlace] = useState<Place>(start);
   const [prospectId, setProspectId] = useState('');
   const [prospect, setProspect] = useState<Prospect | null>(null);
@@ -201,9 +242,10 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
   };
 
   const work = useMemo(
-    () => new FieldWork(session.api, config.device, config.newId),
-    [session],
+    () => new FieldWork(session.api, config.device, config.newId, sync),
+    [sync],
   );
+  const savedOffline = () => setPlace('savedOffline');
   const [storeId, setStoreId] = useState('');
   const [followUp, setFollowUp] = useState<FollowUp | null>(null);
   const [audit, setAudit] = useState<FieldAudit | null>(null);
@@ -261,6 +303,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
               setPlace('notInterested');
             }}
             onDone={() => setPlace('today')}
+            onOffline={savedOffline}
           />
         );
       case 'notInterested':
@@ -269,6 +312,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
             field={field}
             prospect={prospect!}
             onDone={() => setPlace('today')}
+            onOffline={savedOffline}
           />
         );
       case 'onboard':
@@ -310,6 +354,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
           <ShopFollowUp
             work={work}
             storeId={storeId}
+            onOffline={savedOffline}
             onSaved={(f) => {
               setFollowUp(f);
               setPlace('followUpSaved');
@@ -338,6 +383,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
           <AuditForm
             work={work}
             audit={audit!}
+            onOffline={savedOffline}
             onSubmitted={(a) => {
               setAudit(a);
               setPlace('auditDone');
@@ -383,6 +429,12 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
         );
       case 'city':
         return <CityScreen team={team} />;
+      case 'savedOffline':
+        return <SavedOffline onBack={() => setPlace('today')} />;
+      case 'sync':
+        return <SyncScreen sync={sync} onSent={() => setPlace('syncDone')} />;
+      case 'syncDone':
+        return <SyncDone sync={sync} onBack={() => setPlace('me')} />;
       case 'kitRequested':
         return (
           <KitRequested request={kitRequest!} onBack={() => setPlace('me')} />
@@ -393,6 +445,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
             session={session}
             field={field}
             onKit={() => setPlace('kit')}
+            onSync={() => setPlace('sync')}
             onSignOut={() => {
               session.signOut();
               setPlace('signIn');
@@ -423,6 +476,16 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
           style={styles.back}
         >
           <Text style={styles.backText}>{t('action.back')}</Text>
+        </Pressable>
+      ) : null}
+      {tabbed && (syncState.pending > 0 || !syncState.online) ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('field.sync.badge')}
+          onPress={() => setPlace('sync')}
+          style={styles.badge}
+        >
+          <SyncBadge {...syncState} />
         </Pressable>
       ) : null}
       <View style={styles.main}>{screen}</View>
@@ -456,6 +519,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
 const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: color.white },
   main: { flex: 1 },
+  badge: { paddingHorizontal: space[4], paddingTop: space[2] },
   back: {
     minHeight: touchTargetMin,
     justifyContent: 'center',
