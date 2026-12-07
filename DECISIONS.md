@@ -42,3 +42,9 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
 - The app retries every `SALE_SYNC_RETRY_SECONDS` (30) while sales wait, and after each sale.
   A technical setting, kept in params.ts; not an operating rule, so not in the operating model.
 - A sale Chappi refuses is moved to a separate list on the phone for support, never deleted.
+
+## Field app (U02)
+- The field team gets its own Expo app, apps/field-app ("Chappi Field", store.chappi.field),
+  separate from the merchant app, as the designs are a separate app with their own tabs.
+- Sign-in is by phone and SMS code, as the API offers; the design's staff number and PIN wait
+  for Identity routes.

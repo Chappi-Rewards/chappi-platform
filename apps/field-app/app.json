@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Chappi Field",
+    "slug": "chappi-field",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "store.chappi.field"
+    },
+    "ios": {
+      "bundleIdentifier": "store.chappi.field"
+    },
+    "extra": {
+      "apiMode": "mock"
+    }
+  }
+}
