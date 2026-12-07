@@ -6,6 +6,7 @@ import { ConsoleProvider } from './console.js';
 import { sectionsFor } from './nav.js';
 import { Session } from './session.js';
 import { SignIn } from './SignIn.js';
+import { ACTION, SettingsView } from './Settings.js';
 import { SupportDesk, waitingMinutes } from './support.js';
 import { feeShareBps, People } from './people.js';
 import { FraudDesk, type FraudCase } from './fraud.js';
@@ -53,6 +54,7 @@ describe('signing in to the console', () => {
       '/support',
       '/field',
       '/cities',
+      '/settings',
     ]);
 
     const finance = await signedIn('0803 000 0013');
@@ -65,6 +67,7 @@ describe('signing in to the console', () => {
       '/finance',
       '/field',
       '/cities',
+      '/settings',
     ]);
   });
 });
@@ -395,5 +398,32 @@ describe('field and cities', () => {
       typeof ticked === 'object' &&
         ticked.items.find((i) => i.id === open.id)?.done,
     ).toBe(true);
+  });
+});
+
+describe('settings', () => {
+  it('words every action each role can do from the language pack', async () => {
+    const api = createApi({
+      mode: 'mock',
+      token: () => 'mock-ops-admin',
+      newKey: newId,
+    });
+    const settings = (await api.GET('/v1/ops/settings')).data!;
+    const html = renderToStaticMarkup(
+      <ConsoleProvider config={{ newId }}>
+        <SettingsView />
+      </ConsoleProvider>,
+    );
+    expect(html.length).toBeGreaterThan(0);
+    const en = (await import('../../../packages/i18n/packs/en.json')).default
+      .strings as Record<string, unknown>;
+    const codes = new Set(settings.roles.flatMap((r) => r.canDo));
+    for (const code of codes) {
+      expect(ACTION[code], code).toBeDefined();
+      expect(en[ACTION[code]!], code).toBeTruthy();
+    }
+    expect(settings.params.some((p) => p.name === 'PAYOUT_RUN_APPROVALS')).toBe(
+      true,
+    );
   });
 });

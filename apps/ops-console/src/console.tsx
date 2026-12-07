@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { apiMode, createApi } from '../../../packages/contracts/src/client.js';
+import type { components } from '../../../packages/contracts/src/schema.js';
 import { Translator } from '../../../packages/i18n/src/index.mjs';
 import { I18nProvider } from '../../../packages/ui/src/index.js';
 import { Session } from './session.js';
@@ -39,6 +40,7 @@ interface Console {
   finance: Finance;
   catalogue: CatalogueReview;
   field: FieldOps;
+  settings: () => Promise<components['schemas']['OpsSettings'] | null>;
   signedIn: boolean;
   // Re-renders the console after sign-in or sign-out.
   changed: () => void;
@@ -72,6 +74,7 @@ export function ConsoleProvider({
       finance: new Finance(api, config.newId),
       catalogue: new CatalogueReview(api, config.newId),
       field: new FieldOps(api, config.newId),
+      settings: async () => (await api.GET('/v1/ops/settings')).data ?? null,
     };
   }, [config]);
   const value = useMemo(
