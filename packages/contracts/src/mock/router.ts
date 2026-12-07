@@ -15,6 +15,7 @@ import { campaignHandlers } from './campaigns.js';
 import { creditHandlers } from './credit.js';
 import { distributorHandlers } from './distributor.js';
 import { isOps, opsHandlers } from './ops.js';
+import { peopleHandlers } from './people.js';
 import { ledgerHandlers } from './ledger.js';
 import { ordersHandlers } from './orders.js';
 import { restockHandlers } from './restock.js';
@@ -71,6 +72,7 @@ export const handlers: Record<string, Handler> = {
   ...rewardsHandlers,
   ...distributorHandlers,
   ...opsHandlers,
+  ...peopleHandlers,
   getMe: ({ state, user }) => ok(publicMe(recordOf(state, user))),
 
   setMyLanguage: ({ state, body, user }) => {

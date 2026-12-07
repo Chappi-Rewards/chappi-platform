@@ -1354,6 +1354,194 @@
           "403": {"$ref": "#/components/responses/Forbidden"}
         }
       }
+    },
+    "/v1/ops/merchants": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "listOpsMerchants",
+        "summary": "Search stores by name, owner or area",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Words in the store name, owner name or area",
+            "schema": {"type": "string"}
+          },
+          {"name": "city", "in": "query", "required": false, "schema": {"$ref": "#/components/schemas/City"}},
+          {"$ref": "#/components/parameters/Cursor"},
+          {"$ref": "#/components/parameters/Limit"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsMerchantPage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/merchants/{storeId}": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "getOpsMerchant",
+        "summary": "A store's profile: identity, sales, fees against the cap, credit, cases and notes",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsMerchantProfile"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/ops/merchants/{storeId}/notes": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "addMerchantNote",
+        "summary": "Add a note to the store's history",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}, {"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsNote"}}}},
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsMerchantProfile"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/ops/merchants/{storeId}/status": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "setMerchantStatus",
+        "summary": "Suspend a store, which stops its sales, or reinstate it",
+        "parameters": [{"$ref": "#/components/parameters/StoreId"}, {"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MerchantStatusChange"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsMerchantProfile"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/shoppers": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "findOpsShoppers",
+        "summary": "Find a shopper by phone number",
+        "parameters": [
+          {
+            "name": "phone",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^\\+234[0-9]{10}$"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsShopperList"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/shoppers/{shopperId}/points": {
+      "get": {
+        "tags": ["Ledger"],
+        "operationId": "getShopperPointsHistory",
+        "summary": "Every points movement for a shopper, newest first",
+        "parameters": [{"name": "shopperId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PointsHistory"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/me/data-requests": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "requestMyData",
+        "summary": "The shopper asks for a copy of their data or for its deletion",
+        "description": "Handled through the Ops console within the period the Nigeria Data Protection Act sets.",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewDataRequest"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "The request",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DataRequest"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/data-requests": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "listDataRequests",
+        "summary": "Data access and deletion requests, oldest open first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DataRequestList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/data-requests/{requestId}/complete": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "completeDataRequest",
+        "summary": "Mark a data request done, with what was sent or deleted",
+        "parameters": [
+          {"name": "requestId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsNote"}}}},
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DataRequest"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
     }
   },
   "components": {
@@ -2616,6 +2804,150 @@
           "items": {"type": "array", "items": {"$ref": "#/components/schemas/AuditEntry"}},
           "nextCursor": {"type": ["string", "null"]}
         }
+      },
+      "MerchantStatus": {"type": "string", "enum": ["active", "suspended"]},
+      "OpsMerchant": {
+        "type": "object",
+        "required": [
+          "storeId",
+          "name",
+          "ownerName",
+          "phoneLast4",
+          "city",
+          "area",
+          "plan",
+          "identityStatus",
+          "status",
+          "joinedOn",
+          "openCases"
+        ],
+        "properties": {
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "ownerName": {"type": "string"},
+          "phoneLast4": {"type": "string", "pattern": "^[0-9]{4}$"},
+          "city": {"$ref": "#/components/schemas/City"},
+          "area": {"type": "string"},
+          "plan": {"type": "string", "enum": ["basic", "pro"]},
+          "identityStatus": {
+            "type": "string",
+            "enum": ["verified", "pending", "failed"],
+            "description": "BVN and ID checked by the bank partner"
+          },
+          "status": {"$ref": "#/components/schemas/MerchantStatus"},
+          "joinedOn": {"type": "string", "format": "date"},
+          "openCases": {"type": "integer", "minimum": 0}
+        }
+      },
+      "OpsMerchantPage": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/OpsMerchant"}},
+          "nextCursor": {"type": ["string", "null"]}
+        }
+      },
+      "OpsNoteEntry": {
+        "type": "object",
+        "required": ["text", "authorName", "at"],
+        "properties": {
+          "text": {"type": "string"},
+          "authorName": {"type": "string"},
+          "at": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "OpsMerchantProfile": {
+        "type": "object",
+        "required": [
+          "merchant",
+          "landmark",
+          "monthSalesKobo",
+          "monthFeesKobo",
+          "monthFeeCapKobo",
+          "creditOwedKobo",
+          "cases",
+          "notes"
+        ],
+        "properties": {
+          "merchant": {"$ref": "#/components/schemas/OpsMerchant"},
+          "landmark": {"type": "string"},
+          "monthSalesKobo": {"$ref": "#/components/schemas/Kobo"},
+          "monthFeesKobo": {"$ref": "#/components/schemas/Kobo"},
+          "monthFeeCapKobo": {"$ref": "#/components/schemas/Kobo"},
+          "creditOwedKobo": {"$ref": "#/components/schemas/Kobo"},
+          "cases": {"type": "array", "items": {"$ref": "#/components/schemas/Id"}},
+          "notes": {"type": "array", "items": {"$ref": "#/components/schemas/OpsNoteEntry"}}
+        }
+      },
+      "OpsNote": {
+        "type": "object",
+        "required": ["note"],
+        "properties": {"note": {"type": "string", "minLength": 3, "maxLength": 1000}}
+      },
+      "MerchantStatusChange": {
+        "type": "object",
+        "required": ["status", "note"],
+        "properties": {"status": {"$ref": "#/components/schemas/MerchantStatus"}, "note": {"type": "string", "minLength": 3}}
+      },
+      "OpsShopper": {
+        "type": "object",
+        "required": ["shopperId", "name", "phoneLast4", "points", "language", "joinedOn"],
+        "properties": {
+          "shopperId": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "phoneLast4": {"type": "string", "pattern": "^[0-9]{4}$"},
+          "points": {"type": "integer", "minimum": 0},
+          "language": {"type": ["string", "null"]},
+          "joinedOn": {"type": "string", "format": "date"}
+        }
+      },
+      "OpsShopperList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/OpsShopper"}}}
+      },
+      "PointsMovement": {
+        "type": "object",
+        "required": ["at", "kind", "points", "storeName", "reference"],
+        "properties": {
+          "at": {"$ref": "#/components/schemas/Timestamp"},
+          "kind": {"type": "string", "enum": ["opening_balance", "earned", "brand_earned", "redeemed", "bill_purchase"]},
+          "points": {"type": "integer", "description": "Positive in, negative out"},
+          "storeName": {"type": ["string", "null"]},
+          "reference": {"type": ["string", "null"]}
+        }
+      },
+      "PointsHistory": {
+        "type": "object",
+        "required": ["shopperId", "balance", "items"],
+        "properties": {
+          "shopperId": {"$ref": "#/components/schemas/Id"},
+          "balance": {"type": "integer", "minimum": 0},
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/PointsMovement"}}
+        }
+      },
+      "NewDataRequest": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {"kind": {"type": "string", "enum": ["access", "deletion"]}}
+      },
+      "DataRequest": {
+        "type": "object",
+        "required": ["id", "shopperId", "kind", "status", "requestedAt", "completedAt", "note"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "shopperId": {"$ref": "#/components/schemas/Id"},
+          "kind": {"type": "string", "enum": ["access", "deletion"]},
+          "status": {"type": "string", "enum": ["received", "completed"]},
+          "requestedAt": {"$ref": "#/components/schemas/Timestamp"},
+          "completedAt": {"type": ["string", "null"], "format": "date-time"},
+          "note": {"type": ["string", "null"]}
+        }
+      },
+      "DataRequestList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/DataRequest"}}}
       }
     }
   }

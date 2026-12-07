@@ -1,25 +1,25 @@
 # Handoff
 
 ## What changed
-- U00-4k: the Ops console's money safety in the contract and mock, following the U03 prompt and
-  the fraud engine in docs/spec/stack.md.
-- Fraud cases: flags from the limits, hold a store's bonuses, then request a release or a
-  claw-back; a second, different person approves or rejects. Every decision is kept on the case.
-- Payout runs: the day's run shows money left out by open holds, and goes to the bank only after
-  two different approvers.
-- Audit log: every ops write, with who did it, readable by admins.
-- The `ops` role splits into ops_support, ops_fraud, ops_finance and ops_admin, with a mock user
-  for each.
+- U00-4l: the Ops console's merchants, shoppers and data requests in the contract and mock,
+  following the U03 prompt.
+- Merchants: search by name, owner or area and city; a profile with identity status, this
+  month's sales and fees against the cap, credit owed, cases and notes. Fraud and admin can
+  suspend a store, which stops its sales, and reinstate it.
+- Shoppers: find by phone; every points movement (opening balance, earned, brand points,
+  redeemed, bills) adds up to the balance.
+- Data requests: the shopper asks for access or deletion in the app; support completes it with
+  a note. Each completion is in the audit log.
 
 ## Decisions
-- Acceptance from U03: support can look but never hold, release or approve; a claw-back or
-  release never completes without a second approver; the tests prove both.
-- Claw-backs come out of held bonuses, never more than is held. The Ledger reversal entry that
-  follows belongs to the Fraud and Ledger T-tasks.
+- The slice came to about 1,000 lines, so catalogue review moves to U00-4m; support, field,
+  cities and settings become U00-4n.
+- The month figures used by the wallet and the merchant profile now come from one function.
+- What deletion removes, and the response period, follow the Nigeria Data Protection Act and
+  belong to Identity; the mock records the request and its completion.
 
 ## Open issues
 - None new.
 
 ## Next task
-- Review U00-4k after U00-4j (#33); then U00-4l merchants, shoppers, catalogue review and data
-  requests.
+- Review U00-4l; then U00-4m catalogue review, and U00-4n support, field, cities and settings.
