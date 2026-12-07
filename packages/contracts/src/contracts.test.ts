@@ -715,6 +715,10 @@ const EXAMPLES: Record<
     body: { phone: '+2348030000001', code: SAMPLE_PHONE_CODE },
     status: 201,
   },
+  setStoreOffer: {
+    path: '/v1/stores/st-alhaji-musa/offers/p-malt',
+    body: { priceKobo: 65000, stock: 40 },
+  },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
 };
 
@@ -4392,6 +4396,69 @@ describe('sign-in and how a sale was paid', () => {
       paymentMethod: 'card',
     };
     expect((await call(mock, 'post', path, card, 'p3')).status).toBe(400);
+  });
+});
+
+describe("the shop's own prices and stock", () => {
+  it('updates an offer, adds a catalogue product, and sells a product still in review', async () => {
+    const mock = createMockFetch({ now: () => NOW });
+    const put = (
+      productId: string,
+      body: unknown,
+      key: string,
+      token = MERCHANT,
+    ) =>
+      call(
+        mock,
+        'put',
+        `/v1/stores/st-alhaji-musa/offers/${productId}`,
+        body,
+        key,
+        token,
+      );
+    const malt = await put('p-malt', { priceKobo: 65000, stock: 40 }, 'o1');
+    expect(malt.body).toMatchObject({
+      priceKobo: 65000,
+      stock: 40,
+      hidden: false,
+      lastConfirmedAt: NOW.toISOString(),
+    });
+    expect((await put('p-malt', { priceKobo: 0, stock: 4 }, 'o2')).status).toBe(
+      400,
+    );
+    expect(
+      (await put('p-malt', { priceKobo: 650.5, stock: 4 }, 'o3')).status,
+    ).toBe(400);
+    expect(
+      (await put('p-none', { priceKobo: 100, stock: 1 }, 'o4')).status,
+    ).toBe(404);
+    expect(
+      (await put('p-malt', { priceKobo: 100, stock: 1 }, 'o5', SHOPPER)).status,
+    ).toBe(403);
+    const submitted = await call(
+      mock,
+      'post',
+      '/v1/catalogue/submissions',
+      {
+        clientSubmissionId: 'phone-sub-0009',
+        brand: 'Golden Penny',
+        name: 'Groundnut oil',
+        size: '75cl',
+        category: 'Cooking oil',
+        gtin: null,
+      },
+      'o6',
+    );
+    const added = await put(
+      submitted.body.id,
+      { priceKobo: 180000, stock: 12 },
+      'o7',
+    );
+    expect(added.body.product).toMatchObject({ status: 'in_review' });
+    const offers = (
+      await call(mock, 'get', '/v1/stores/st-alhaji-musa/offers?q=groundnut')
+    ).body.items;
+    expect(offers.map((o: { stock: number }) => o.stock)).toEqual([12]);
   });
 });
 

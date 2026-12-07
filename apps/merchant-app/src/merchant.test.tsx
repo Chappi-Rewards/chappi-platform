@@ -6,6 +6,10 @@ import { SAMPLE_PHONE_CODE } from '../../../packages/contracts/src/mock/fixtures
 import { Translator } from '../../../packages/i18n/src/index.mjs';
 import { I18nProvider } from '../../../packages/mobile-core/src/index.js';
 import { App, makeApi } from './App.js';
+import { placeSampleOrders } from './demo.js';
+import { koboToTyped, nairaToKobo, toUnits } from './money.js';
+import { Orders, timeLeft } from './orders.js';
+import { Products } from './products.js';
 import { toInternational, toLocal } from './phone.js';
 import { greetingKey } from './screens/Home.js';
 import { SaleDone } from './screens/SaleDone.js';
@@ -66,7 +70,9 @@ describe('the till', () => {
     const till = new Till(api, 'st-alhaji-musa', newId);
     const offers = (await till.offers())!;
     const malt = offers.find((o) => o.product.id === 'p-malt')!;
-    expect((await till.offers('malt'))!.map((o) => o.product.id)).toEqual(['p-malt']);
+    expect((await till.offers('malt'))!.map((o) => o.product.id)).toEqual([
+      'p-malt',
+    ]);
     for (let i = 0; i < malt.stock + 3; i += 1) till.add(malt);
     expect(till.items).toBe(malt.stock);
     till.remove('p-malt');
@@ -101,7 +107,7 @@ describe('the till', () => {
     expect(till.paymentMethod).toBe('cash');
   });
 
-  it("verifies a customer without the app by the code sent to their phone", async () => {
+  it('verifies a customer without the app by the code sent to their phone', async () => {
     const { api } = await signedIn();
     const till = new Till(api, 'st-alhaji-musa', newId);
     till.add((await till.offers())![0]);
@@ -116,7 +122,9 @@ describe('the till', () => {
 
 describe('screens', () => {
   const render = (element: ReactElement) =>
-    renderToStaticMarkup(<I18nProvider translator={new Translator()}>{element}</I18nProvider>);
+    renderToStaticMarkup(
+      <I18nProvider translator={new Translator()}>{element}</I18nProvider>,
+    );
 
   it('opens on sign-in, in the language pack, with no text outside it', () => {
     const html = render(<App config={{ newId }} />);
@@ -125,9 +133,15 @@ describe('screens', () => {
   });
 
   it('greets by the hour in Lagos', () => {
-    expect(greetingKey(new Date('2026-12-07T07:00:00Z'))).toBe('merchant.home.morning');
-    expect(greetingKey(new Date('2026-12-07T12:30:00Z'))).toBe('merchant.home.afternoon');
-    expect(greetingKey(new Date('2026-12-07T18:00:00Z'))).toBe('merchant.home.evening');
+    expect(greetingKey(new Date('2026-12-07T07:00:00Z'))).toBe(
+      'merchant.home.morning',
+    );
+    expect(greetingKey(new Date('2026-12-07T12:30:00Z'))).toBe(
+      'merchant.home.afternoon',
+    );
+    expect(greetingKey(new Date('2026-12-07T18:00:00Z'))).toBe(
+      'merchant.home.evening',
+    );
   });
 
   it('shows how the sale was paid and the points earned', async () => {
@@ -136,7 +150,9 @@ describe('screens', () => {
     till.add((await till.offers())!.find((o) => o.product.id === 'p-malt')!);
     till.paymentMethod = 'transfer';
     const sale = (await till.record())!;
-    expect(render(<SaleDone sale={sale} onNewSale={() => undefined} />)).toContain('Saved without customer points.');
+    expect(
+      render(<SaleDone sale={sale} onNewSale={() => undefined} />),
+    ).toContain('Saved without customer points.');
     await asShopper(() =>
       api.POST('/v1/sale-claims', {
         params: { header: { 'Idempotency-Key': newId() } },
@@ -146,6 +162,109 @@ describe('screens', () => {
     const done = (await till.refresh())!;
     const html = render(<SaleDone sale={done} onNewSale={() => undefined} />);
     expect(html).toContain('by Transfer');
-    expect(html).toContain(`The customer earned ${done.pointsEarned + done.brandPointsEarned} points.`);
+    expect(html).toContain(
+      `The customer earned ${done.pointsEarned + done.brandPointsEarned} points.`,
+    );
+  });
+});
+
+describe('typed money', () => {
+  it('reads naira as typed into whole kobo, without decimals', () => {
+    expect(nairaToKobo('1100')).toBe(110000);
+    expect(nairaToKobo('₦1,100.5')).toBe(110050);
+    expect(nairaToKobo('0.07')).toBe(7);
+    expect(nairaToKobo('1.234')).toBeNull();
+    expect(nairaToKobo('abc')).toBeNull();
+    expect(koboToTyped(110050)).toBe('1100.50');
+    expect(koboToTyped(110000)).toBe('1100');
+    expect(toUnits('1,200')).toBe(1200);
+    expect(toUnits('2.5')).toBeNull();
+  });
+});
+
+describe('products', () => {
+  it('changes price and stock, adds from the catalogue and sends a new product for review', async () => {
+    const { api, session } = await signedIn();
+    const products = new Products(api, session.storeId!, newId);
+    const mine = (await products.offers())!;
+    const first = mine[0]!;
+    expect(await products.save(first.product.id, 'lots', '3')).toBe(
+      'invalid_price',
+    );
+    expect(await products.save(first.product.id, '950', '-1')).toBe(
+      'invalid_stock',
+    );
+    const saved = await products.save(first.product.id, '950', '12');
+    expect(saved).toMatchObject({ priceKobo: 95000, stock: 12 });
+
+    const words = mine[0]!.product.brand;
+    const found = (await products.catalogue(words))!;
+    expect(found.every((p) => !mine.some((o) => o.product.id === p.id))).toBe(
+      true,
+    );
+
+    const blank = { brand: '', name: '', size: '', category: '', barcode: '' };
+    expect(await products.submit(blank, '500', '4')).toBe('missing_details');
+    const sent = await products.submit(
+      {
+        brand: 'Gari Gold',
+        name: 'Yellow Garri',
+        size: '1kg',
+        category: 'Grains',
+        barcode: '',
+      },
+      '1,500',
+      '6',
+    );
+    expect(sent).toMatchObject({
+      priceKobo: 150000,
+      stock: 6,
+      product: { status: 'in_review' },
+    });
+  });
+});
+
+describe('online orders', () => {
+  it('accepts, packs with an item out, declines and hands over with the pickup code', async () => {
+    const { api, session, asShopper } = await signedIn();
+    const storeId = session.storeId!;
+    const placed = await placeSampleOrders(
+      api,
+      storeId,
+      () => undefined,
+      newId,
+    ).catch(() => 0);
+    expect(placed).toBe(0); // as the shop, it may not place orders
+    const count = await asShopper(() =>
+      placeSampleOrders(api, storeId, () => undefined, newId),
+    );
+    expect(count).toBe(2);
+
+    const orders = new Orders(api, storeId, newId);
+    const [a, b] = (await orders.list('placed'))!;
+    expect(timeLeft(a!.acceptBy, Date.parse(a!.acceptBy) - 65000)).toBe('1:05');
+    expect((await orders.decline(b!.id, 'shop_closed'))?.status).toBe(
+      'cancelled',
+    );
+
+    expect((await orders.accept(a!.id))?.status).toBe('accepted');
+    const out = a!.lines[0]!.productId;
+    const ready = (await orders.ready(a!.id, [out]))!;
+    expect(ready.status).toBe('ready');
+    expect(ready.lines.some((l) => l.productId === out && l.quantity > 0)).toBe(
+      false,
+    );
+
+    expect(await orders.handOver(a!.id, '000000')).toBe('wrong_code');
+    const code = await asShopper(
+      async () =>
+        (
+          await api.GET('/v1/orders/{orderId}', {
+            params: { path: { orderId: a!.id } },
+          })
+        ).data?.handoverCode,
+    );
+    const done = await orders.handOver(a!.id, code ?? '');
+    expect(done).toMatchObject({ status: 'handed_over' });
   });
 });

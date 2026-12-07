@@ -99,6 +99,49 @@ export function approve(
 }
 
 export const salesHandlers: Record<string, Handler> = {
+  // The shop's own price and stock for a catalogue product. A product the shop has just sent for
+  // review can be sold straight away; saving confirms the offer, so it is not hidden as stale.
+  setStoreOffer: (ctx) => {
+    const { storeId, productId } = ctx.params;
+    const refused = merchantStore(ctx, storeId);
+    if (refused) return refused;
+    const product = ctx.state.products.find((p) => p.id === productId);
+    if (!product) return error(404, 'not_found', 'No such catalogue product');
+    const { priceKobo, stock } = (ctx.body ?? {}) as Partial<
+      S['StoreOfferInput']
+    >;
+    if (
+      !Number.isInteger(priceKobo) ||
+      priceKobo! < 1 ||
+      !Number.isInteger(stock) ||
+      stock! < 0
+    )
+      return error(
+        400,
+        'invalid_offer',
+        'Give a price above zero and a stock of 0 or more, in whole kobo and units',
+      );
+    let offer = ctx.state.offers.find(
+      (o) => o.storeId === storeId && o.product.id === productId,
+    );
+    if (!offer) {
+      offer = {
+        storeId,
+        product,
+        priceKobo: priceKobo!,
+        stock: stock!,
+        lastConfirmedAt: '',
+        hidden: false,
+      };
+      ctx.state.offers.push(offer);
+    }
+    offer.priceKobo = priceKobo!;
+    offer.stock = stock!;
+    offer.lastConfirmedAt = ctx.now.toISOString();
+    offer.hidden = false;
+    return ok(offer);
+  },
+
   createSale: (ctx) => {
     const { storeId } = ctx.params;
     const refused = merchantStore(ctx, storeId);

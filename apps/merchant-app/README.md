@@ -16,7 +16,7 @@ app, with sample data, so no server is needed. `EXPO_PUBLIC_API_MODE=live` and
 `EXPO_PUBLIC_API_URL` point it at a real API. `pnpm --filter @chappi/merchant-app bundle:check`
 builds the Android bundle without a phone.
 
-## What it does so far (U01-1)
+## What it does so far (U01-1, U01-2)
 
 - Sign in with the phone number and a 6-digit SMS code.
 - Home: today's Chappi sales, sales verified, points given, the next payout, and online orders
@@ -26,10 +26,18 @@ builds the Android bundle without a phone.
 - The sale's QR, which the customer scans with their Chappi app to earn points. It shows how long
   it stays open (`SALE_QR_EXPIRY_MINUTES`); a customer without the app confirms with a code sent
   to their phone. The sale can also be finished without customer points.
+- Products (from Home): the shop's products with price and stock; change either; add from the
+  catalogue by name or barcode; send a product the catalogue lacks for review, on sale at once.
+  Prices are typed in naira and stored as whole kobo, parsed as text, never as decimals.
+- Orders tab: New, Preparing and Ready. Accept before the timer runs out, decline with a reason
+  (full refund), mark packed with any items out (refunded), and hand over with the customer's
+  six-digit pickup code, which makes it a verified sale with points.
+- In mock mode two sample orders are placed as the sample shopper after sign-in, so the Orders
+  tab has work in it (`src/demo.ts`). With a real API this does not run.
 
 ## Code
 
-- `src/session.ts` and `src/till.ts` hold the logic and are tested against the in-app API
+- `src/session.ts`, `src/till.ts`, `src/products.ts`, `src/orders.ts` and `src/money.ts` hold the logic and are tested against the in-app API
   (`src/merchant.test.tsx`); screens in `src/screens` only show it.
 - Every write carries an Idempotency-Key; a sale's key is its `clientSaleId`, so a retry is
   recorded once. IDs come from expo-crypto on the phone.
