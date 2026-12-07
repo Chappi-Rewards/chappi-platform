@@ -1,0 +1,11 @@
+// The console's sections, each shown only to roles whose actions include one it needs.
+// Sections arrive as they are built; the design's others follow in later U03 tasks.
+export const SECTIONS = [
+  { href: '/support', key: 'ops.nav.support', needs: ['answer_support'] },
+] as const;
+
+export type Section = (typeof SECTIONS)[number];
+
+export function sectionsFor(can: (action: string) => boolean): Section[] {
+  return SECTIONS.filter((s) => s.needs.some(can));
+}

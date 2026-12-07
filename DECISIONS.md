@@ -57,3 +57,10 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
 - Field work offline (U02-5): outcomes, follow-up visits and audits queue on the phone with
   expo-sqlite; photos taken offline wait in the queue and upload first when it sends. Onboarding
   stays online. New param FIELD_WORK_SYNC_RETRY_SECONDS (30).
+
+## Ops console (U03)
+- Next.js 16 with webpack (`next build --webpack`), as the stack names Next.js; webpack lets the
+  console import the shared packages' TypeScript the way the apps do.
+- Sign-in is by phone code for now, as the API offers; the design's work email, password and
+  authenticator code wait for Keycloak (stack: web single sign-on and multi-factor login).
+- Sections show by the actions the person's ops roles allow, read from GET /v1/ops/settings.

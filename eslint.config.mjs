@@ -19,8 +19,8 @@ export default [
     rules: { 'chappi/no-literal-ui-strings': 'error' },
   },
   {
-    // Expo loads its Metro and Babel configuration as CommonJS.
-    files: ['apps/*/metro.config.js', 'apps/*/babel.config.js'],
+    // Expo loads its Metro and Babel configuration as CommonJS, and webpack loaders are CommonJS.
+    files: ['apps/*/metro.config.js', 'apps/*/babel.config.js', 'apps/*/mts-loader.cjs'],
     languageOptions: { sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },

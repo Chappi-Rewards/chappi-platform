@@ -1,3 +1,32 @@
 # Ops console
 
-The operations console will be built in T18.
+The operations console for Chappi's support, fraud, finance and admin teams: a Next.js 16 app
+(React 19, TypeScript) using the web components in `packages/ui` and the language packs
+(`ops.*` keys). Screens come from the approved design (Ops console page).
+
+## Run it
+
+1. From the repository root: `pnpm install`.
+2. `pnpm --filter @chappi/ops-console dev`, then open http://localhost:3100.
+3. Sign in with `0803 000 0011` (support), `0803 000 0012` (fraud), `0803 000 0013` (finance) or
+   `0803 000 0014` (admin), and the code `246810`.
+
+Mock mode is the default: the whole API runs in the page with sample data.
+`NEXT_PUBLIC_API_MODE=live` and `NEXT_PUBLIC_API_URL` point it at a real API.
+`pnpm --filter @chappi/ops-console build` makes the production build.
+
+## What it does so far (U03-1)
+
+- Sign-in by phone code for people with an ops role; their roles' actions, read from the ops
+  settings, decide which sections show.
+- Support: the inbox (open and resolved) with channel and waiting time; a ticket with the
+  conversation, a reply, the shop beside it (last sale, sales today), and Resolve with what was
+  done, which goes into the audit log.
+
+## Code
+
+- `src/session.ts`, `src/support.ts` and `src/nav.ts` hold the logic, tested in
+  `src/ops.test.tsx` against the in-page API. Pages in `app/` are thin; screens are in `src/`.
+- The shared packages import TypeScript with .js and .mjs extensions; `next.config.mjs` maps
+  those, and `mts-loader.cjs` compiles .mts, which Next's compiler reads as JavaScript.
+- Type-checked with its own `tsconfig.json` (Next's module rules), from `pnpm typecheck`.
