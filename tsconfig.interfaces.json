@@ -19,6 +19,8 @@
     "packages/mobile-core/src/**/*.tsx",
     "packages/mobile-core/.storybook/*.ts",
     "packages/mobile-core/.storybook/*.tsx",
-    "packages/contracts/src/**/*.ts"
+    "packages/contracts/src/**/*.ts",
+    "apps/merchant-app/src/**/*.ts",
+    "apps/merchant-app/src/**/*.tsx"
   ]
 }

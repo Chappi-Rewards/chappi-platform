@@ -1,26 +1,20 @@
 # Handoff
 
 ## What changed
-- Pace and hosting decisions (DECISIONS.md): tasks up to about 1,500 lines, merged once CI
-  passes; Nobus Cloud in Lagos replaces MTN Cloud in docs/spec.
-- U00-4q: the rest of the field agent app in the contract and mock, from the approved designs
-  (Not interested, Kit, Kit requested, Follow-up, Shop follow-up, Audits, Audit, Team, Agent, City).
-- FOLLOW_UP_VISIT_DAYS (7 and 14), confirmed by the project owner, is in the operating model,
-  docs/spec and params.ts. Follow-ups list each new shop's next visit; a missed day stays due.
-- A field shop's first verified sale (a sale or a handed-over order) activates it and earns the
-  agent's bonus once. Today's plan now adds follow-ups and audits due.
-- A follow-up visit can ask for support, which opens a ticket in the support inbox. An audit needs
-  at least one photo; traffic that looks wrong opens a field_audit fraud case for ops.
-- Kit requests are refused beyond what the hub holds, counting requests not yet collected.
-- New roles: field_supervisor (team view, ride-alongs for her own agents, audited) and
-  city_manager (the field month and hubs of her own city only).
+- U01-1a: what the merchant app needs from the contract before its first screens.
+- Sign-in for every app by phone and SMS code: POST /v1/auth/codes (registered phones only) and
+  POST /v1/auth/sessions, which returns a bearer token and the user. Both work before signing in.
+  In the mock every code is 246810 and the token is that user's mock token.
+- A sale may say how the customer paid (paymentMethod: cash, POS or transfer). It is information
+  for the shop's books; money taken this way is not in the shop's payout.
+- Type check and lint now cover apps/merchant-app, with Expo's CommonJS Metro and Babel config
+  files allowed to use require.
 
 ## Decisions
-- The follow-up list covers shops up to the last follow-up day, as the design's 14 days does.
-- City managers use the ops field routes, limited to their city, rather than new routes.
+- U01-1 was split to stay within 25 files: this contract part, then the app shell and till (U01-1b).
 
 ## Open issues
-- Hosting: confirm Nobus managed PostgreSQL failover and Lagos-only backups (BACKLOG.md).
+- Hosting: confirm Nobus managed PostgreSQL failover, Lagos-only backups and PostGIS (BACKLOG.md).
 
 ## Next task
-- U01, the merchant app, against the mock; U02 and U03 follow.
+- U01-1b: the merchant app shell, sign-in, Home and the till.

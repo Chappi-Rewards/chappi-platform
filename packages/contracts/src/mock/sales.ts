@@ -116,6 +116,11 @@ export const salesHandlers: Record<string, Handler> = {
         'A sale needs a clientSaleId and at least one line',
       );
     }
+    if (
+      input.paymentMethod !== undefined &&
+      !['cash', 'pos', 'transfer'].includes(input.paymentMethod)
+    )
+      return error(400, 'invalid_payment', 'Paid by cash, POS or transfer');
     const existing = ctx.state.sales.find(
       (s) => s.storeId === storeId && s.clientSaleId === input.clientSaleId,
     );
@@ -165,6 +170,7 @@ export const salesHandlers: Record<string, Handler> = {
       redeemedKobo: 0,
       amountDueKobo: totalKobo,
       recordedAt: input.recordedAt ?? ctx.now.toISOString(),
+      paymentMethod: input.paymentMethod ?? null,
     };
     ctx.state.sales.push(sale);
     return ok(sale, 201);
