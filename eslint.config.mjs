@@ -6,6 +6,7 @@ export default [
     ignores: [
       '**/node_modules/**',
       '**/dist/**',
+      '**/.next/**',
       '**/storybook-static/**',
       'apps/api/db/**',
       'tests/fixtures/**',

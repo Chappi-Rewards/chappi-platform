@@ -10,6 +10,7 @@ import { apiMode, createApi } from '../../../packages/contracts/src/client.js';
 import { Translator } from '../../../packages/i18n/src/index.mjs';
 import { I18nProvider } from '../../../packages/ui/src/index.js';
 import { Session } from './session.js';
+import { People } from './people.js';
 import { SupportDesk } from './support.js';
 
 export interface ConsoleConfig {
@@ -29,6 +30,7 @@ export const BROWSER_CONFIG: ConsoleConfig = {
 interface Console {
   session: Session;
   support: SupportDesk;
+  people: People;
   signedIn: boolean;
   // Re-renders the console after sign-in or sign-out.
   changed: () => void;
@@ -57,6 +59,7 @@ export function ConsoleProvider({
     return {
       session: holder.session,
       support: new SupportDesk(api, config.newId),
+      people: new People(api, config.newId),
     };
   }, [config]);
   const value = useMemo(

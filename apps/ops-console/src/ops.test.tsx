@@ -7,6 +7,7 @@ import { sectionsFor } from './nav.js';
 import { Session } from './session.js';
 import { SignIn } from './SignIn.js';
 import { SupportDesk, waitingMinutes } from './support.js';
+import { feeShareBps, People } from './people.js';
 
 let ids = 0;
 const newId = () => `test-key-${++ids}`;
@@ -42,11 +43,15 @@ describe('signing in to the console', () => {
     expect(session.can('answer_support')).toBe(true);
     expect(session.can('approve_payout_runs')).toBe(false);
     expect(sectionsFor((a) => session.can(a)).map((s) => s.href)).toEqual([
+      '/merchants',
+      '/shoppers',
       '/support',
     ]);
 
     const finance = await signedIn('0803 000 0013');
-    expect(sectionsFor((a) => finance.session.can(a))).toEqual([]);
+    expect(
+      sectionsFor((a) => finance.session.can(a)).map((s) => s.href),
+    ).toEqual(['/merchants', '/shoppers']);
   });
 });
 
@@ -107,5 +112,98 @@ describe('console screens', () => {
     );
     expect(html).toContain('Ops console');
     expect(html).toContain('Send code');
+  });
+});
+
+describe('merchants and shoppers', () => {
+  it('finds a shop, notes it, and lets only the fraud team suspend it with a reason', async () => {
+    const support = await signedIn('0803 000 0011');
+    const people = new People(support.api, newId);
+    const all = (await people.merchants(''))!;
+    expect(all.items.length).toBeGreaterThan(0);
+    const found = (await people.merchants('Alhaji'))!;
+    expect(found.items[0]!.storeId).toBe('st-alhaji-musa');
+    const profile = (await people.merchant('st-alhaji-musa'))!;
+    expect(profile.merchant.name).toContain('Alhaji');
+    expect(await people.addNote('st-alhaji-musa', 'no')).toBe('too_short');
+    const noted = await people.addNote(
+      'st-alhaji-musa',
+      'Owner asked about growth credit.',
+    );
+    expect((noted as typeof profile).notes.length).toBe(
+      profile.notes.length + 1,
+    );
+    expect(
+      await people.setStatus(
+        'st-alhaji-musa',
+        'suspended',
+        'Testing a refusal',
+      ),
+    ).toBeNull();
+
+    const fraud = new People((await signedIn('0803 000 0012')).api, newId);
+    expect(await fraud.setStatus('st-alhaji-musa', 'suspended', 'x')).toBe(
+      'too_short',
+    );
+    expect(
+      await fraud.setStatus(
+        'st-alhaji-musa',
+        'suspended',
+        'Payout hold while sales are checked',
+      ),
+    ).toMatchObject({ merchant: { status: 'suspended' } });
+    expect(
+      await fraud.setStatus(
+        'st-alhaji-musa',
+        'active',
+        'Checked, sales are real',
+      ),
+    ).toMatchObject({ merchant: { status: 'active' } });
+    expect(feeShareBps(1_900, 100_000)).toBe(190);
+  });
+
+  it('finds a shopper by full number, shows their points and completes a data request', async () => {
+    // One in-page API: the shopper asks for their data, then support signs in on it.
+    const holder: { token: string | null; session?: Session } = {
+      token: 'mock-shopper',
+    };
+    const api = createApi({
+      mode: 'mock',
+      token: () => holder.token ?? holder.session?.token ?? null,
+      newKey: newId,
+    });
+    await api.POST('/v1/me/data-requests', {
+      params: { header: { 'Idempotency-Key': newId() } },
+      body: { kind: 'access' },
+    });
+    const session = new Session(api, newId);
+    holder.session = session;
+    holder.token = null;
+    expect(await session.sendCode('0803 000 0011')).toBeNull();
+    expect(await session.signIn(SAMPLE_PHONE_CODE)).toBeNull();
+    const people = new People(api, newId);
+    expect(await people.findShoppers('0803')).toBe('invalid_phone');
+    const [found] = (await people.findShoppers('0803 000 0002')) as Awaited<
+      ReturnType<People['findShoppers']>
+    > &
+      unknown[];
+    expect(found).toBeDefined();
+    const history = (await people.points(
+      (found as { shopperId: string }).shopperId,
+    ))!;
+    expect(history.balance).toBe((found as { points: number }).points);
+    const open = (await people.dataRequests())!.filter(
+      (r) => r.status === 'received',
+    );
+    expect(open.length).toBeGreaterThan(0);
+    expect(await people.completeDataRequest(open[0]!.id, 'ok')).toBe(
+      'too_short',
+    );
+    expect(
+      await people.completeDataRequest(
+        open[0]!.id,
+        'Copy sent by email to the shopper.',
+      ),
+    ).toMatchObject({ status: 'completed' });
   });
 });
