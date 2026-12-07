@@ -83,8 +83,10 @@ export function WalletScreen({
   onStatements,
   onAccount,
   onCredit,
+  onBills,
 }: {
   wallet: Wallet;
+  onBills: () => void;
   onPayouts: () => void;
   onStatements: () => void;
   onAccount: () => void;
@@ -158,6 +160,7 @@ export function WalletScreen({
       />
       <Row title={t('merchant.wallet.payouts')} onPress={onPayouts} />
       <Row title={t('merchant.wallet.statements')} onPress={onStatements} />
+      <Row title={t('merchant.wallet.bills')} onPress={onBills} />
       <Row title={t('merchant.wallet.credit')} onPress={onCredit} />
       <Row
         title={t('merchant.wallet.account')}

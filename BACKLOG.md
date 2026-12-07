@@ -24,3 +24,4 @@ Restock: a photo of short or damaged goods on the delivery problem screen needs 
 Wallet: download a monthly statement as PDF and share it with a bank (design MStatement) needs a statement document route.
 Wallet: name the finance partner in the credit screens once it is a parameter or partner setting.
 Merchant app: staff and staff PINs (designs MStaff, MStaffAdd, MPin) need Identity routes for staff members and their permissions.
+Merchant help: WhatsApp chat and call buttons need the confirmed Chappi support number (the design shows a placeholder) as a parameter.

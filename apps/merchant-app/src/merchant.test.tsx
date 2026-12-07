@@ -20,6 +20,9 @@ import { secondsLeft } from './screens/SaleQr.js';
 import { Session } from './session.js';
 import { Till, type Offer as TillOffer } from './till.js';
 import { SalesSync } from './sync.js';
+import { Bills } from './bills.js';
+import { Support } from './support.js';
+import { HelpAnswer } from './screens/Help.js';
 import {
   MemoryStore,
   OfflineCache,
@@ -482,5 +485,66 @@ describe('offline sales', () => {
     expect((await sync.refused()).map((s) => s.clientSaleId)).toEqual([
       'till-unknown-product',
     ]);
+  });
+});
+
+describe('bills and help', () => {
+  it('pays airtime and electricity from the payout, within the biller limits', async () => {
+    const { api, session } = await signedIn();
+    const bills = new Bills(api, session.storeId!, newId);
+    const airtime = (await bills.billers('airtime'))!;
+    expect(airtime.every((b) => b.kind === 'airtime')).toBe(true);
+    const mtn = airtime[0]!;
+    expect(await bills.buy(null, '0803 412 7781', '2000')).toBe(
+      'choose_biller',
+    );
+    expect(await bills.buy(mtn, '0803 412', '2000')).toBe('invalid_customer');
+    expect(await bills.buy(mtn, '0803 412 7781', '2000.50')).toBe(
+      'invalid_amount',
+    );
+    expect(
+      await bills.buy(mtn, '0803 412 7781', String(mtn.maxKobo / 100 + 1)),
+    ).toBe('invalid_amount');
+    expect(await bills.buy(mtn, '0803 412 7781', '2,000')).toMatchObject({
+      payWith: 'store_payout',
+      amountKobo: 200000,
+      customerId: '+2348034127781',
+    });
+    const power = (await bills.billers('electricity'))![0]!;
+    expect(await bills.buy(power, '1234', '5000')).toBe('invalid_customer');
+    const paid = await bills.buy(power, '4512 3456 789', '5000');
+    expect(paid).toMatchObject({ kind: 'electricity' });
+    expect(typeof (await bills.dueKobo())).toBe('number');
+  });
+
+  it('opens a support conversation and adds to it', async () => {
+    const { api, session } = await signedIn();
+    const support = new Support(api, session.storeId!, newId);
+    expect(await support.ask('hi')).toBe('too_short');
+    const ticket = await support.ask(
+      'A sale this morning did not give my customer points.',
+    );
+    expect(ticket).toMatchObject({ status: 'open', storeId: session.storeId });
+    const replied = await support.reply(
+      (ticket as { id: string }).id,
+      'It was the Malt sale.',
+    );
+    expect((replied as { messages: unknown[] }).messages).toHaveLength(2);
+    expect(
+      (await support.tickets())!.some(
+        (x) => x.id === (ticket as { id: string }).id,
+      ),
+    ).toBe(true);
+  });
+
+  it('answers the fees question from the launch parameters', () => {
+    const html = renderToStaticMarkup(
+      <I18nProvider translator={new Translator()}>
+        <HelpAnswer question="fees" onChat={() => undefined} />
+      </I18nProvider>,
+    );
+    expect(html).toContain('0.5%');
+    expect(html).toContain('4%');
+    expect(html).toContain('2.5%');
   });
 });

@@ -71,6 +71,15 @@ import { CustomerPhone, SaleQr } from './screens/SaleQr.js';
 import { EnterCode, SignIn } from './screens/SignIn.js';
 import { TillScreen } from './screens/Till.js';
 import { Session } from './session.js';
+import { Bills, type BillPurchase } from './bills.js';
+import { Support } from './support.js';
+import { BillDone, BillsScreen } from './screens/Bills.js';
+import {
+  HelpAnswer,
+  HelpScreen,
+  SupportChat,
+  type Question,
+} from './screens/Help.js';
 import {
   SalesSync,
   SYNC_RETRY_MS,
@@ -117,7 +126,12 @@ export type Place =
   | 'saveOffline'
   | 'offlineSales'
   | 'syncDone'
-  | 'offlineCode';
+  | 'offlineCode'
+  | 'bills'
+  | 'billDone'
+  | 'help'
+  | 'helpAnswer'
+  | 'supportChat';
 const TABS: {
   place: Place;
   key:
@@ -256,6 +270,16 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
   );
   const [syncState, setSyncState] = useState<SyncState>(sync.state);
   const [awaiting, setAwaiting] = useState<AwaitingCode | null>(null);
+  const bills = useMemo(
+    () => new Bills(session.api, storeId, config.newId),
+    [storeId],
+  );
+  const support = useMemo(
+    () => new Support(session.api, storeId, config.newId),
+    [storeId],
+  );
+  const [purchase, setPurchase] = useState<BillPurchase | null>(null);
+  const [question, setQuestion] = useState<Question>('payout');
   // Sales saved offline are sent at sign-in, after each sale and every retry interval while any wait.
   useEffect(() => {
     if (!storeId) return;
@@ -309,6 +333,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
             firstName={session.me?.name.split(' ')[0] ?? ''}
             onNewSale={openTill}
             onProducts={() => setPlace('products')}
+            onHelp={() => setPlace('help')}
             notice={notice}
             onSignOut={() => {
               session.signOut();
@@ -414,6 +439,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
             onStatements={() => setPlace('statements')}
             onAccount={() => setPlace('account')}
             onCredit={() => setPlace('credit')}
+            onBills={() => setPlace('bills')}
           />
         );
       case 'payouts':
@@ -504,6 +530,39 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
             onNew={() => setPlace('newProduct')}
           />
         );
+      case 'bills':
+        return (
+          <BillsScreen
+            bills={bills}
+            onDone={(p) => {
+              setPurchase(p);
+              setPlace('billDone');
+            }}
+          />
+        );
+      case 'billDone':
+        return (
+          <BillDone purchase={purchase!} onBack={() => setPlace('wallet')} />
+        );
+      case 'help':
+        return (
+          <HelpScreen
+            onQuestion={(q) => {
+              setQuestion(q);
+              setPlace('helpAnswer');
+            }}
+            onChat={() => setPlace('supportChat')}
+          />
+        );
+      case 'helpAnswer':
+        return (
+          <HelpAnswer
+            question={question}
+            onChat={() => setPlace('supportChat')}
+          />
+        );
+      case 'supportChat':
+        return <SupportChat support={support} />;
       case 'saveOffline':
         return (
           <SaveOffline
