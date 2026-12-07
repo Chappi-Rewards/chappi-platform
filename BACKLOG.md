@@ -8,3 +8,5 @@ Params: the store's commission on bills and airtime it sells, from the aggregato
 Mock API: run the other seven campaign types (instant discount, bundle, trial, repeat purchase, sell-through target, stocking, display) as Campaigns builds them (U00-4h).
 Mock API: seed a live Sunrise Malt campaign with two weeks of rewards across 20 or more shoppers, so Brand Hub screens show results from the start (U00-4i).
 Mock API: delivery jobs offered to distributors on their routes (Chappi Retail and online-order deliveries), with the Delivery service in Phase 2 (U00-4j).
+Ops console: points adjustments by support within a limit set in params.ts ("adjust up to 500 points" in the Role design); the limit is not yet in the operating model (U00-4n).
+Ops console: the field activation target ("Target 80%" in the Field design) needs a value in the operating model and params.ts before U00-4o shows it (U00-4n).

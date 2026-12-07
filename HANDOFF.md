@@ -1,20 +1,24 @@
 # Handoff
 
 ## What changed
-- U00-4m: catalogue review in the contract and mock, following the U03 prompt and the
-  Catalogue service.
-- A store adds a product the catalogue lacks (barcoded or not); it waits in review and the store
-  can already see it. A barcode already in the catalogue is refused.
-- Ops support or admin sees the queue, oldest first, with the store that sent each product; puts a
-  product live, merges it into an existing live product, or rejects it with a reason the store sees.
-  Each decision is in the audit log; deciding twice answers 409.
+- U00-4n: the support inbox and read-only settings in the contract and mock, from the approved
+  Ops console designs (Support, Ticket, Settings, Role).
+- A merchant, shopper or distributor opens a ticket in the app or portal and follows only their
+  own. Support sees open tickets longest waiting first, with the store's last sale and today's
+  sales, replies (which stops the waiting clock) and resolves with a note in the audit log.
+- Settings lists every parameter in params.ts and each ops role with its people and actions.
 
 ## Decisions
-- Merging removes the duplicate, so the catalogue keeps one record per product.
-- A rejected product leaves the catalogue; the store can submit it again with the fix.
+- U00-4n was split, because support, settings, field and cities came to more than 800 lines.
+  U00-4o: field operations (agents, onboarding and activity, audits, ride-alongs, hubs and kit
+  stock) and city launches (checklist, with the two-distributor launch condition as a parameter).
+  U00-4p: the field agent app's own writes (onboarding, visits, audits, kit requests, sync).
+- The asker writing on a resolved ticket reopens it, as on WhatsApp; support cannot write on it.
+- The ticket view shows sales today rather than offline sales, because sales carry no offline mark.
+- Brands open no tickets yet; Brand Hub has no help screen in the design.
 
 ## Open issues
-- None new.
+- Two values in the designs are not in the operating model; both are in BACKLOG.md.
 
 ## Next task
-- Review U00-4m after U00-4l (#35); then U00-4n support, field, cities and settings.
+- Review #35, #36, then this; then U00-4o field operations and city launches.
