@@ -1,17 +1,14 @@
 # Handoff
 
 ## What changed
-- U03-6: field and cities in the ops console, completing U03. No contract changes.
-- Field: each city's month, agents and hubs' kit; an agent's month and ride-alongs
-  (assign_ride_alongs).
-- Cities: launch status, distributors signed, team and checklist progress; each city's
-  checklist ticked with a note (complete_launch_checklist).
-- Field and Cities show to every ops role; a section with no needed action is open to all.
+- U03-7: the settings view in the ops console. No contract changes.
+- Settings (every ops role): each role, how many people hold it and what it can do, worded from
+  the language pack; the launch parameters, read-only.
 
 ## Decisions
-- Not built, waiting for routes (BACKLOG.md): ops distributors (designs ODistributors,
-  ODistributor, ODistributorAdd), ops campaigns, settings and role editing beyond the read-only
-  settings, exports. The company dashboard is U07.
+- Parameters stay read-only in the console: they change only through a reviewed change to
+  packages/config/params.ts.
+- Role editing and exports still wait for routes (BACKLOG.md).
 
 ## Open issues
 - A page reload signs the person out (session in memory until Keycloak).

@@ -911,6 +911,30 @@
     "ops.checklist.campaign": "",
     "ops.checklist.support": "",
     "ops.checklist.security": "",
-    "ops.checklist.budget": ""
+    "ops.checklist.budget": "",
+    "ops.nav.settings": "",
+    "ops.settings.title": "",
+    "ops.settings.roles": "",
+    "ops.settings.role": {
+      "one": "",
+      "other": ""
+    },
+    "ops.settings.params": "",
+    "ops.settings.paramsBody": "",
+    "ops.settings.name": "",
+    "ops.settings.value": "",
+    "ops.action.viewMerchants": "",
+    "ops.action.viewShoppers": "",
+    "ops.action.noteMerchants": "",
+    "ops.action.answerSupport": "",
+    "ops.action.dataRequests": "",
+    "ops.action.catalogue": "",
+    "ops.action.hold": "",
+    "ops.action.decide": "",
+    "ops.action.suspend": "",
+    "ops.action.payouts": "",
+    "ops.action.rideAlongs": "",
+    "ops.action.checklist": "",
+    "ops.action.auditLog": ""
   }
 }

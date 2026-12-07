@@ -37,6 +37,8 @@ Mock mode is the default: the whole API runs in the page with sample data.
   admins.
 - Cities (every ops role): launch month, status, distributors signed, team and checklist
   progress; each city's checklist, ticked off by admins with how it was done.
+- Settings (every ops role): what each role can do, in words, and the launch parameters,
+  read-only.
 - Support: the inbox (open and resolved) with channel and waiting time; a ticket with the
   conversation, a reply, the shop beside it (last sale, sales today), and Resolve with what was
   done, which goes into the audit log.

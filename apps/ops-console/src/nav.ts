@@ -14,6 +14,7 @@ export const SECTIONS = [
   { href: '/field', key: 'ops.nav.field', needs: [] },
   { href: '/cities', key: 'ops.nav.cities', needs: [] },
   { href: '/audit-log', key: 'ops.nav.auditLog', needs: ['read_audit_log'] },
+  { href: '/settings', key: 'ops.nav.settings', needs: [] },
 ] as const;
 
 export type Section = (typeof SECTIONS)[number];

@@ -911,6 +911,30 @@
     "ops.checklist.campaign": "Launch campaign lined up",
     "ops.checklist.support": "Support hours cover the city",
     "ops.checklist.security": "Intercity security protocol",
-    "ops.checklist.budget": "Launch budget released"
+    "ops.checklist.budget": "Launch budget released",
+    "ops.nav.settings": "Settings",
+    "ops.settings.title": "Settings",
+    "ops.settings.roles": "Roles",
+    "ops.settings.role": {
+      "one": "{role}, {count} person",
+      "other": "{role}, {count} people"
+    },
+    "ops.settings.params": "Launch parameters",
+    "ops.settings.paramsBody": "Read-only. They change only through a reviewed code change to the parameters file.",
+    "ops.settings.name": "Parameter",
+    "ops.settings.value": "Value",
+    "ops.action.viewMerchants": "see merchants",
+    "ops.action.viewShoppers": "see shoppers",
+    "ops.action.noteMerchants": "note merchants",
+    "ops.action.answerSupport": "answer support",
+    "ops.action.dataRequests": "complete data requests",
+    "ops.action.catalogue": "review the catalogue",
+    "ops.action.hold": "hold payouts and ask for claw-backs",
+    "ops.action.decide": "approve fraud actions",
+    "ops.action.suspend": "suspend merchants",
+    "ops.action.payouts": "approve payout runs",
+    "ops.action.rideAlongs": "book ride-alongs",
+    "ops.action.checklist": "tick city checklists",
+    "ops.action.auditLog": "read the audit log"
   }
 }
