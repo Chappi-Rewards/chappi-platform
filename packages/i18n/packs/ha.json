@@ -810,6 +810,28 @@
     "ops.fraud.twoPeople": "",
     "ops.fraud.requestAction": "",
     "ops.fraud.invalidAmount": "",
-    "ops.fraud.samePerson": ""
+    "ops.fraud.samePerson": "",
+    "ops.nav.finance": "",
+    "ops.nav.auditLog": "",
+    "ops.finance.title": "",
+    "ops.finance.body": "",
+    "ops.finance.for": "",
+    "ops.finance.stores": "",
+    "ops.finance.total": "",
+    "ops.finance.held": "",
+    "ops.finance.sent": "",
+    "ops.finance.needs": {
+      "one": "",
+      "other": ""
+    },
+    "ops.finance.approve": "",
+    "ops.finance.youApproved": "",
+    "ops.finance.already": "",
+    "ops.finance.alreadySent": "",
+    "ops.audit.title": "",
+    "ops.audit.who": "",
+    "ops.audit.action": "",
+    "ops.audit.target": "",
+    "ops.audit.detail": ""
   }
 }

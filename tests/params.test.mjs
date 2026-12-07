@@ -53,6 +53,7 @@ test('all launch parameters have the specified values and units', () => {
     PHOTO_JPEG_QUALITY_PERCENT: 70,
     PHOTO_MAX_BYTES: 600000,
     AUDIT_MAX_PHOTOS: 10,
+    PAYOUT_RUN_APPROVALS: 2,
     RATE_LIMIT_SIGNED_IN_PER_MINUTE: 120,
     RATE_LIMIT_ANONYMOUS_PER_MINUTE: 30,
     RATE_LIMIT_WINDOW_SECONDS: 60,

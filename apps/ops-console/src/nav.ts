@@ -8,7 +8,9 @@ export const SECTIONS = [
     key: 'ops.nav.fraud',
     needs: ['hold_and_claw_back', 'decide_fraud_actions'],
   },
+  { href: '/finance', key: 'ops.nav.finance', needs: ['approve_payout_runs'] },
   { href: '/support', key: 'ops.nav.support', needs: ['answer_support'] },
+  { href: '/audit-log', key: 'ops.nav.auditLog', needs: ['read_audit_log'] },
 ] as const;
 
 export type Section = (typeof SECTIONS)[number];

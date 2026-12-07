@@ -9,6 +9,7 @@ import { SignIn } from './SignIn.js';
 import { SupportDesk, waitingMinutes } from './support.js';
 import { feeShareBps, People } from './people.js';
 import { FraudDesk, type FraudCase } from './fraud.js';
+import { Finance } from './finance.js';
 
 let ids = 0;
 const newId = () => `test-key-${++ids}`;
@@ -52,7 +53,7 @@ describe('signing in to the console', () => {
     const finance = await signedIn('0803 000 0013');
     expect(
       sectionsFor((a) => finance.session.can(a)).map((s) => s.href),
-    ).toEqual(['/merchants', '/shoppers', '/fraud']);
+    ).toEqual(['/merchants', '/shoppers', '/fraud', '/finance']);
   });
 });
 
@@ -253,5 +254,38 @@ describe('fraud cases', () => {
       outcome: 'done',
     });
     expect((await desk.case(c.id))!.status).toBe('cleared');
+  });
+});
+
+describe('payout runs and the audit log', () => {
+  it('sends a run to the bank only after two different people approve it, and logs both', async () => {
+    const holder: { token: string | null } = { token: 'mock-ops-finance' };
+    const api = createApi({
+      mode: 'mock',
+      token: () => holder.token,
+      newKey: newId,
+    });
+    const finance = new Finance(api, newId);
+    const run = (await finance.runs())!.find(
+      (r) => r.status === 'awaiting_approval',
+    )!;
+    expect(Finance.left(run)).toBe(2);
+    const once = (await finance.approve(run, 'u-not-yet'))!;
+    expect(typeof once).toBe('object');
+    const after = once as typeof run;
+    expect(Finance.left(after)).toBe(1);
+    expect(await finance.approve(after, after.approvals[0]!)).toBe(
+      'already_approved',
+    );
+
+    holder.token = 'mock-ops-admin';
+    const sent = (await finance.approve(after, 'u-someone-else')) as typeof run;
+    expect(sent.status).toBe('sent');
+    expect(await finance.approve(sent, 'anyone')).toBe('sent');
+    const log = (await finance.auditLog())!;
+    expect(log.items.some((e) => e.target === run.id)).toBe(true);
+
+    holder.token = 'mock-ops-finance';
+    expect(await finance.auditLog()).toBeNull(); // the audit log is for admins
   });
 });

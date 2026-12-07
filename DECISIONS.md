@@ -64,3 +64,4 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
 - Sign-in is by phone code for now, as the API offers; the design's work email, password and
   authenticator code wait for Keycloak (stack: web single sign-on and multi-factor login).
 - Sections show by the actions the person's ops roles allow, read from GET /v1/ops/settings.
+- PAYOUT_RUN_APPROVALS (2) joins params.ts; the mock and the console read it instead of a literal.

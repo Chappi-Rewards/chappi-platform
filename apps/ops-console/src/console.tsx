@@ -10,6 +10,7 @@ import { apiMode, createApi } from '../../../packages/contracts/src/client.js';
 import { Translator } from '../../../packages/i18n/src/index.mjs';
 import { I18nProvider } from '../../../packages/ui/src/index.js';
 import { Session } from './session.js';
+import { Finance } from './finance.js';
 import { FraudDesk } from './fraud.js';
 import { People } from './people.js';
 import { SupportDesk } from './support.js';
@@ -33,6 +34,7 @@ interface Console {
   support: SupportDesk;
   people: People;
   fraud: FraudDesk;
+  finance: Finance;
   signedIn: boolean;
   // Re-renders the console after sign-in or sign-out.
   changed: () => void;
@@ -63,6 +65,7 @@ export function ConsoleProvider({
       support: new SupportDesk(api, config.newId),
       people: new People(api, config.newId),
       fraud: new FraudDesk(api, config.newId),
+      finance: new Finance(api, config.newId),
     };
   }, [config]);
   const value = useMemo(
