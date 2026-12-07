@@ -26,3 +26,5 @@ Wallet: name the finance partner in the credit screens once it is a parameter or
 Merchant app: staff and staff PINs (designs MStaff, MStaffAdd, MPin) need Identity routes for staff members and their permissions.
 Merchant help: WhatsApp chat and call buttons need the confirmed Chappi support number (the design shows a placeholder) as a parameter.
 Merchant app: shop QR for transfers and shop lookup (design MShopQR), and POS terminal and owner identity rows in shop details, need routes and a QR payload rule.
+Apps: move Screen, Body, Row, Segments and the phone helpers into packages/mobile-core; the merchant and field apps each have a copy.
+Field app: sign in with staff number and PIN (design FSignIn) needs Identity routes for staff credentials.
