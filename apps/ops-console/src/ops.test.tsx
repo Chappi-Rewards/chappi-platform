@@ -11,6 +11,7 @@ import { feeShareBps, People } from './people.js';
 import { FraudDesk, type FraudCase } from './fraud.js';
 import { Finance } from './finance.js';
 import { CatalogueReview } from './catalogue.js';
+import { FieldOps, lagosDay } from './fieldops.js';
 
 let ids = 0;
 const newId = () => `test-key-${++ids}`;
@@ -50,12 +51,21 @@ describe('signing in to the console', () => {
       '/shoppers',
       '/catalogue',
       '/support',
+      '/field',
+      '/cities',
     ]);
 
     const finance = await signedIn('0803 000 0013');
     expect(
       sectionsFor((a) => finance.session.can(a)).map((s) => s.href),
-    ).toEqual(['/merchants', '/shoppers', '/fraud', '/finance']);
+    ).toEqual([
+      '/merchants',
+      '/shoppers',
+      '/fraud',
+      '/finance',
+      '/field',
+      '/cities',
+    ]);
   });
 });
 
@@ -338,5 +348,52 @@ describe('catalogue review', () => {
         'Photo and size do not match the pack.',
       ),
     ).toMatchObject({ decision: 'rejected' });
+  });
+});
+
+describe('field and cities', () => {
+  it("shows each city's field month and hubs, and lets admins book ride-alongs and tick the checklist", async () => {
+    const holder: { token: string | null } = { token: 'mock-ops-support' };
+    const api = createApi({
+      mode: 'mock',
+      token: () => holder.token,
+      newKey: newId,
+    });
+    const field = new FieldOps(api, newId);
+    const abuja = (await field.month('abuja'))!;
+    expect(abuja.summary.city).toBe('abuja');
+    const agentId = abuja.summary.agents[0]!.id;
+    expect((await field.agent(agentId))!.id).toBe(agentId);
+    const on = lagosDay(new Date(), 3);
+    expect(await field.rideAlong(agentId, on)).toBeNull(); // support may not book
+
+    const cities = (await field.cities())!;
+    expect(cities.map((c) => c.city).sort()).toEqual([
+      'abuja',
+      'kaduna',
+      'kano',
+    ]);
+    const kaduna = (await field.checklist('kaduna'))!;
+    const open = kaduna.items.find(
+      (i) => !i.done && i.id !== 'distributors_signed',
+    )!;
+    expect(
+      await field.complete('kaduna', open.id, 'Signed with the new manager'),
+    ).toBeNull();
+
+    holder.token = 'mock-ops-admin';
+    expect(await field.rideAlong(agentId, on)).toMatchObject({
+      rideAlong: { on },
+    });
+    expect(await field.complete('kaduna', open.id, 'no')).toBe('too_short');
+    const ticked = (await field.complete(
+      'kaduna',
+      open.id,
+      'Signed with the new manager',
+    ))!;
+    expect(
+      typeof ticked === 'object' &&
+        ticked.items.find((i) => i.id === open.id)?.done,
+    ).toBe(true);
   });
 });

@@ -11,6 +11,7 @@ import { Translator } from '../../../packages/i18n/src/index.mjs';
 import { I18nProvider } from '../../../packages/ui/src/index.js';
 import { Session } from './session.js';
 import { CatalogueReview } from './catalogue.js';
+import { FieldOps } from './fieldops.js';
 import { Finance } from './finance.js';
 import { FraudDesk } from './fraud.js';
 import { People } from './people.js';
@@ -37,6 +38,7 @@ interface Console {
   fraud: FraudDesk;
   finance: Finance;
   catalogue: CatalogueReview;
+  field: FieldOps;
   signedIn: boolean;
   // Re-renders the console after sign-in or sign-out.
   changed: () => void;
@@ -69,6 +71,7 @@ export function ConsoleProvider({
       fraud: new FraudDesk(api, config.newId),
       finance: new Finance(api, config.newId),
       catalogue: new CatalogueReview(api, config.newId),
+      field: new FieldOps(api, config.newId),
     };
   }, [config]);
   const value = useMemo(

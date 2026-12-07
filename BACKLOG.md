@@ -35,3 +35,5 @@ Field team view: Message the agent (design FAgent) needs a messaging route betwe
 Ops console: sign in with work email, password and authenticator code through Keycloak (design OSignIn), and keep the session across reloads.
 Ops fraud: show names, not user IDs, for who asked and who approved a decision (CaseDecision carries IDs only).
 Ops console campaigns (designs OCampaigns, OCampaign, OCampaignSetup, OApproval) need ops campaign routes: list across brands, review and approval before launch.
+Ops console distributors (designs ODistributors, ODistributor, ODistributorAdd) need ops distributor routes: list, scorecard and adding a distributor.
+Ops console settings and roles (designs OSettings, ORole) and exports (OExport, ODataSent): show the read-only settings now available; role editing and exports need routes.
