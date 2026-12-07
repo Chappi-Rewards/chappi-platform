@@ -1,6 +1,6 @@
 # Model and operating rules
 
-Source: operating model tab: The model, Why this model wins, The three layers, Chappi Stores, Chappi Partner Stores, the franchise, The four parties, How the system runs, Brand campaigns, Brand marketing and the agencies, Where Chappi launches: the north, Distributors and the logistics layer, Operating rules, Rollout, gates and metrics, Compliance, Sources. Copied word for word from the Chappi operating model; change the source document, not this file.
+Source: operating model tab: The model, Why this model wins, The three layers, Chappi Stores, Chappi Partner Stores, the franchise, The four parties, How the system runs, Brand campaigns, Brand marketing and the agencies, Where Chappi launches: the north, Distributors and the logistics layer, Operating rules, Rollout and metrics, Compliance, Sources. Copied word for word from the Chappi operating model, except that leadership benchmarks for the rollout are left out; they are not platform rules. Change the source document, not this file.
 
 ## The model
 
@@ -208,7 +208,7 @@ Chappi starts in northern Nigeria, not Lagos. The head office is in Abuja, and t
 
 | City | Launch | Why |
 | --- | --- | --- |
-| Abuja | January 2027, the pilot city and Gate 1 | Head office and leadership on the ground; dense satellite-town neighbourhoods; brand and bank head offices within reach |
+| Abuja | January 2027, the pilot city | Head office and leadership on the ground; dense satellite-town neighbourhoods; brand and bank head offices within reach |
 | Kaduna | July 2027, launched together with Kano | A large informal retail base two hours from Abuja by road, so the Abuja team can support it |
 | Kano | July 2027, launched together with Kaduna | The north's largest trading and distribution hub; many distributors serve the whole region from Kano, which makes it the anchor for distributor partnerships and Chappi Retail supply |
 
@@ -335,21 +335,17 @@ A category that falls below any condition for two consecutive months is switched
 | Campaign holdout | 10% of matched stores, chosen at random; never the same store twice in a row for the same brand |
 | Placement attribution window | A verified purchase within 7 days of a shopper seeing a placement is reported against it |
 
-## Rollout, gates and metrics
+## Rollout and metrics
 
-Chappi grows in three phases. Each phase is funded by the one before it, and each starts only when its gate is passed. A gate missed means the current phase continues until it is met; it never means skipping ahead.
+Chappi grows in three phases.
 
-&#91;embedded content: Rollout, 3 phases and 2 gates\]
+&#91;embedded content: Rollout, 3 phases\]
 
 | Phase | Scope | Brands |
 | --- | --- | --- |
 | 1. Loyalty and catalogue, months 0 to 6, one city | Merchant app, master catalogue, verified in-store sales, pickup orders, and from day one collections, bills and airtime, and restock routing with one partner distributor per category | 2 to 3 pilot brands in dairy, noodles, beverages and personal care; points and merchant bonuses; reports by email |
 | 2. Commerce, months 6 to 12, three cities: Abuja, Kaduna and Kano | Delivery and in-app payment, Pro plan, promoted listings, finance rail with the credit partner, first Chappi Partner Stores from month 9 once the first merchants have six months of Chappi history | Brand Hub, all eight campaign types, audience targeting and placements, holdout lift, the agency seat, at least 8 brands across 4 categories |
-| 3. Retail, months 12 to 18 | Managed supply in 1 to 2 categories in one city, under the switch-on conditions. First Chappi Stores after Gate 2, under the store opening conditions | Trade deals paid on proven sell-out through Chappi Retail; brief in, sales out as a managed service; sales lift studies for brands' other media |
-
-**Gate 1:** 300 active merchants, 95% order fill rate, 80% of products matched to the master catalogue, and at least 2 brand campaigns completed with a fraud flag rate under 2%.
-
-**Gate 2:** positive contribution per active merchant for 3 consecutive months, and all four switch-on conditions met in the first category.
+| 3. Retail, months 12 to 18 | Managed supply in 1 to 2 categories in one city, under the switch-on conditions. First Chappi Stores, under the store opening conditions | Trade deals paid on proven sell-out through Chappi Retail; brief in, sales out as a managed service; sales lift studies for brands' other media |
 
 Brand money speeds up the network. Campaigns bring shoppers into stores, shoppers bring more merchants, more merchants bring more verified sales, and verified sales bring more brands.
 
@@ -361,7 +357,7 @@ In Phase 3 the brand and supply sides meet. Distributors today are paid rebates 
 
 | Metric | Measures | Target |
 | --- | --- | --- |
-| Active merchants (one verified sale a week) | Network size | 300 at Gate 1, 2,000 by month 12 |
+| Active merchants (one verified sale a week) | Network size | 2,000 by month 12 |
 | Order fill rate | Stock honesty | 95% or higher |
 | Products matched to the master catalogue | Catalogue health | 80% or higher |
 | Share of rewarded sales verified by code | Data quality | 90% or higher |
@@ -398,4 +394,4 @@ In Phase 3 the brand and supply sides meet. Distributors today are paid rebates 
 - [FCCPC Draft Sales Promotion Regulations, 2026, Templars, November 2026](https://www.templars-law.com/app/uploads/2026/11/FCCPC-Draft-Sales-Promotion-Regulation-2026.pdf)
 - [Nigeria's state gaming regulators on federal lottery oversight, SiGMA](https://sigma.world/news/nigeria-gaming-regulators-federal-lottery-oversight/)
 
-Merchant, campaign and supply figures are Chappi's planning base, replaced with measured pilot data at Gate 1. Brand and product names are illustrations, not partners.
+Merchant, campaign and supply figures are Chappi's planning base, replaced with measured pilot data. Brand and product names are illustrations, not partners.
