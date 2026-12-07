@@ -17,3 +17,5 @@ Designs: change the merchant New sale, Scan customer and Redeem screens and the 
 Merchant app: keep the session across restarts with expo-secure-store, and add the shop PIN and staff PINs (needs Identity routes).
 Merchant app: payments collected through Chappi (a transfer account per sale, Chappi QR, linked POS) need Payments routes; U01 records cash, POS and transfer as information only.
 Language packs: Hausa for the merchant.* keys, from a native speaker.
+Merchant app: a Low stock lane in Products, once a low-stock threshold is set in params.ts.
+Merchant app: scan a product barcode with the camera (needs expo-camera) in Add a product and the till.

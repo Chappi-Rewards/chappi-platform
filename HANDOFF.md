@@ -1,26 +1,23 @@
 # Handoff
 
 ## What changed
-- U01-1b: the merchant app shell and the till, in apps/merchant-app (Expo SDK 58, React Native
-  0.88.1, Android first), running against the in-app mock API. Its README says how to run it in
-  Expo Go.
-- Screens: sign-in and code, Home (today's sales, points, next payout, orders waiting), Till (pick
-  products within stock, how the customer paid, record), the sale QR with its countdown and an
-  SMS-code path for customers without the app, and Sale done.
-- Logic lives in session.ts and till.ts, tested against the in-app API; every on-screen word is
-  in the language packs (merchant.* keys, Hausa empty until translated).
-- The Android bundle builds (expo export): Metro resolves the shared packages' .js imports to
-  their TypeScript sources, and Babel compiles .mts. A JSON structuredClone covers Hermes.
+- U01-2: products and online orders in the merchant app.
+- Contract: PUT /v1/stores/{storeId}/offers/{productId} (setStoreOffer) sets the shop's price and
+  stock for a catalogue product, including one still in review; mock, example and test added.
+- Products (from Home): list with price and stock, edit, add from the catalogue by name or
+  barcode, and send a new product for review that goes on sale at once.
+- Orders tab: New, Preparing and Ready lanes; accept with the countdown, decline with a reason,
+  packed with items out (refunded), hand over with the six-digit pickup code.
+- Logic in products.ts, orders.ts and money.ts, tested against the in-app API.
 
 ## Decisions
-- The shopper scans the sale QR (project owner); designs to follow (BACKLOG.md).
-- Navigation is a small in-app state machine rather than a router package, to keep the
-  dependency list to the Expo SDK; tabs show only screens that exist.
-- The session lives in memory for now; the shop PIN and staff PINs need Identity routes.
+- Typed naira becomes kobo by text parsing (at most two decimal places), never floats.
+- In mock mode, sign-in places two sample orders as the sample shopper so the tab has content.
+- Low stock lane and barcode scanning by camera left out: no threshold rule yet, and the camera
+  needs expo-camera (BACKLOG.md).
 
 ## Open issues
 - Not yet run on a physical phone by the project owner; please try it in Expo Go.
 
 ## Next task
-- U01-2: products and offers (search, add, price and stock, catalogue submission), online
-  orders (accept, ready, item out, decline, handover) and the Orders tab.
+- U01-3: restock and delivery, wallet, payouts and statements, credit.

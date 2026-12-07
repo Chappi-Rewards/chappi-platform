@@ -40,7 +40,9 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
 - Identity: `GET /v1/me`, `PUT /v1/me/language`; `POST /v1/auth/codes` and `POST /v1/auth/sessions`
   sign in any app by phone and SMS code (in the mock every code is `246810`, and the token
   returned is that user's mock token).
-- Offers and stock: `GET /v1/stores/{storeId}`, `GET /v1/stores/{storeId}/offers`.
+- Offers and stock: `GET /v1/stores/{storeId}`, `GET /v1/stores/{storeId}/offers`, and
+  `PUT /v1/stores/{storeId}/offers/{productId}`, the shop's price and stock for a catalogue product
+  (added if new, including one it sent for review; saving confirms the offer).
 - Catalogue: `GET /v1/catalogue/products`.
 - Verification: `POST` and `GET /v1/stores/{storeId}/sales` (a sale may say how it was paid:
   cash, POS or transfer), `GET /v1/sales/{saleId}`,

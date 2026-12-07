@@ -2264,6 +2264,29 @@
           "404": {"$ref": "#/components/responses/NotFound"}
         }
       }
+    },
+    "/v1/stores/{storeId}/offers/{productId}": {
+      "put": {
+        "tags": ["Offers and stock"],
+        "operationId": "setStoreOffer",
+        "summary": "Set the shop's price and stock for a catalogue product, adding it to the shop if new; confirms the offer",
+        "parameters": [
+          {"name": "storeId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"name": "productId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StoreOfferInput"}}}
+        },
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Offer"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
     }
   },
   "components": {
@@ -4344,6 +4367,11 @@
         "type": "string",
         "enum": ["cash", "pos", "transfer"],
         "description": "How the customer paid the shop; money taken this way is not in the shop's payout"
+      },
+      "StoreOfferInput": {
+        "type": "object",
+        "required": ["priceKobo", "stock"],
+        "properties": {"priceKobo": {"$ref": "#/components/schemas/Kobo", "minimum": 1}, "stock": {"type": "integer", "minimum": 0}}
       }
     }
   }
