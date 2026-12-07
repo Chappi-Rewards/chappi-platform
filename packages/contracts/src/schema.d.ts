@@ -1947,6 +1947,8 @@ export interface components {
             /** @description The chosen language pack code; null until the user chooses */
             language: string | null;
             storeIds: components["schemas"]["Id"][];
+            /** @description The supplier a distributor user works for; absent or null for everyone else */
+            supplierId?: string | null;
         };
         LanguageChoice: {
             language: string;

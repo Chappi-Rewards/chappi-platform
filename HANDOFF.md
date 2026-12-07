@@ -1,17 +1,22 @@
 # Handoff
 
 ## What changed
-- U03-7: the settings view in the ops console. No contract changes.
-- Settings (every ops role): each role, how many people hold it and what it can do, worded from
-  the language pack; the launch parameters, read-only.
+- U05-1: the supplier portal shell in apps/supplier-portal (Next.js 16, phone-first), with
+  sign-in and Orders. U05 is split: 1 orders, 2 deliveries and money, 3 shops, price list and
+  more.
+- Contract: Me gains an optional supplierId, the supplier a distributor user works for; the
+  mock returns it in the profile and at sign-in.
+- Orders: new, confirmed and disputed; an order's lines, routing fee and net; confirm into a
+  delivery window or decline with a reason.
 
 ## Decisions
-- Parameters stay read-only in the console: they change only through a reviewed change to
-  packages/config/params.ts.
-- Role editing and exports still wait for routes (BACKLOG.md).
+- The portal is a phone-first web app, as the designs are phone-sized and the stack names
+  Next.js for portals; sign-in by phone code until Keycloak.
 
 ## Open issues
 - A page reload signs the person out (session in memory until Keycloak).
+- The backend services (T02A to T33) are not built; every app runs on the mock API.
 
 ## Next task
-- U05: supplier portal for distributors.
+- U05-2: deliveries (driver jobs, proof of delivery, disputes) and money (settlements,
+  statement).
