@@ -16,7 +16,7 @@ app, with sample data, so no server is needed. `EXPO_PUBLIC_API_MODE=live` and
 `EXPO_PUBLIC_API_URL` point it at a real API. `pnpm --filter @chappi/merchant-app bundle:check`
 builds the Android bundle without a phone.
 
-## What it does so far (U01-1, U01-2, U01-3a)
+## What it does so far (U01-1 to U01-3)
 
 - Sign in with the phone number and a 6-digit SMS code.
 - Home: today's Chappi sales, sales verified, points given, the next payout, and online orders
@@ -36,13 +36,18 @@ builds the Android bundle without a phone.
   product adds the distributor's minimum order; pay on delivery, or with stock credit when the
   shop has enough left. My orders shows each order's state; when a delivery comes, confirm that
   everything arrived or count what is short, and the shop pays only for what arrived.
+- Wallet tab: the next payout and the account it goes to, today's payout itemised line by line,
+  brand bonuses on hold, and this month's fees against the cap. From there: past payouts,
+  monthly statements with every fee and the cap, the payout account (bank list, 10-digit
+  number, the bank confirms the name), and credit: stock credit, growth credit for Partner
+  Stores, and progress on each Partner Store rule. Every credit application needs consent.
 - In mock mode two sample orders are placed as the sample shopper after sign-in, so the Orders
   tab has work in it, and a restock order goes to each distributor, with the sample distributor
   confirming its own, so there is a delivery to confirm (`src/demo.ts`). With a real API this does not run.
 
 ## Code
 
-- `src/session.ts`, `src/till.ts`, `src/products.ts`, `src/orders.ts`, `src/restock.ts` and `src/money.ts` hold the logic and are tested against the in-app API
+- `src/session.ts`, `src/till.ts`, `src/products.ts`, `src/orders.ts`, `src/restock.ts`, `src/wallet.ts` and `src/money.ts` hold the logic and are tested against the in-app API
   (`src/merchant.test.tsx`); screens in `src/screens` only show it.
 - Every write carries an Idempotency-Key; a sale's key is its `clientSaleId`, so a retry is
   recorded once. IDs come from expo-crypto on the phone.

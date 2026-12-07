@@ -11,6 +11,8 @@ import { koboToTyped, nairaToKobo, toUnits } from './money.js';
 import { Orders, timeLeft } from './orders.js';
 import { Products } from './products.js';
 import { allArrived, Restock } from './restock.js';
+import { monthName, signed } from './screens/Wallet.js';
+import { feeShareBps, Wallet } from './wallet.js';
 import { toInternational, toLocal } from './phone.js';
 import { greetingKey } from './screens/Home.js';
 import { SaleDone } from './screens/SaleDone.js';
@@ -320,5 +322,80 @@ describe('restock', () => {
     const done = (await restock.confirmDelivery(accepted.id, received))!;
     expect(done.status).toBe('disputed');
     expect(done.deliveredKobo).toBe(accepted.totalKobo - short.unitPriceKobo);
+  });
+});
+
+describe('wallet', () => {
+  it('shows the next payout itemised, past payouts, statements and the fee share', async () => {
+    const { api, session } = await signedIn();
+    const till = new Till(api, session.storeId!, newId);
+    till.add((await till.offers())![0]!);
+    expect(await till.record()).toMatchObject({ status: expect.any(String) });
+    const wallet = new Wallet(api, session.storeId!, newId);
+    const summary = (await wallet.summary())!;
+    expect(summary.wallet.todayVerifiedSales).toBeGreaterThanOrEqual(0);
+    expect(summary.today?.status).toBe('building');
+    expect(summary.today!.netKobo).toBe(
+      summary.today!.lines.reduce((sum, l) => sum + l.amountKobo, 0),
+    );
+    expect((await wallet.payouts())!.length).toBeGreaterThan(0);
+    const statements = (await wallet.statements())!;
+    for (const st of statements)
+      expect(st.feesChargedKobo).toBeLessThanOrEqual(st.feeCapKobo);
+    expect(feeShareBps(1_900, 100_000)).toBe(190);
+    expect(feeShareBps(5, 0)).toBe(0);
+    expect(signed(-92_200)).toBe('(₦922)');
+    expect(monthName('2026-12', 'en')).toBe('December 2026');
+  });
+
+  it('moves payouts to an account the bank confirms', async () => {
+    const { api, session } = await signedIn();
+    const wallet = new Wallet(api, session.storeId!, newId);
+    const banks = (await wallet.banks())!;
+    expect(banks.length).toBeGreaterThan(0);
+    expect(await wallet.setAccount(null, '0123457788')).toBe('choose_bank');
+    expect(await wallet.setAccount(banks[0]!.code, '01234')).toBe(
+      'invalid_number',
+    );
+    const saved = await wallet.setAccount(banks[0]!.code, '0123 457 788');
+    expect(saved).toMatchObject({
+      bankName: banks[0]!.name,
+      accountNumberLast4: '7788',
+    });
+    expect((await wallet.summary())!.wallet.account).toMatchObject({
+      accountNumberLast4: '7788',
+    });
+  });
+
+  it('applies for stock credit only with consent, and growth credit only as a Partner Store', async () => {
+    const { api, session } = await signedIn();
+    const wallet = new Wallet(api, session.storeId!, newId);
+    expect(await wallet.applyForStockCredit('non_interest', false)).toBe(
+      'consent_required',
+    );
+    const stock = await wallet.applyForStockCredit('non_interest', true);
+    expect(stock).toMatchObject({ type: 'stock', product: 'non_interest' });
+    const credit = (await wallet.credit())!;
+    expect(credit.consentGiven).toBe(true);
+    expect(
+      await wallet.applyForGrowthCredit('conventional', true, 'lots', 'x'),
+    ).toBe('invalid_amount');
+    expect(
+      await wallet.applyForGrowthCredit('conventional', true, '500000', null),
+    ).toBe('choose_supplier');
+    const supplierId = (await new Restock(
+      api,
+      session.storeId!,
+      newId,
+    ).suppliers())![0]!.id;
+    const growth = await wallet.applyForGrowthCredit(
+      'conventional',
+      true,
+      '500000',
+      supplierId,
+    );
+    if (credit.partnerStore.status === 'partner_store')
+      expect(growth).toMatchObject({ type: 'growth' });
+    else expect(growth).toBe('not_available');
   });
 });

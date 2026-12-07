@@ -18,6 +18,26 @@ import { placeSampleOrders, placeSampleRestock } from './demo.js';
 import { Orders, type Order } from './orders.js';
 import { Products, type Offer, type Product } from './products.js';
 import { allArrived, Restock, type RestockOrder } from './restock.js';
+import {
+  Wallet,
+  type CreditApplication,
+  type PayoutAccount,
+  type Statement,
+} from './wallet.js';
+import {
+  ApplyCredit,
+  CreditDecision,
+  CreditScreen,
+  type CreditType,
+} from './screens/Credit.js';
+import {
+  AccountSaved,
+  PayoutAccountScreen,
+  PayoutsScreen,
+  StatementScreen,
+  StatementsScreen,
+  WalletScreen,
+} from './screens/Wallet.js';
 import { Home } from './screens/Home.js';
 import {
   DeclineOrder,
@@ -66,19 +86,30 @@ export type Place =
   | 'supplier'
   | 'delivery'
   | 'deliveryIssue'
-  | 'deliveryDone';
+  | 'deliveryDone'
+  | 'wallet'
+  | 'payouts'
+  | 'statements'
+  | 'statement'
+  | 'account'
+  | 'accountSaved'
+  | 'credit'
+  | 'applyCredit'
+  | 'creditDecision';
 const TABS: {
   place: Place;
   key:
     | 'merchant.tab.home'
     | 'merchant.tab.till'
     | 'merchant.tab.orders'
-    | 'merchant.tab.restock';
+    | 'merchant.tab.restock'
+    | 'merchant.tab.wallet';
 }[] = [
   { place: 'home', key: 'merchant.tab.home' },
   { place: 'till', key: 'merchant.tab.till' },
   { place: 'orders', key: 'merchant.tab.orders' },
   { place: 'restock', key: 'merchant.tab.restock' },
+  { place: 'wallet', key: 'merchant.tab.wallet' },
 ];
 
 export interface AppConfig {
@@ -148,6 +179,14 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
     [storeId],
   );
   const [delivery, setDelivery] = useState<RestockOrder | null>(null);
+  const wallet = useMemo(
+    () => new Wallet(session.api, storeId, config.newId),
+    [storeId],
+  );
+  const [statement, setStatement] = useState<Statement | null>(null);
+  const [account, setAccount] = useState<PayoutAccount | null>(null);
+  const [creditType, setCreditType] = useState<CreditType>('stock');
+  const [decision, setDecision] = useState<CreditApplication | null>(null);
   const confirmDelivery = async (received: Record<string, number>) => {
     const done = await restock.confirmDelivery(delivery!.id, received);
     if (!done) return;
@@ -305,6 +344,73 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
       case 'deliveryDone':
         return (
           <DeliveryDone order={delivery!} onBack={() => setPlace('restock')} />
+        );
+      case 'wallet':
+        return (
+          <WalletScreen
+            wallet={wallet}
+            onPayouts={() => setPlace('payouts')}
+            onStatements={() => setPlace('statements')}
+            onAccount={() => setPlace('account')}
+            onCredit={() => setPlace('credit')}
+          />
+        );
+      case 'payouts':
+        return <PayoutsScreen wallet={wallet} />;
+      case 'statements':
+        return (
+          <StatementsScreen
+            wallet={wallet}
+            onOpen={(s) => {
+              setStatement(s);
+              setPlace('statement');
+            }}
+          />
+        );
+      case 'statement':
+        return <StatementScreen statement={statement!} />;
+      case 'account':
+        return (
+          <PayoutAccountScreen
+            wallet={wallet}
+            onSaved={(a) => {
+              setAccount(a);
+              setPlace('accountSaved');
+            }}
+          />
+        );
+      case 'accountSaved':
+        return (
+          <AccountSaved account={account!} onDone={() => setPlace('wallet')} />
+        );
+      case 'credit':
+        return (
+          <CreditScreen
+            wallet={wallet}
+            onApply={(type) => {
+              setCreditType(type);
+              setPlace('applyCredit');
+            }}
+          />
+        );
+      case 'applyCredit':
+        return (
+          <ApplyCredit
+            wallet={wallet}
+            type={creditType}
+            suppliers={() => restock.suppliers()}
+            onDecided={(a) => {
+              setDecision(a);
+              setPlace('creditDecision');
+            }}
+          />
+        );
+      case 'creditDecision':
+        return (
+          <CreditDecision
+            application={decision!}
+            onDone={() => setPlace('credit')}
+          />
         );
       case 'handedOver':
         return <HandedOver order={order!} onBack={() => setPlace('orders')} />;

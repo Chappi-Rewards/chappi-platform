@@ -389,6 +389,7 @@ const EXAMPLES: Record<
     setup: acceptedRestock,
   },
   getStoreWallet: { path: '/v1/stores/st-alhaji-musa/wallet', setup: makeSale },
+  listBanks: { path: '/v1/banks' },
   listStorePayouts: { path: '/v1/stores/st-alhaji-musa/payouts' },
   getPayout: { path: '/v1/payouts/payout-2026-12-04' },
   listMonthlyStatements: { path: '/v1/stores/st-alhaji-musa/statements' },
