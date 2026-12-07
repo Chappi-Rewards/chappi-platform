@@ -1,6 +1,8 @@
 # Handoff
 
 ## What changed
+- Rollout benchmarks removed from docs/spec, the build prompts and the designs, by the project
+  owner's decision; city launches stay unordered (DECISIONS.md).
 - U00-4o: field operations and city launches in the contract and mock, from the approved Ops
   console designs (Field, Agent, Cities, City launch) and the field app's team and city views.
 - Field: each city's month (visits, shops onboarded, shops with a first verified sale, audits done
@@ -17,7 +19,6 @@
 ## Decisions
 - The design's "verified sale within 14 days" has no rule in the operating model, so the contract
   counts shops with a first verified sale, the event that pays the activation bonus.
-- Monthly targets, audits due and reorder levels are data set by the field lead, not parameters.
 - The field lead is ops_admin until the field roles arrive with the field agent app (U00-4p).
 
 ## Open issues

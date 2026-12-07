@@ -46,7 +46,7 @@ The full build specification, covering every player, channel, service, flow, par
 | API | REST with OpenAPI 3.1; typed clients generated for every app; signed webhooks | Partners and apps work from one contract |
 | Main database | PostgreSQL 16 with PostGIS on MTN Cloud: two servers, Lagos AZ 1 and AZ 2, under Patroni, with synchronous replication, automatic failover and encrypted pgBackRest backups with point-in-time recovery to MTN Object Storage; one schema per service | Strong transactions for the ledger, location queries for nearby stock |
 | Cache and counters | Redis in the MTN Kubernetes cluster, short-lived data only | One-time codes, rate limits, sessions, buyer-day counting |
-| Events | Transactional outbox in each schema, read directly by consumers in Phase 1 (PostgreSQL as the queue, nothing extra to run); Apache Kafka on MTN Cloud from Gate 1 | Simple to start, replayable event history at scale |
+| Events | Transactional outbox in each schema, read directly by consumers in Phase 1 (PostgreSQL as the queue, nothing extra to run); Apache Kafka on MTN Cloud from Phase 2 | Simple to start, replayable event history at scale |
 | Search | OpenSearch, with synonyms for local product names in English, Pidgin, Yoruba, Hausa and Igbo | Shoppers search the way they speak |
 | Analytics | ClickHouse on MTN Cloud, fed from the event stream; dbt for models | Brand Hub results within 5 minutes, sell-out reports across millions of rows |
 | Files | MTN Object Storage (S3-compatible), served through the edge proxies | Product images, receipts, audit photos |
@@ -67,7 +67,7 @@ The full build specification, covering every player, channel, service, flow, par
 | --- | --- | --- |
 | Months 0 to 2 | Identity, Catalogue with GS1 lookup, Offers and stock, Ledger, gateway, monitoring, infrastructure | Internal testing |
 | Months 2 to 4 | Chappi for Business, Verification, Notifications, fraud limits, Payments (shop accounts, collections, payouts), Bills and airtime, Ops console | 50 merchants in one neighbourhood |
-| Months 4 to 6 | Pickup orders, Supply routing with one distributor per category, Campaigns run by Chappi staff for pilot brands, shopper app updates, statements | 300 merchants, Gate 1 |
+| Months 4 to 6 | Pickup orders, Supply routing with one distributor per category, Campaigns run by Chappi staff for pilot brands, shopper app updates, statements | 300 merchants |
 | Months 6 to 12 | Delivery, Brand Hub, Supplier portal, promoted listings, Pro plan, sell-out reports, Credit rail, ClickHouse, move to Kafka, WhatsApp and USSD | 2,000 merchants in two cities |
 | Months 12 to 18 | Chappi Retail as a supplier, Chappi Stores features (multi-store, shifts, four-wall results), anomaly scoring models | Phase 3 |
 

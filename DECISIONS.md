@@ -1,6 +1,6 @@
 T00b-2: typescript, eslint, typescript-eslint, prettier added; approved as the tools named by T00's lint, formatting and TypeScript settings.
 
-T01 split into T01-1 (CI) and T01-2 (MTN environments and CD). Tasks from T02 may proceed after T01-1. Acceptance checks that need staging are listed as open in HANDOFF.md and must pass on staging before the T10 gate.
+T01 split into T01-1 (CI) and T01-2 (MTN environments and CD). Tasks from T02 may proceed after T01-1. Acceptance checks that need staging are listed as open in HANDOFF.md and must pass on staging before the T10 checkpoint.
 
 T00 audit: the database intentionally repeats the following values from `packages/config/params.ts`:
 
@@ -25,3 +25,5 @@ Redemption: the project owner decided that a sale paid partly with points earns 
 Payouts: the project owner decided that payouts go out every day, weekends and public holidays included; there is no holiday calendar. MERCHANT_PAYOUT_MAX_WORKING_DAYS and DISTRIBUTOR_PAYMENT_MAX_WORKING_DAYS are renamed MERCHANT_PAYOUT_MAX_DAYS and DISTRIBUTOR_PAYMENT_MAX_DAYS (still 1). The operating model and docs/spec (players, model, stack, payouts flow) say the same.
 
 Daily check-in: the project owner decided that shoppers earn 1 point a day for checking in, and 2 points a day once they have checked in 10 days in a row, for as long as the streak lasts; a missed day starts again at 1 point. A new Chappi engagement budget funds these points, so none is unfunded. Added to the operating model (launch parameters and money rules), docs/spec and params.ts.
+
+Rollout: the project owner decided that rollout benchmarks stay with leadership and are left out of docs/spec, the build prompts and the designs, and that all three cities may launch together. Tasks T10, T23 and T30 are called checkpoints. Nothing in the platform orders city launches: each city's launch month is data, and each city still needs its own launch checklist, including CITY_LAUNCH_MIN_DISTRIBUTORS.
