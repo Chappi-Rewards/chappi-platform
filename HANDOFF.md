@@ -3,28 +3,24 @@
 ## What changed
 - Pace and hosting decisions (DECISIONS.md): tasks up to about 1,500 lines, merged once CI
   passes; Nobus Cloud in Lagos replaces MTN Cloud in docs/spec.
-- Rollout benchmarks removed from docs/spec, the build prompts and the designs, by the project
-  owner's decision; city launches stay unordered (DECISIONS.md).
-- U00-4p: the field agent's own day in the contract and mock, from the approved field app designs
-  (Today, Visit, Onboard steps 1 to 4, Onboarding done).
-- Today: planned shops in time order, shops onboarded today and this month against the target, and
-  bonus earned and pending (SHOP_ACTIVATION_BONUS_KOBO per shop). Prospects carry where they came
-  from, including a distributor rep's referral.
-- Onboarding: shop details, then the owner sets up their own app (the agent sees only the bank's
-  identity result), then photo, location and landmark, then kit and best sellers. Finishing puts
-  the shop live in Offers and stock and the ops merchant list, and takes the kit from the bag.
-  An onboarding resent from an offline phone returns the same record; an owner's phone already in
-  use is refused, and kit the bag does not hold is refused.
+- U00-4q: the rest of the field agent app in the contract and mock, from the approved designs
+  (Not interested, Kit, Kit requested, Follow-up, Shop follow-up, Audits, Audit, Team, Agent, City).
+- FOLLOW_UP_VISIT_DAYS (7 and 14), confirmed by the project owner, is in the operating model,
+  docs/spec and params.ts. Follow-ups list each new shop's next visit; a missed day stays due.
+- A field shop's first verified sale (a sale or a handed-over order) activates it and earns the
+  agent's bonus once. Today's plan now adds follow-ups and audits due.
+- A follow-up visit can ask for support, which opens a ticket in the support inbox. An audit needs
+  at least one photo; traffic that looks wrong opens a field_audit fraud case for ops.
+- Kit requests are refused beyond what the hub holds, counting requests not yet collected.
+- New roles: field_supervisor (team view, ride-alongs for her own agents, audited) and
+  city_manager (the field month and hubs of her own city only).
 
 ## Decisions
-- U00-4p was split to stay near 800 lines: visit outcomes, kit and requests, follow-ups,
-  audits, and the supervisor and city manager views are U00-4q.
-- The mock plays the shop owner and the agent's test purchase, so the flow runs end to end.
-- Finishing checks that each step was recorded, not which kit was placed; the design's checklist
-  is not a rule in the operating model.
+- The follow-up list covers shops up to the last follow-up day, as the design's 14 days does.
+- City managers use the ops field routes, limited to their city, rather than new routes.
 
 ## Open issues
-- The design's follow-up reminders on day 7 and day 14 have no rule yet; in BACKLOG.md.
+- Hosting: confirm Nobus managed PostgreSQL failover and Lagos-only backups (BACKLOG.md).
 
 ## Next task
-- Review this; then U00-4q: visit outcomes, kit, follow-ups, audits, team and city views.
+- U01, the merchant app, against the mock; U02 and U03 follow.

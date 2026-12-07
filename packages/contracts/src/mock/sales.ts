@@ -1,10 +1,11 @@
+import { noteVerifiedSale } from './fieldwork.js';
 import {
   POINT_VALUE_KOBO,
   SALE_QR_EXPIRY_MINUTES,
   TRANSACTION_PIN_LOCK_MINUTES,
   TRANSACTION_PIN_MAX_ATTEMPTS,
 } from '../../../config/params.js';
-import { SAMPLE_PHONE_CODE } from './fixtures.js';
+import { SAMPLE_PHONE_CODE, lagosDate } from './fixtures.js';
 import { applyCampaigns } from './rewards.js';
 import {
   error,
@@ -60,6 +61,7 @@ function verify(
   if (shopperId === ctx.state.shopper.id)
     ctx.state.shopper.points += sale.pointsEarned;
   applyCampaigns(ctx, sale);
+  noteVerifiedSale(ctx.state, sale.storeId, lagosDate(ctx.now));
 }
 
 function masked(phone: string): string {

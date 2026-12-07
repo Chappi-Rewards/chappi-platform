@@ -12,7 +12,9 @@ export type User =
   | 'ops_fraud'
   | 'ops_finance'
   | 'ops_admin'
-  | 'field_agent';
+  | 'field_agent'
+  | 'field_supervisor'
+  | 'city_manager';
 export interface Context {
   params: Record<string, string>;
   query: URLSearchParams;

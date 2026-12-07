@@ -165,7 +165,7 @@ export function sampleField(now: Date): FieldState {
 const bps = (part: number, whole: number) =>
   whole === 0 ? 0 : Math.floor((part * 10_000) / whole);
 
-function agentView(a: Agent): S['FieldAgent'] {
+export function agentView(a: Agent): S['FieldAgent'] {
   return {
     id: a.id,
     name: a.name,
@@ -182,6 +182,27 @@ function agentView(a: Agent): S['FieldAgent'] {
     bonusEarnedKobo: a.activated * SHOP_ACTIVATION_BONUS_KOBO,
     rideAlong: a.rideAlong,
   };
+}
+
+export function summaryView(a: Agent): S['FieldAgentSummary'] {
+  const v = agentView(a);
+  return {
+    id: v.id,
+    name: v.name,
+    areas: v.areas,
+    onboarded: v.onboarded,
+    activatedBps: v.activatedBps,
+    auditsDone: v.auditsDone,
+    auditsDue: v.auditsDue,
+  };
+}
+
+// Ops sees every city; a city manager sees only their own.
+function canSee(ctx: Context, city: City | null): ReturnType<Handler> | null {
+  if (ctx.user !== 'city_manager') return allowed(ctx, VIEWERS);
+  return city === ctx.state.field.app.work.cityManager.city
+    ? null
+    : error(403, 'forbidden', 'A city manager sees only their own city');
 }
 
 function cityOf(ctx: Context): City | null {
@@ -212,9 +233,9 @@ function launchView(ctx: Context, c: CityState): S['CityLaunch'] {
 
 export const fieldHandlers: Record<string, Handler> = {
   getFieldSummary: (ctx) => {
-    const refused = allowed(ctx, VIEWERS);
-    if (refused) return refused;
     const city = cityOf(ctx);
+    const refused = canSee(ctx, city);
+    if (refused) return refused;
     if (!city) return error(400, 'invalid_city', 'No such city');
     const agents = ctx.state.field.agents.filter((a) => a.city === city);
     const onboarded = sum(agents, 'onboarded');
@@ -228,18 +249,7 @@ export const fieldHandlers: Record<string, Handler> = {
       activatedBps: bps(activated, onboarded),
       auditsDone: sum(agents, 'auditsDone'),
       auditsDue: sum(agents, 'auditsDue'),
-      agents: agents.map((a) => {
-        const v = agentView(a);
-        return {
-          id: v.id,
-          name: v.name,
-          areas: v.areas,
-          onboarded: v.onboarded,
-          activatedBps: v.activatedBps,
-          auditsDone: v.auditsDone,
-          auditsDue: v.auditsDue,
-        };
-      }),
+      agents: agents.map(summaryView),
     });
   },
 
@@ -251,9 +261,18 @@ export const fieldHandlers: Record<string, Handler> = {
   },
 
   assignRideAlong: (ctx) => {
-    const refused = allowed(ctx, FIELD_LEADS);
+    // The field lead books any agent; a supervisor books only their own agents.
+    const supervisor =
+      ctx.user === 'field_supervisor'
+        ? ctx.state.field.app.work.supervisor
+        : null;
+    const refused = supervisor ? null : allowed(ctx, FIELD_LEADS);
     if (refused) return refused;
-    const a = ctx.state.field.agents.find((x) => x.id === ctx.params.agentId);
+    const a = ctx.state.field.agents.find(
+      (x) =>
+        x.id === ctx.params.agentId &&
+        (!supervisor || x.supervisorName === supervisor.name),
+    );
     if (!a) return error(404, 'not_found', 'No such agent');
     const on = (ctx.body as { on?: unknown } | null)?.on;
     if (typeof on !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(on))
@@ -261,14 +280,26 @@ export const fieldHandlers: Record<string, Handler> = {
     if (on < lagosDate(ctx.now))
       return error(400, 'date_passed', 'Pick today or a later day');
     a.rideAlong = { on, supervisorName: a.supervisorName };
-    audit(ctx, 'field.ride_along', a.id, `${a.supervisorName} on ${on}`);
+    if (supervisor)
+      ctx.state.audit.push({
+        at: ctx.now.toISOString(),
+        actorId: supervisor.id,
+        actorName: supervisor.name,
+        action: 'field.ride_along',
+        target: a.id,
+        detail: `${a.supervisorName} on ${on}`,
+      });
+    else audit(ctx, 'field.ride_along', a.id, `${a.supervisorName} on ${on}`);
     return ok(agentView(a));
   },
 
   listFieldHubs: (ctx) => {
-    const refused = allowed(ctx, VIEWERS);
+    const city =
+      ctx.user === 'city_manager'
+        ? ctx.state.field.app.work.cityManager.city
+        : ctx.query.get('city');
+    const refused = canSee(ctx, city as City | null);
     if (refused) return refused;
-    const city = ctx.query.get('city');
     const kinds = ['qrStands', 'shelfStrips', 'doorStickers'] as (keyof Kit)[];
     return ok({
       items: ctx.state.field.hubs

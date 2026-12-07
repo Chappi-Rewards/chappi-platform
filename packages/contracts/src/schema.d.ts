@@ -1684,6 +1684,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/field/prospects/{prospectId}/outcome": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The owner was out, or the shop is not interested and why */
+        post: operations["recordProspectOutcome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/kit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kit in the agent's bag and the hub they collect from */
+        get: operations["getFieldKit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/kit-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the hub for more of one kit item */
+        post: operations["requestKit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shops the agent onboarded: those with no sale yet and those now selling, with bonus earned and pending */
+        get: operations["listFollowUps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/follow-ups/{storeId}/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What happened at a follow-up visit; asking for support opens a ticket */
+        post: operations["recordFollowUpVisit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/audits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audits assigned to the agent: random, display checks and fraud team requests */
+        get: operations["listFieldAudits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/audits/{auditId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit an audit with photos; traffic that looks wrong opens a fraud case */
+        post: operations["submitFieldAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The supervisor's agents and their month */
+        get: operations["getFieldTeam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/field/team/{agentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the supervisor's agents */
+        get: operations["getTeamAgent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1700,7 +1853,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        Role: "shopper" | "merchant_owner" | "merchant_staff" | "field_agent" | "distributor" | "brand" | "ops_support" | "ops_fraud" | "ops_finance" | "ops_admin";
+        Role: "shopper" | "merchant_owner" | "merchant_staff" | "field_agent" | "field_supervisor" | "city_manager" | "distributor" | "brand" | "ops_support" | "ops_fraud" | "ops_finance" | "ops_admin";
         Me: {
             id: components["schemas"]["Id"];
             phone: string;
@@ -2392,7 +2545,7 @@ export interface components {
         FraudCaseStatus: "open" | "holding" | "cleared" | "clawed_back";
         FraudFlag: {
             /** @enum {string} */
-            rule: "product_weekly_sales_above_baseline" | "phone_rewarded_at_too_many_stores" | "shopper_unit_limit" | "anomaly_score";
+            rule: "product_weekly_sales_above_baseline" | "phone_rewarded_at_too_many_stores" | "shopper_unit_limit" | "anomaly_score" | "field_audit";
             /** @description For ops staff, in English */
             detail: string;
         };
@@ -2639,7 +2792,7 @@ export interface components {
             params: {
                 /** @description The name in packages/config/params.ts */
                 name: string;
-                value: number | string | boolean | string[];
+                value: number | string | boolean | (string | number)[];
             }[];
             roles: {
                 /** @enum {string} */
@@ -2835,6 +2988,103 @@ export interface components {
             startedAt: components["schemas"]["Timestamp"];
             /** Format: date-time */
             finishedAt: string | null;
+        };
+        ProspectOutcome: {
+            /** @enum {string} */
+            outcome: "owner_not_in" | "not_interested";
+            /**
+             * @description Needed when not interested
+             * @enum {string}
+             */
+            reason?: "fees" | "no_smartphone" | "thinking" | "other";
+        };
+        FieldKit: {
+            bag: components["schemas"]["KitCount"];
+            hubId: components["schemas"]["Id"];
+            hubName: string;
+        };
+        NewKitRequest: {
+            /** @enum {string} */
+            item: "qrStands" | "shelfStrips" | "doorStickers";
+            quantity: number;
+        };
+        KitRequest: {
+            id: components["schemas"]["Id"];
+            hubId: components["schemas"]["Id"];
+            hubName: string;
+            /** @enum {string} */
+            item: "qrStands" | "shelfStrips" | "doorStickers";
+            quantity: number;
+            /** @enum {string} */
+            status: "requested" | "collected";
+            requestedAt: components["schemas"]["Timestamp"];
+        };
+        FollowUp: {
+            storeId: components["schemas"]["Id"];
+            shopName: string;
+            /** Format: date */
+            onboardedOn: string;
+            /** @description Days since onboarding */
+            day: number;
+            appOpens: number;
+            verifiedSales: number;
+            salesThisWeek: number;
+            productsAdded: number;
+            /** Format: date */
+            firstSaleOn: string | null;
+            /**
+             * Format: date
+             * @description The next follow-up day from FOLLOW_UP_VISIT_DAYS not yet visited
+             */
+            nextVisitOn: string | null;
+            visits: {
+                /** Format: date */
+                on: string;
+                actions: components["schemas"]["FollowUpAction"][];
+            }[];
+        };
+        /** @enum {string} */
+        FollowUpAction: "showed_sale" | "added_products" | "needs_support";
+        FollowUpList: {
+            noSaleYet: components["schemas"]["FollowUp"][];
+            selling: components["schemas"]["FollowUp"][];
+            bonusEarnedKobo: components["schemas"]["Kobo"];
+            bonusPendingKobo: components["schemas"]["Kobo"];
+        };
+        FollowUpVisit: {
+            actions: components["schemas"]["FollowUpAction"][];
+        };
+        FieldAudit: {
+            id: components["schemas"]["Id"];
+            storeId: components["schemas"]["Id"];
+            shopName: string;
+            area: string;
+            /** @enum {string} */
+            kind: "random" | "display_check" | "fraud_request";
+            campaignName: string | null;
+            /** Format: date */
+            dueOn: string;
+            /** @enum {string} */
+            status: "due" | "done";
+            result: null | components["schemas"]["AuditSubmission"];
+        };
+        FieldAuditList: {
+            items: components["schemas"]["FieldAudit"][];
+        };
+        AuditSubmission: {
+            /** @description The shop is open and trading */
+            open: boolean;
+            /** @description Today's Chappi sales look like the real traffic seen */
+            realTraffic: boolean;
+            /** @description Offer products are on the shelf with strips */
+            stripsOnShelf: boolean;
+            photoUrls: string[];
+            note: string;
+        };
+        FieldTeam: {
+            supervisorName: string;
+            areas: string[];
+            agents: components["schemas"]["FieldAgentSummary"][];
         };
     };
     responses: {
@@ -5845,6 +6095,252 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    recordProspectOutcome: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                prospectId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProspectOutcome"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prospect"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getFieldKit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldKit"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    requestKit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewKitRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KitRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listFollowUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordFollowUpVisit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                storeId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowUpVisit"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUp"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listFieldAudits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldAuditList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    submitFieldAudit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                auditId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditSubmission"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldAudit"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getFieldTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldTeam"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getTeamAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldAgent"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

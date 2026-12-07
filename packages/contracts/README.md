@@ -122,6 +122,16 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   location, kit and test sale are done, and takes the kit from the agent's bag.
   `mock-field-agent` is Yusuf Adamu. The mock plays the owner (setup done at once; a phone ending
   `0000` fails the bank's identity check) and the agent's test purchase (on saving the kit).
+- Field agent app, continued: `/outcome` on a prospect (owner out, or not interested and why);
+  `GET /v1/field/kit` and `POST /v1/field/kit-requests` (refused beyond what the hub holds);
+  `GET /v1/field/follow-ups` (shops onboarded within the last follow-up day, split by first sale,
+  each with its next visit from `FOLLOW_UP_VISIT_DAYS`) and `POST .../{storeId}/visits` (asking for
+  support opens a ticket); `GET /v1/field/audits` and `POST .../{auditId}` (photos required;
+  traffic that looks wrong opens a `field_audit` fraud case). A field shop's first verified sale
+  counts it as activated and earns the bonus. Today's plan adds follow-ups and audits due.
+- Field roles: `mock-field-supervisor` (Halima Danjuma) sees `GET /v1/field/team` and
+  `/{agentId}` and books ride-alongs for her agents; `mock-city-manager` (Zainab Umar) sees the
+  Abuja field month and hubs only.
 
 The mock follows the parameters in `packages/config/params.ts`: sale QRs expire after
 `SALE_QR_EXPIRY_MINUTES`, the PIN locks for `TRANSACTION_PIN_LOCK_MINUTES` after

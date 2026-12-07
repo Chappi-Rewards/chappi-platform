@@ -24,6 +24,7 @@ import { salesHandlers } from './sales.js';
 import { supportHandlers } from './support.js';
 import { fieldHandlers } from './field.js';
 import { fieldAppHandlers } from './fieldapp.js';
+import { fieldWorkHandlers } from './fieldwork.js';
 
 const DAY_MS = 86_400_000;
 const WRITE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
@@ -48,6 +49,8 @@ const TOKENS: Record<string, User> = {
   'mock-ops-finance': 'ops_finance',
   'mock-ops-admin': 'ops_admin',
   'mock-field-agent': 'field_agent',
+  'mock-field-supervisor': 'field_supervisor',
+  'mock-city-manager': 'city_manager',
 };
 
 function recordOf(state: Seed, user: User): S['Me'] {
@@ -56,6 +59,12 @@ function recordOf(state: Seed, user: User): S['Me'] {
   if (user === 'brand') return state.brandUser;
   if (isOps(user)) return state.opsUsers[user];
   if (user === 'field_agent') return state.field.app.user;
+  if (user === 'field_supervisor') return state.field.app.work.supervisor;
+  if (user === 'city_manager') {
+    const { id, phone, name, roles, language, storeIds } =
+      state.field.app.work.cityManager;
+    return { id, phone, name, roles, language, storeIds };
+  }
   return state.me;
 }
 
@@ -81,6 +90,7 @@ export const handlers: Record<string, Handler> = {
   ...supportHandlers,
   ...fieldHandlers,
   ...fieldAppHandlers,
+  ...fieldWorkHandlers,
   getMe: ({ state, user }) => ok(publicMe(recordOf(state, user))),
 
   setMyLanguage: ({ state, body, user }) => {

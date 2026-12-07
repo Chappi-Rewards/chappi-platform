@@ -40,6 +40,8 @@ export const CHECK_IN_DAILY_POINTS = 1;
 export const CHECK_IN_STREAK_DAYS = 10;
 export const CHECK_IN_STREAK_DAILY_POINTS = 2;
 export const CHECK_IN_POINTS_FUNDER = 'chappi_engagement_budget';
+// docs/spec/params.md: field follow-up visits, in days after a shop is onboarded.
+export const FOLLOW_UP_VISIT_DAYS = [7, 14] as const;
 
 // docs/spec/model.md: fraud limits and operating rules.
 export const CAMPAIGN_PRODUCT_SHOPPER_DAILY_UNITS = 3;
