@@ -1,5 +1,6 @@
 import {
   MERCHANT_POINTS_DEFAULT_BPS,
+  PHOTO_MAX_BYTES,
   SHOP_ACTIVATION_BONUS_KOBO,
 } from '../../../config/params.js';
 import type { Agent } from './field.js';
@@ -138,7 +139,44 @@ const fits = (bag: Kit, used: Kit) => KINDS.every((k) => bag[k] >= used[k]);
 const isText = (v: unknown, min: number, max: number) =>
   typeof v === 'string' && v.trim().length >= min && v.trim().length <= max;
 
+const FIELD_ROLES = new Set([
+  'field_agent',
+  'field_supervisor',
+  'city_manager',
+]);
+
+// Bytes a base64 string decodes to.
+function decodedBytes(data: string): number {
+  const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0;
+  return Math.floor((data.length * 3) / 4) - padding;
+}
+
 export const fieldAppHandlers: Record<string, Handler> = {
+  // The mock keeps no image: it checks the photo is a JPEG within the size limit and names it.
+  uploadPhoto: (ctx) => {
+    if (!FIELD_ROLES.has(ctx.user))
+      return error(403, 'forbidden', 'Only the field team uploads photos');
+    const input = (ctx.body ?? {}) as Partial<S['NewPhoto']>;
+    const data = input.dataBase64 ?? '';
+    if (
+      input.contentType !== 'image/jpeg' ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(data) ||
+      data.length % 4 !== 0 ||
+      !data.startsWith('/9j/')
+    )
+      return error(400, 'invalid_photo', 'Send a JPEG, base64 encoded');
+    const bytes = decodedBytes(data);
+    if (bytes > PHOTO_MAX_BYTES)
+      return error(400, 'photo_too_large', 'Compress the photo first');
+    return ok(
+      {
+        url: `https://photos.mock.chappi/${bytes}-${data.slice(4, 12).replace(/[+/]/g, '_')}.jpg`,
+        bytes,
+      },
+      201,
+    );
+  },
+
   getFieldToday: (ctx) =>
     withAgent(ctx, (agent) => {
       const today = lagosDate(ctx.now);

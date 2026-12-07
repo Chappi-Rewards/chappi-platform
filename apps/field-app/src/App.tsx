@@ -15,7 +15,16 @@ import {
   useT,
 } from '../../../packages/mobile-core/src/index.js';
 import { Field, type PlanItem, type Prospect } from './field.js';
+import type { Device } from './device.js';
+import { Onboard } from './onboarding.js';
 import { MeScreen } from './screens/Me.js';
+import {
+  KitAndTestSale,
+  OnboardDetails,
+  Onboarded,
+  OwnerSetup,
+  PhotoLocation,
+} from './screens/Onboard.js';
 import { EnterCode, SignIn } from './screens/SignIn.js';
 import { NotInterested, TodayScreen, Visit } from './screens/Today.js';
 import { Session } from './session.js';
@@ -26,25 +35,40 @@ export type Place =
   | 'today'
   | 'visit'
   | 'notInterested'
+  | 'onboard'
+  | 'ownerSetup'
+  | 'photoLocation'
+  | 'kit'
+  | 'onboarded'
   | 'me';
 
-const TABS: { place: Place; key: 'field.tab.today' | 'field.tab.me' }[] = [
+const TABS: {
+  place: Place;
+  key: 'field.tab.today' | 'field.tab.onboard' | 'field.tab.me';
+}[] = [
   { place: 'today', key: 'field.tab.today' },
+  { place: 'onboard', key: 'field.tab.onboard' },
   { place: 'me', key: 'field.tab.me' },
 ];
 
 // Where Back goes from each screen that is not a tab; the type makes every such screen name one.
-type Inner = Exclude<Place, 'signIn' | 'today' | 'me'>;
+type Inner = Exclude<Place, 'signIn' | 'today' | 'onboard' | 'me'>;
 const PARENT: Record<Inner, Place> = {
   code: 'signIn',
   visit: 'today',
   notInterested: 'visit',
+  ownerSetup: 'onboard',
+  photoLocation: 'ownerSetup',
+  kit: 'photoLocation',
+  onboarded: 'today',
 };
 
 export interface AppConfig {
   mode?: string;
   baseUrl?: string;
   newId: () => string;
+  // The phone's camera and GPS; Root passes the Expo implementation.
+  device: Device;
 }
 
 // In mock mode the whole API runs inside the app, so it works in Expo Go with no server.
@@ -89,6 +113,15 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
   const [place, setPlace] = useState<Place>(start);
   const [prospectId, setProspectId] = useState('');
   const [prospect, setProspect] = useState<Prospect | null>(null);
+  const [onboard, setOnboard] = useState<Onboard>(
+    () => new Onboard(session.api, config.device, config.newId),
+  );
+  // A fresh onboarding, for a planned shop or one found on the street.
+  const startOnboarding = (from: Prospect | null) => {
+    setProspect(from);
+    setOnboard(new Onboard(session.api, config.device, config.newId));
+    setPlace('onboard');
+  };
 
   const open = (item: PlanItem) => {
     if (item.kind !== 'new_shop') return;
@@ -121,6 +154,7 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
           <Visit
             field={field}
             prospectId={prospectId}
+            onOnboard={startOnboarding}
             onNotInterested={(p) => {
               setProspect(p);
               setPlace('notInterested');
@@ -136,6 +170,35 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
             onDone={() => setPlace('today')}
           />
         );
+      case 'onboard':
+        return (
+          <OnboardDetails
+            key={onboard.onboarding?.id ?? 'new'}
+            onboard={onboard}
+            prospect={prospect}
+            onNext={() => setPlace('ownerSetup')}
+          />
+        );
+      case 'ownerSetup':
+        return (
+          <OwnerSetup
+            onboard={onboard}
+            onNext={() => setPlace('photoLocation')}
+          />
+        );
+      case 'photoLocation':
+        return (
+          <PhotoLocation onboard={onboard} onNext={() => setPlace('kit')} />
+        );
+      case 'kit':
+        return (
+          <KitAndTestSale
+            onboard={onboard}
+            onFinished={() => setPlace('onboarded')}
+          />
+        );
+      case 'onboarded':
+        return <Onboarded onboard={onboard} onNext={() => setPlace('today')} />;
       case 'me':
         return (
           <MeScreen
@@ -180,7 +243,11 @@ function Shell({ config, start }: { config: AppConfig; start: Place }) {
               key={tab.place}
               accessibilityRole="tab"
               accessibilityState={{ selected: place === tab.place }}
-              onPress={() => setPlace(tab.place)}
+              onPress={() =>
+                tab.place === 'onboard'
+                  ? startOnboarding(null)
+                  : setPlace(tab.place)
+              }
               style={styles.tab}
             >
               <Text

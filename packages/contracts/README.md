@@ -134,6 +134,8 @@ barcodes sit in the GS1 restricted range, so they can never match a real product
   support opens a ticket); `GET /v1/field/audits` and `POST .../{auditId}` (photos required;
   traffic that looks wrong opens a `field_audit` fraud case). A field shop's first verified sale
   counts it as activated and earns the bonus. Today's plan adds follow-ups and audits due.
+- Field photos: `POST /v1/photos` takes a base64 JPEG of at most `PHOTO_MAX_BYTES` from the field
+  team and returns the URL to put in an onboarding location or an audit; the mock stores nothing.
 - Field roles: `mock-field-supervisor` (Halima Danjuma) sees `GET /v1/field/team` and
   `/{agentId}` and books ride-alongs for her agents; `mock-city-manager` (Zainab Umar) sees the
   Abuja field month and hubs only.

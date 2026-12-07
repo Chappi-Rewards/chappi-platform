@@ -5,15 +5,28 @@ import { SAMPLE_PHONE_CODE } from '../../../packages/contracts/src/mock/fixtures
 import { Translator } from '../../../packages/i18n/src/index.mjs';
 import { I18nProvider } from '../../../packages/mobile-core/src/index.js';
 import { App, makeApi } from './App.js';
+import type { Device } from './device.js';
 import { Field } from './field.js';
+import { Onboard } from './onboarding.js';
 import { Session } from './session.js';
 
 let ids = 0;
 const newId = () => `test-key-${++ids}`;
 
+// A phone whose camera returns a tiny JPEG and whose GPS is in Nyanya.
+const phone = (over: Partial<Device> = {}): Device => ({
+  takePhoto: async () => ({
+    uri: 'file:///shop.jpg',
+    base64: '/9j/4AAQSkZJRg==',
+  }),
+  locate: async () => ({ lat: 9.0347, lng: 7.5926, accuracyMetres: 6 }),
+  ...over,
+});
+const device = phone();
+
 async function signedIn(phone = '0803 000 0021') {
   const holder: { token: string | null } = { token: null };
-  const api = makeApi({ newId }, () => holder.token);
+  const api = makeApi({ newId, device }, () => holder.token);
   const session = new Session(api, newId);
   expect(await session.sendCode(phone)).toBeNull();
   expect(await session.signIn(SAMPLE_PHONE_CODE)).toBeNull();
@@ -28,7 +41,7 @@ const render = (element: ReactElement) =>
 
 describe('signing in', () => {
   it('lets field staff in by phone code and keeps everyone else out', async () => {
-    const api = makeApi({ newId }, () => null);
+    const api = makeApi({ newId, device }, () => null);
     const session = new Session(api, newId);
     expect(await session.sendCode('0803')).toBe('invalid_phone');
     expect(await session.sendCode('0809 999 9999')).toBe('not_registered');
@@ -73,8 +86,96 @@ describe('the day', () => {
 
 describe('screens', () => {
   it('opens on sign-in, in the language pack', () => {
-    const html = render(<App config={{ newId }} />);
+    const html = render(<App config={{ newId, device }} />);
     expect(html).toContain('Field team');
     expect(html).toContain('Send code');
+  });
+});
+
+describe('onboarding', () => {
+  it('takes a shop live in four steps, and refuses to finish early', async () => {
+    const { api, field } = await signedIn();
+    const shop = (await field.today())!.plan.find(
+      (p) => p.kind === 'new_shop',
+    )!;
+    const prospect = (await field.prospect(shop.id))!;
+    const onboard = new Onboard(api, device, newId);
+    const details = {
+      shopName: prospect.shopName,
+      ownerName: prospect.ownerName,
+      ownerPhone: '0803 777 1180',
+      shopType: null,
+    };
+    expect(await onboard.start(details, prospect.id)).toBe('missing_details');
+    expect(
+      await onboard.start(
+        { ...details, shopType: 'provisions', ownerPhone: '0803' },
+        prospect.id,
+      ),
+    ).toBe('invalid_phone');
+    expect(
+      await onboard.start({ ...details, shopType: 'provisions' }, prospect.id),
+    ).toBeNull();
+    expect(await onboard.finish()).toBe('location');
+
+    await onboard.refresh();
+    expect(onboard.ownerReady).toBe(true); // the mock owner sets up at once
+
+    expect(await onboard.saveLocation('Motor park gate')).toBe('needs_photo');
+    expect(await onboard.takePhoto()).toBeNull();
+    expect(onboard.photoUrl).toMatch(/^https:/);
+    expect(await onboard.saveLocation('Motor park gate')).toBe(
+      'needs_location',
+    );
+    expect(await onboard.locate()).toBeNull();
+    expect(await onboard.saveLocation('ok')).toBe('needs_landmark');
+    expect(await onboard.saveLocation('Motor park gate')).toBeNull();
+    expect(onboard.onboarding!.location).toMatchObject({
+      accuracyMetres: 6,
+      landmark: 'Motor park gate',
+    });
+
+    expect(
+      await onboard.saveKit({
+        qrStand: true,
+        shelfStrips: 9999,
+        doorSticker: true,
+        productsAdded: 20,
+      }),
+    ).toBe('kit_short');
+    expect(
+      await onboard.saveKit({
+        qrStand: true,
+        shelfStrips: 2,
+        doorSticker: true,
+        productsAdded: 20,
+      }),
+    ).toBeNull();
+    expect(onboard.onboarding!.testSale.status).toBe('received');
+    expect(await onboard.finish()).toBeNull();
+    expect(onboard.onboarding!.storeId).not.toBeNull();
+  });
+
+  it("waits on the bank's identity check and reports a phone refusing camera or location", async () => {
+    const { api } = await signedIn();
+    const onboard = new Onboard(
+      api,
+      phone({ takePhoto: async () => 'denied', locate: async () => 'denied' }),
+      newId,
+    );
+    expect(
+      await onboard.start({
+        shopName: 'Garba Provisions',
+        ownerName: 'Garba Isa',
+        ownerPhone: '0803 555 0000',
+        shopType: 'kiosk',
+      }),
+    ).toBeNull();
+    await onboard.refresh();
+    expect(onboard.onboarding!.ownerSetup.identity).toBe('failed');
+    expect(onboard.ownerReady).toBe(false);
+    expect(await onboard.takePhoto()).toBe('photo_denied');
+    expect(await onboard.locate()).toBe('location_denied');
+    expect(await onboard.finish()).toBe('owner_setup');
   });
 });

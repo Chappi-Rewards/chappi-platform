@@ -48,3 +48,8 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   separate from the merchant app, as the designs are a separate app with their own tabs.
 - Sign-in is by phone and SMS code, as the API offers; the design's staff number and PIN wait
   for Identity routes.
+- Photos (U02-2): POST /v1/photos takes a base64 JPEG in JSON, at most PHOTO_MAX_BYTES, and
+  returns a URL for the record. New params PHOTO_MAX_EDGE_PX (1280), PHOTO_JPEG_QUALITY_PERCENT
+  (70) and PHOTO_MAX_BYTES (600,000). Where photos are stored (Nobus object storage in Lagos) is
+  for the API build. New Expo SDK 58 packages: expo-image-picker, expo-image-manipulator,
+  expo-location.
