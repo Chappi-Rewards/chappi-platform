@@ -35,7 +35,7 @@ Chappi earns from day one, from every side of the network, and earns more with e
 | ARCON and FCCPC filing | Smaller brands | The regulator's fee plus ₦25,000 per filing | Phase 2 | Brand Hub |
 | Credit referral | Finance partner | 1% of credit disbursed | Phase 2 | Merchant sales history |
 | Supply margin | Merchant, through the stock price | 6% or more | Phase 3 | Supplied categories |
-| Chappi Stores | Shoppers, at the shelf | Store margin | After Gate 2 | Stores |
+| Chappi Stores | Shoppers, at the shelf | Store margin | Phase 3 | Stores |
 
 **The catalogue is the revenue base.** Every product added to the master catalogue opens five revenue lines at once: its brand pays to claim it, it becomes eligible for campaigns and verified buyer fees, it becomes inventory for promoted listings, its restock orders route to a partner distributor, and its sales feed the sell-out reports. Chappi tracks revenue per active catalogue product every month, and catalogue growth is run as a revenue target, not a content task.
 
@@ -43,7 +43,7 @@ Chappi earns from day one, from every side of the network, and earns more with e
 
 ## Unit economics
 
-Chappi makes money on three units: the merchant, the brand campaign and, where switched on, the supplied category. The figures below are the planning base. Each is replaced by measured pilot data at the Phase 1 gate; the structure does not change.
+Chappi makes money on three units: the merchant, the brand campaign and, where switched on, the supplied category. The figures below are the planning base. Each is replaced by measured pilot data at the end of Phase 1; the structure does not change.
 
 **Per merchant, per month**
 
@@ -64,7 +64,7 @@ Chappi makes money on three units: the merchant, the brand campaign and, where s
 
 The day 1 column is a new merchant in its first month: ₦600,000 of rewarded sales, 20 pickup orders at ₦6,000, ₦1.5 million collected through Chappi, ₦300,000 of bills and airtime, and ₦900,000 of restock routed to a partner distributor. The month 12 column is an established merchant: ₦2.1 million of rewarded sales including ₦600,000 of online orders, ₦2.5 million collected, ₦500,000 of bills and airtime, and ₦1.5 million of restock routed. The merchant pays about ₦50,500 of the month 12 revenue, 2.4% of its Chappi sales and inside the 2.5% cap; the distributor and the bills partner pay the rest.
 
-With 100 merchants and no brands, Chappi earns about ₦2.3 million in its first month and ₦1.45 million in contribution. At Gate 1, with 300 merchants, it earns about ₦6.8 million a month before any brand revenue. At 2,000 merchants in month 12, merchant-side revenue is about ₦141 million a month and contribution about ₦110 million. Brand revenue at that point (verified buyer fees, setup, catalogue claims and reports) is about ₦20 million a month, about 12% of the total. Brands add margin; they do not carry the business.
+With 100 merchants and no brands, Chappi earns about ₦2.3 million in its first month and ₦1.45 million in contribution. At 300 merchants, it earns about ₦6.8 million a month before any brand revenue. At 2,000 merchants in month 12, merchant-side revenue is about ₦141 million a month and contribution about ₦110 million. Brand revenue at that point (verified buyer fees, setup, catalogue claims and reports) is about ₦20 million a month, about 12% of the total. Brands add margin; they do not carry the business.
 
 **Per brand campaign.** A brand sets its rewards first and pays the verified buyer fee on top. On a ₦10 million, four-week points campaign on one product across 500 stores, each verified unit carries ₦80 of rewards: ₦55 in shopper points and a ₦25 merchant bonus. At 1.5 units per buyer per day, rewards come to ₦120 per verified buyer, and the ₦80 fee brings the all-in cost to ₦200. The budget funds 50,000 buyer-days (about 1,790 a day) and 75,000 units. Shoppers receive ₦4.13 million in points and merchants ₦1.88 million in bonuses, 60% of the spend. Chappi keeps ₦4 million in verified buyer fees, plus the ₦250,000 setup fee billed separately. Four campaigns of this size running at once meet the 7,000-a-day target. Chappi carries no stock and no credit on any of it.
 

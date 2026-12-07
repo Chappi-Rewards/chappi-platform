@@ -1,6 +1,8 @@
 # Handoff
 
 ## What changed
+- Rollout benchmarks removed from docs/spec, the build prompts and the designs, by the project
+  owner's decision; city launches stay unordered (DECISIONS.md).
 - U00-4p: the field agent's own day in the contract and mock, from the approved field app designs
   (Today, Visit, Onboard steps 1 to 4, Onboarding done).
 - Today: planned shops in time order, shops onboarded today and this month against the target, and
