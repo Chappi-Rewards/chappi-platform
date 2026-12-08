@@ -2764,6 +2764,71 @@
           "409": {"$ref": "#/components/responses/Conflict"}
         }
       }
+    },
+    "/v1/catalogue/products/{productId}/nearby": {
+      "get": {
+        "tags": ["Offers and stock"],
+        "operationId": "listNearbyOffers",
+        "summary": "In-stock, confirmed offers for a product near a point, nearest first, then cheapest; the store type plays no part in the rank",
+        "parameters": [
+          {"name": "productId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "number", "minimum": -90, "maximum": 90}
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "number", "minimum": -180, "maximum": 180}
+          },
+          {
+            "name": "radiusM",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "minimum": 100, "maximum": 50000},
+            "description": "Search radius in metres; NEARBY_DEFAULT_RADIUS_METRES when left out"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "minimum": 1, "maximum": 50}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NearbyOfferList"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"}
+        }
+      }
+    },
+    "/v1/stores/{storeId}/sync": {
+      "post": {
+        "tags": ["Offers and stock"],
+        "operationId": "syncStoreOffers",
+        "summary": "Apply a batch of offline offer and stock changes; changes to offers changed since the phone last saw them come back as conflicts. The same batch sent again gets the same answer and changes nothing",
+        "parameters": [
+          {"name": "storeId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SyncBatch"}}}},
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SyncResult"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
     }
   },
   "components": {
@@ -2887,7 +2952,8 @@
           "priceKobo": { "$ref": "#/components/schemas/Kobo" },
           "stock": { "type": "integer", "minimum": 0 },
           "lastConfirmedAt": { "$ref": "#/components/schemas/Timestamp" },
-          "hidden": { "type": "boolean", "description": "True once the offer goes unconfirmed past the limit" }
+          "hidden": { "type": "boolean", "description": "True once the offer goes unconfirmed past the limit" },
+          "version": { "type": "integer", "description": "Goes up with every change; an offline phone sends back the version it last saw" }
         }
       },
       "OfferPage": {
@@ -5049,6 +5115,68 @@
         "type": "object",
         "required": ["items"],
         "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/BrandClaim"}}}
+      },
+      "NearbyOffer": {
+        "type": "object",
+        "required": ["store", "priceKobo", "stock", "distanceM", "rank"],
+        "properties": {
+          "store": {"$ref": "#/components/schemas/Store"},
+          "priceKobo": {"$ref": "#/components/schemas/Kobo"},
+          "stock": {"type": "integer", "minimum": 0},
+          "distanceM": {"type": "integer", "minimum": 0},
+          "rank": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Equal distance to the metre and equal price give equal rank"
+          }
+        }
+      },
+      "NearbyOfferList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/NearbyOffer"}}}
+      },
+      "SyncChange": {
+        "type": "object",
+        "required": ["clientId", "productId", "knownVersion", "priceKobo", "stock"],
+        "properties": {
+          "clientId": {"$ref": "#/components/schemas/Id"},
+          "productId": {"$ref": "#/components/schemas/Id"},
+          "knownVersion": {
+            "type": ["integer", "null"],
+            "description": "The offer version the phone last saw; null for a product the shop did not stock"
+          },
+          "priceKobo": {"$ref": "#/components/schemas/Kobo", "minimum": 1},
+          "stock": {"type": "integer", "minimum": 0},
+          "lowStockThreshold": {"type": "integer", "minimum": 0}
+        }
+      },
+      "SyncBatch": {
+        "type": "object",
+        "required": ["clientBatchId", "changes"],
+        "properties": {
+          "clientBatchId": {"$ref": "#/components/schemas/Id"},
+          "changes": {"type": "array", "maxItems": 500, "items": {"$ref": "#/components/schemas/SyncChange"}}
+        }
+      },
+      "SyncConflict": {
+        "type": "object",
+        "required": ["clientId", "productId", "reason", "current"],
+        "properties": {
+          "clientId": {"$ref": "#/components/schemas/Id"},
+          "productId": {"$ref": "#/components/schemas/Id"},
+          "reason": {"type": "string", "enum": ["changed_since", "no_product"]},
+          "current": {"oneOf": [{"$ref": "#/components/schemas/Offer"}, {"type": "null"}]}
+        }
+      },
+      "SyncResult": {
+        "type": "object",
+        "required": ["clientBatchId", "applied", "conflicts"],
+        "properties": {
+          "clientBatchId": {"$ref": "#/components/schemas/Id"},
+          "applied": {"type": "array", "items": {"$ref": "#/components/schemas/Id"}},
+          "conflicts": {"type": "array", "items": {"$ref": "#/components/schemas/SyncConflict"}}
+        }
       }
     }
   }

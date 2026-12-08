@@ -1,5 +1,9 @@
 import { noteVerifiedSale } from './fieldwork.js';
 import {
+  NEARBY_DEFAULT_RADIUS_METRES,
+  NEARBY_MAX_RADIUS_METRES,
+  NEARBY_MIN_RADIUS_METRES,
+  OFFER_CONFIRMATION_EXPIRY_DAYS,
   POINT_VALUE_KOBO,
   SALE_QR_EXPIRY_MINUTES,
   TRANSACTION_PIN_LOCK_MINUTES,
@@ -18,6 +22,23 @@ import {
 } from './reply.js';
 
 const MINUTE_MS = 60_000;
+const DAY_MS = 86_400_000;
+
+// Answers already given to offline sync batches, per mock state, so a resent batch gets the same.
+const syncAnswers = new WeakMap<object, Map<string, S['SyncResult']>>();
+
+function metresBetween(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number },
+): number {
+  const rad = Math.PI / 180;
+  const h =
+    Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +
+    Math.cos(a.lat * rad) *
+      Math.cos(b.lat * rad) *
+      Math.sin(((b.lng - a.lng) * rad) / 2) ** 2;
+  return 2 * 6_371_008.8 * Math.asin(Math.sqrt(h));
+}
 
 function merchantStore(ctx: Context, storeId: string): Reply | null {
   if (ctx.user !== 'merchant')
@@ -139,7 +160,140 @@ export const salesHandlers: Record<string, Handler> = {
     offer.stock = stock!;
     offer.lastConfirmedAt = ctx.now.toISOString();
     offer.hidden = false;
+    offer.version = (offer.version ?? 0) + 1;
     return ok(offer);
+  },
+
+  // Nearest first, then cheapest; equal distance and price rank equally whatever the store type.
+  listNearbyOffers: ({ state, params, query, now }) => {
+    const lat = Number(query.get('lat'));
+    const lng = Number(query.get('lng'));
+    if (
+      query.get('lat') === null ||
+      query.get('lng') === null ||
+      !(Math.abs(lat) <= 90 && Math.abs(lng) <= 180)
+    )
+      return error(400, 'invalid_location', 'Give lat and lng');
+    const radius = Number(
+      query.get('radiusM') ?? String(NEARBY_DEFAULT_RADIUS_METRES),
+    );
+    if (
+      !(
+        radius >= NEARBY_MIN_RADIUS_METRES && radius <= NEARBY_MAX_RADIUS_METRES
+      )
+    )
+      return error(400, 'invalid_radius', 'The radius is out of range');
+    const limit = Math.min(50, Math.max(1, Number(query.get('limit') ?? 20)));
+    const fresh = OFFER_CONFIRMATION_EXPIRY_DAYS * DAY_MS;
+    const found = state.offers
+      .filter(
+        (o) =>
+          o.product.id === params.productId &&
+          o.stock > 0 &&
+          now.getTime() - Date.parse(o.lastConfirmedAt) <= fresh,
+      )
+      .flatMap((o) => {
+        const store = state.stores.find((s) => s.id === o.storeId);
+        if (!store) return [];
+        const distanceM = Math.round(
+          metresBetween({ lat, lng }, store.location),
+        );
+        return distanceM <= radius
+          ? [{ store, priceKobo: o.priceKobo, stock: o.stock, distanceM }]
+          : [];
+      })
+      .sort((a, b) => a.distanceM - b.distanceM || a.priceKobo - b.priceKobo);
+    let rank = 0;
+    const items = found.map((n, i) => {
+      const prev = found[i - 1];
+      if (
+        !prev ||
+        prev.distanceM !== n.distanceM ||
+        prev.priceKobo !== n.priceKobo
+      )
+        rank += 1;
+      return { ...n, rank };
+    });
+    return ok({ items: items.slice(0, limit) });
+  },
+
+  syncStoreOffers: (ctx) => {
+    const { storeId } = ctx.params;
+    const refused = merchantStore(ctx, storeId);
+    if (refused) return refused;
+    const batch = (ctx.body ?? {}) as Partial<S['SyncBatch']>;
+    if (
+      typeof batch.clientBatchId !== 'string' ||
+      !Array.isArray(batch.changes) ||
+      batch.changes.some(
+        (c) =>
+          typeof c?.clientId !== 'string' ||
+          !Number.isInteger(c.priceKobo) ||
+          c.priceKobo < 1 ||
+          !Number.isInteger(c.stock) ||
+          c.stock < 0,
+      )
+    )
+      return error(
+        400,
+        'invalid_batch',
+        'A batch has a clientBatchId and changes',
+      );
+    const answers = syncAnswers.get(ctx.state) ?? new Map();
+    syncAnswers.set(ctx.state, answers);
+    const key = `${storeId}/${batch.clientBatchId}`;
+    const earlier = answers.get(key);
+    if (earlier) return ok(earlier);
+    const result: S['SyncResult'] = {
+      clientBatchId: batch.clientBatchId,
+      applied: [],
+      conflicts: [],
+    };
+    for (const change of batch.changes) {
+      const product = ctx.state.products.find((p) => p.id === change.productId);
+      let offer = ctx.state.offers.find(
+        (o) => o.storeId === storeId && o.product.id === change.productId,
+      );
+      const seen = offer ? (offer.version ?? 1) : null;
+      if (seen !== change.knownVersion) {
+        result.conflicts.push({
+          clientId: change.clientId,
+          productId: change.productId,
+          reason: 'changed_since',
+          current: offer ?? null,
+        });
+        continue;
+      }
+      if (!product) {
+        result.conflicts.push({
+          clientId: change.clientId,
+          productId: change.productId,
+          reason: 'no_product',
+          current: null,
+        });
+        continue;
+      }
+      if (!offer) {
+        offer = {
+          storeId,
+          product,
+          priceKobo: 0,
+          stock: 0,
+          lastConfirmedAt: '',
+          hidden: false,
+          version: 0,
+        };
+        ctx.state.offers.push(offer);
+      }
+      offer.priceKobo = change.priceKobo;
+      offer.stock = change.stock;
+      offer.lastConfirmedAt = ctx.now.toISOString();
+      offer.hidden = false;
+      offer.version = (offer.version ?? 1) + 1;
+      result.applied.push(change.clientId);
+    }
+    answers.set(key, result);
+    return ok(result);
   },
 
   createSale: (ctx) => {

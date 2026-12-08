@@ -301,6 +301,11 @@ select test_helpers.expect_error(
   $$update offers.stores set status = 'active' where name = 'Mama Tee Provisions'$$,
   '23514', 'offers: a trading store has a city and an area');
 
+select test_helpers.expect_error(
+  $$insert into offers.sync_batches (store_id, client_batch_id, changes)
+    select id, '00000000-0000-7000-8000-0000000000d1', 0 from offers.stores limit 1$$,
+  '23514', 'offers: a sync batch keeps its answer');
+
 -- ------------------------------------------------------------- grants
 do $$ begin
   set local role svc_catalogue;

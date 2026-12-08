@@ -2,7 +2,11 @@ import { HttpException } from '@nestjs/common';
 import type { Pool, PoolClient } from 'pg';
 import {
   MISSED_ORDER_CONFIRMATIONS_BEFORE_HIDE,
+  NEARBY_DEFAULT_RADIUS_METRES,
+  NEARBY_MAX_RADIUS_METRES,
+  NEARBY_MIN_RADIUS_METRES,
   OFFER_CONFIRMATION_EXPIRY_DAYS,
+  SYNC_BATCH_MAX_CHANGES,
 } from '../../../../../packages/config/params.js';
 import { publishEvent } from '../../events.js';
 import type { Caller } from '../../gateway.js';
@@ -28,6 +32,28 @@ export interface Offer {
   stock: number;
   lastConfirmedAt: string;
   hidden: boolean;
+  // Goes up with every change; an offline phone sends back the version it last saw.
+  version: number;
+}
+
+export interface NearbyOffer {
+  store: Store;
+  priceKobo: number;
+  stock: number;
+  distanceM: number;
+  // Equal distance (to the metre) and equal price give equal rank, whatever the store type.
+  rank: number;
+}
+
+export interface SyncResult {
+  clientBatchId: string;
+  applied: string[];
+  conflicts: {
+    clientId: string;
+    productId: string;
+    reason: string;
+    current: Offer | null;
+  }[];
 }
 
 export interface NewStore {
@@ -46,16 +72,42 @@ export interface OffersDependencies {
   pool: Pool;
   products: Pick<CatalogueService, 'sellable' | 'view'>;
   // The caller's role at a store (Identity).
-  roleAt: (db: Pool | PoolClient, caller: Caller, storeId: string) => Promise<StoreRole | null>;
+  roleAt: (
+    db: Pool | PoolClient,
+    caller: Caller,
+    storeId: string,
+  ) => Promise<StoreRole | null>;
 }
 
 type Db = Pool | PoolClient;
-const failure = (status: number, error: string, message: string) => new HttpException({ error, message }, status);
+const failure = (status: number, error: string, message: string) =>
+  new HttpException({ error, message }, status);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const SHOP_TYPES = new Set(['provisions', 'pharmacy', 'bukka', 'beauty', 'other']);
+const SHOP_TYPES = new Set([
+  'provisions',
+  'pharmacy',
+  'bukka',
+  'beauty',
+  'other',
+]);
 const CITIES = new Set(['abuja', 'kaduna', 'kano']);
 // Who may change a shop's prices and stock (players.md: cashiers do not, unless granted).
 const PRICE_SETTERS = new Set<StoreRole>(['owner', 'store_manager']);
+
+function validOffer(
+  price: unknown,
+  stock: unknown,
+  threshold: unknown,
+): boolean {
+  return (
+    Number.isSafeInteger(price) &&
+    (price as number) >= 1 &&
+    Number.isSafeInteger(stock) &&
+    (stock as number) >= 0 &&
+    (threshold === undefined ||
+      (Number.isSafeInteger(threshold) && (threshold as number) >= 0))
+  );
+}
 
 const STORE_COLUMNS = `id, name, store_type, city, area_name, coalesce(landmark, '') AS landmark,
   extensions.st_y(location::extensions.geometry) AS lat, extensions.st_x(location::extensions.geometry) AS lng,
@@ -97,10 +149,11 @@ interface OfferRow {
   hidden_reason: string | null;
   last_confirmed_at: Date;
   stale: boolean;
+  version: string;
 }
 
 const OFFER_COLUMNS = `id, store_id, product_id, price_kobo, stock_qty, low_stock_threshold, listed, hidden_reason,
-  last_confirmed_at, last_confirmed_at < now() - make_interval(days => ${OFFER_CONFIRMATION_EXPIRY_DAYS}) AS stale`;
+  version, last_confirmed_at, last_confirmed_at < now() - make_interval(days => ${OFFER_CONFIRMATION_EXPIRY_DAYS}) AS stale`;
 
 // Layer 2 of the model: each store's own price and stock for catalogue products (model rule 2).
 // Stock only changes through movements with a reason; the database applies them.
@@ -108,29 +161,52 @@ export class OffersService {
   constructor(private readonly deps: OffersDependencies) {}
 
   async createStore(client: PoolClient, input: NewStore): Promise<Store> {
-    if (!SHOP_TYPES.has(input.shopType)) throw new Error(`${input.shopType} is not a shop type`);
-    if (!CITIES.has(input.city)) throw new Error(`${input.city} is not a Chappi city`);
-    if (!input.area.trim() || !input.name.trim()) throw new Error('A store needs a name and an area');
-    if (!(Math.abs(input.lat) <= 90 && Math.abs(input.lng) <= 180)) throw new Error('A store needs a real location');
+    if (!SHOP_TYPES.has(input.shopType))
+      throw new Error(`${input.shopType} is not a shop type`);
+    if (!CITIES.has(input.city))
+      throw new Error(`${input.city} is not a Chappi city`);
+    if (!input.area.trim() || !input.name.trim())
+      throw new Error('A store needs a name and an area');
+    if (!(Math.abs(input.lat) <= 90 && Math.abs(input.lng) <= 180))
+      throw new Error('A store needs a real location');
     const made = await client.query<StoreRow>(
       `INSERT INTO offers.stores (owner_user_id, name, store_type, shop_type, city, area_name, landmark, location, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7,
                extensions.st_setsrid(extensions.st_makepoint($9, $8), 4326)::extensions.geography, 'active')
        RETURNING ${STORE_COLUMNS}`,
-      [input.ownerUserId, input.name.trim(), input.storeType, input.shopType, input.city, input.area.trim(),
-        input.landmark?.trim() || null, input.lat, input.lng],
+      [
+        input.ownerUserId,
+        input.name.trim(),
+        input.storeType,
+        input.shopType,
+        input.city,
+        input.area.trim(),
+        input.landmark?.trim() || null,
+        input.lat,
+        input.lng,
+      ],
     );
     const store = toStore(made.rows[0]);
     await publishEvent(client, {
-      schema: 'offers', aggregateType: 'store', aggregateId: store.id, eventType: 'store.created',
-      payload: { storeId: store.id, ownerUserId: input.ownerUserId, city: store.city },
+      schema: 'offers',
+      aggregateType: 'store',
+      aggregateId: store.id,
+      eventType: 'store.created',
+      payload: {
+        storeId: store.id,
+        ownerUserId: input.ownerUserId,
+        city: store.city,
+      },
     });
     return store;
   }
 
   async store(db: Db, storeId: string): Promise<Store> {
     if (!UUID.test(storeId)) throw failure(404, 'not_found', 'No such store');
-    const found = await db.query<StoreRow>(`SELECT ${STORE_COLUMNS} FROM offers.stores WHERE id = $1 AND status <> 'closed'`, [storeId]);
+    const found = await db.query<StoreRow>(
+      `SELECT ${STORE_COLUMNS} FROM offers.stores WHERE id = $1 AND status <> 'closed'`,
+      [storeId],
+    );
     if (!found.rows[0]) throw failure(404, 'not_found', 'No such store');
     return toStore(found.rows[0]);
   }
@@ -141,7 +217,10 @@ export class OffersService {
 
   // Store names for other modules (the catalogue review queue).
   async nameOf(storeId: string): Promise<string | null> {
-    const found = await this.deps.pool.query<{ name: string }>('SELECT name FROM offers.stores WHERE id = $1', [storeId]);
+    const found = await this.deps.pool.query<{ name: string }>(
+      'SELECT name FROM offers.stores WHERE id = $1',
+      [storeId],
+    );
     return found.rows[0]?.name ?? null;
   }
 
@@ -153,10 +232,19 @@ export class OffersService {
       stock: row.stock_qty,
       lastConfirmedAt: row.last_confirmed_at.toISOString(),
       hidden: !row.listed || row.stale,
+      version: Number(row.version),
     };
   }
 
-  async list(storeId: string, query: { q?: string; includeHidden?: boolean; cursor?: string; limit?: number }) {
+  async list(
+    storeId: string,
+    query: {
+      q?: string;
+      includeHidden?: boolean;
+      cursor?: string;
+      limit?: number;
+    },
+  ) {
     await this.store(this.deps.pool, storeId);
     const limit = Math.min(100, Math.max(1, query.limit ?? 50));
     const start = Math.max(0, Number(query.cursor ?? '0') || 0);
@@ -169,46 +257,89 @@ export class OffersService {
     for (const row of rows.rows) {
       const offer = await this.view(this.deps.pool, row);
       if (offer.hidden && !query.includeHidden) continue;
-      if (words && !`${offer.product.brand} ${offer.product.name}`.toLowerCase().includes(words)) continue;
+      if (
+        words &&
+        !`${offer.product.brand} ${offer.product.name}`
+          .toLowerCase()
+          .includes(words)
+      )
+        continue;
       items.push(offer);
     }
     const page = items.slice(start, start + limit);
-    return { items: page, nextCursor: start + limit < items.length ? String(start + limit) : null };
+    return {
+      items: page,
+      nextCursor: start + limit < items.length ? String(start + limit) : null,
+    };
   }
 
   // Sets a shop's price and stock for a product, adding it if new, and confirms the offer.
   // Stock moves by a counted movement; a fall to the low-stock threshold raises stock.low.
-  async setOffer(client: PoolClient, caller: Caller, storeId: string, productId: string, body: Record<string, unknown>): Promise<Offer> {
+  async setOffer(
+    client: PoolClient,
+    caller: Caller,
+    storeId: string,
+    productId: string,
+    body: Record<string, unknown>,
+  ): Promise<Offer> {
     await this.store(client, storeId);
     const role = await this.deps.roleAt(client, caller, storeId);
-    if (!role) throw failure(403, 'not_your_store', 'You do not work at this shop');
-    if (!PRICE_SETTERS.has(role)) throw failure(403, 'not_allowed', 'Only the owner or a store manager sets prices');
+    if (!role)
+      throw failure(403, 'not_your_store', 'You do not work at this shop');
+    if (!PRICE_SETTERS.has(role))
+      throw failure(
+        403,
+        'not_allowed',
+        'Only the owner or a store manager sets prices',
+      );
     const { priceKobo, stock, lowStockThreshold } = body;
-    if (
-      !Number.isSafeInteger(priceKobo) || (priceKobo as number) < 1 ||
-      !Number.isSafeInteger(stock) || (stock as number) < 0 ||
-      (lowStockThreshold !== undefined && (!Number.isSafeInteger(lowStockThreshold) || (lowStockThreshold as number) < 0))
-    ) {
-      throw failure(400, 'invalid_offer', 'Give a price above zero and a stock of 0 or more, in whole kobo and units');
+    if (!validOffer(priceKobo, stock, lowStockThreshold)) {
+      throw failure(
+        400,
+        'invalid_offer',
+        'Give a price above zero and a stock of 0 or more, in whole kobo and units',
+      );
     }
     const product = await this.deps.products.sellable(client, productId);
     if (!product) throw failure(404, 'not_found', 'No such catalogue product');
+    return this.apply(
+      client,
+      storeId,
+      productId,
+      priceKobo as number,
+      stock as number,
+      lowStockThreshold as number | undefined,
+      null,
+    );
+  }
+
+  // Writes one offer change: price, stock by a counted movement (keyed by the phone's change ID
+  // when offline), threshold, and confirmation.
+  private async apply(
+    client: PoolClient,
+    storeId: string,
+    productId: string,
+    priceKobo: number,
+    stock: number,
+    lowStockThreshold: number | undefined,
+    clientId: string | null,
+  ): Promise<Offer> {
     await client.query(
       `INSERT INTO offers.offers (store_id, product_id, price_kobo, stock_qty, low_stock_threshold)
        VALUES ($1, $2, $3, 0, $4) ON CONFLICT (store_id, product_id) DO NOTHING`,
       [storeId, productId, priceKobo, lowStockThreshold ?? 0],
     );
     const before = (
-      await client.query<OfferRow>(`SELECT ${OFFER_COLUMNS} FROM offers.offers WHERE store_id = $1 AND product_id = $2 FOR UPDATE`, [
-        storeId,
-        productId,
-      ])
+      await client.query<OfferRow>(
+        `SELECT ${OFFER_COLUMNS} FROM offers.offers WHERE store_id = $1 AND product_id = $2 FOR UPDATE`,
+        [storeId, productId],
+      )
     ).rows[0];
-    const delta = (stock as number) - before.stock_qty;
+    const delta = stock - before.stock_qty;
     if (delta !== 0) {
       await client.query(
-        `INSERT INTO offers.stock_movements (offer_id, delta, reason, occurred_at) VALUES ($1, $2, 'count', now())`,
-        [before.id, delta],
+        `INSERT INTO offers.stock_movements (offer_id, delta, reason, client_id, occurred_at) VALUES ($1, $2, 'count', $3, now())`,
+        [before.id, delta, clientId],
       );
     }
     // A confirmation brings back an offer hidden as stale; a store-level hide stays.
@@ -223,19 +354,225 @@ export class OffersService {
       )
     ).rows[0];
     await publishEvent(client, {
-      schema: 'offers', aggregateType: 'offer', aggregateId: after.id, eventType: 'offer.changed',
-      payload: { offerId: after.id, storeId, productId, priceKobo, stock: after.stock_qty },
+      schema: 'offers',
+      aggregateType: 'offer',
+      aggregateId: after.id,
+      eventType: 'offer.changed',
+      payload: {
+        offerId: after.id,
+        storeId,
+        productId,
+        priceKobo,
+        stock: after.stock_qty,
+      },
     });
     await this.lowStock(client, before, after);
     return this.view(client, after);
   }
 
-  private async lowStock(client: PoolClient, before: OfferRow, after: OfferRow): Promise<void> {
+  // In-stock, confirmed offers for a product near a point, nearest first, then cheapest. The
+  // store type plays no part (rule 9).
+  async nearby(
+    productId: string,
+    at: { lat: unknown; lng: unknown; radiusM?: unknown; limit?: number },
+  ): Promise<{ items: NearbyOffer[] }> {
+    const lat = Number(at.lat);
+    const lng = Number(at.lng);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      Math.abs(lat) > 90 ||
+      Math.abs(lng) > 180
+    ) {
+      throw failure(400, 'invalid_location', 'Give lat and lng');
+    }
+    const radius =
+      at.radiusM === undefined
+        ? NEARBY_DEFAULT_RADIUS_METRES
+        : Number(at.radiusM);
+    if (
+      !Number.isFinite(radius) ||
+      radius < NEARBY_MIN_RADIUS_METRES ||
+      radius > NEARBY_MAX_RADIUS_METRES
+    ) {
+      throw failure(
+        400,
+        'invalid_radius',
+        `The radius is ${NEARBY_MIN_RADIUS_METRES} to ${NEARBY_MAX_RADIUS_METRES} metres`,
+      );
+    }
+    if (!UUID.test(productId)) return { items: [] };
+    const limit = Math.min(50, Math.max(1, at.limit ?? 20));
+    const rows = await this.deps.pool.query<
+      StoreRow & {
+        price_kobo: string;
+        stock_qty: number;
+        distance: number;
+        rank: string;
+      }
+    >(
+      `WITH here AS (SELECT extensions.st_setsrid(extensions.st_makepoint($3, $2), 4326)::extensions.geography AS g),
+       found AS (
+         SELECT s.id, s.name, s.store_type, s.city, s.area_name, coalesce(s.landmark, '') AS landmark,
+                extensions.st_y(s.location::extensions.geometry) AS lat, extensions.st_x(s.location::extensions.geometry) AS lng,
+                s.points_rate_bps, s.plan, o.price_kobo, o.stock_qty,
+                extensions.st_distance(s.location, here.g) AS distance
+         FROM offers.offers o JOIN offers.stores s ON s.id = o.store_id, here
+         WHERE o.product_id = $1 AND o.listed AND o.stock_qty > 0
+           AND o.last_confirmed_at > now() - make_interval(days => $5)
+           AND s.status = 'active' AND extensions.st_dwithin(s.location, here.g, $4))
+       SELECT *, dense_rank() OVER (ORDER BY round(distance), price_kobo) AS rank
+       FROM found ORDER BY round(distance), price_kobo, id LIMIT $6`,
+      [productId, lat, lng, radius, OFFER_CONFIRMATION_EXPIRY_DAYS, limit],
+    );
+    return {
+      items: rows.rows.map((row) => ({
+        store: toStore(row),
+        priceKobo: Number(row.price_kobo),
+        stock: row.stock_qty,
+        distanceM: Math.round(Number(row.distance)),
+        rank: Number(row.rank),
+      })),
+    };
+  }
+
+  // Offline changes from a phone. Each names the offer version the phone last saw; a change to an
+  // offer changed since is returned as a conflict with the offer as it is now. The same batch
+  // sent again gets its first answer and changes nothing.
+  async sync(
+    client: PoolClient,
+    caller: Caller,
+    storeId: string,
+    body: Record<string, unknown>,
+  ): Promise<SyncResult> {
+    await this.store(client, storeId);
+    const role = await this.deps.roleAt(client, caller, storeId);
+    if (!role)
+      throw failure(403, 'not_your_store', 'You do not work at this shop');
+    if (!PRICE_SETTERS.has(role))
+      throw failure(
+        403,
+        'not_allowed',
+        'Only the owner or a store manager sets prices',
+      );
+    const { clientBatchId, changes } = body;
+    if (
+      typeof clientBatchId !== 'string' ||
+      !UUID.test(clientBatchId) ||
+      !Array.isArray(changes) ||
+      changes.length > SYNC_BATCH_MAX_CHANGES
+    ) {
+      throw failure(
+        400,
+        'invalid_batch',
+        `A batch has a clientBatchId and up to ${SYNC_BATCH_MAX_CHANGES} changes`,
+      );
+    }
+    for (const change of changes as Record<string, unknown>[]) {
+      if (
+        typeof change?.clientId !== 'string' ||
+        !UUID.test(change.clientId) ||
+        typeof change.productId !== 'string' ||
+        !(
+          change.knownVersion === null ||
+          Number.isSafeInteger(change.knownVersion)
+        ) ||
+        !validOffer(change.priceKobo, change.stock, change.lowStockThreshold)
+      ) {
+        throw failure(
+          400,
+          'invalid_batch',
+          'Each change has a clientId, productId, knownVersion, priceKobo and stock',
+        );
+      }
+    }
+    const earlier = await client.query<{ result: SyncResult }>(
+      'SELECT result FROM offers.sync_batches WHERE client_batch_id = $1 AND store_id = $2',
+      [clientBatchId, storeId],
+    );
+    if (earlier.rows[0]) return earlier.rows[0].result;
+    const result: SyncResult = { clientBatchId, applied: [], conflicts: [] };
+    for (const change of changes as {
+      clientId: string;
+      productId: string;
+      knownVersion: number | null;
+      priceKobo: number;
+      stock: number;
+      lowStockThreshold?: number;
+    }[]) {
+      const current = await client.query<OfferRow>(
+        `SELECT ${OFFER_COLUMNS} FROM offers.offers WHERE store_id = $1 AND product_id = $2 FOR UPDATE`,
+        [storeId, change.productId],
+      );
+      const row = current.rows[0];
+      const seen = row ? Number(row.version) : null;
+      if (seen !== change.knownVersion) {
+        result.conflicts.push({
+          clientId: change.clientId,
+          productId: change.productId,
+          reason: 'changed_since',
+          current: row ? await this.view(client, row) : null,
+        });
+        continue;
+      }
+      if (!(await this.deps.products.sellable(client, change.productId))) {
+        result.conflicts.push({
+          clientId: change.clientId,
+          productId: change.productId,
+          reason: 'no_product',
+          current: null,
+        });
+        continue;
+      }
+      await this.apply(
+        client,
+        storeId,
+        change.productId,
+        change.priceKobo,
+        change.stock,
+        change.lowStockThreshold,
+        change.clientId,
+      );
+      result.applied.push(change.clientId);
+    }
+    await client.query(
+      `INSERT INTO offers.sync_batches (store_id, client_batch_id, changes, conflicts, sent_by, device_id, result)
+       VALUES ($1, $2, $3, $4, $5, NULL, $6)`,
+      [
+        storeId,
+        clientBatchId,
+        changes.length,
+        result.conflicts.length,
+        caller.id,
+        JSON.stringify(result),
+      ],
+    );
+    return result;
+  }
+
+  private async lowStock(
+    client: PoolClient,
+    before: OfferRow,
+    after: OfferRow,
+  ): Promise<void> {
     const threshold = after.low_stock_threshold;
-    if (threshold > 0 && after.stock_qty <= threshold && before.stock_qty > threshold) {
+    if (
+      threshold > 0 &&
+      after.stock_qty <= threshold &&
+      before.stock_qty > threshold
+    ) {
       await publishEvent(client, {
-        schema: 'offers', aggregateType: 'offer', aggregateId: after.id, eventType: 'stock.low',
-        payload: { offerId: after.id, storeId: after.store_id, productId: after.product_id, stock: after.stock_qty, threshold },
+        schema: 'offers',
+        aggregateType: 'offer',
+        aggregateId: after.id,
+        eventType: 'stock.low',
+        payload: {
+          offerId: after.id,
+          storeId: after.store_id,
+          productId: after.product_id,
+          stock: after.stock_qty,
+          threshold,
+        },
       });
     }
   }
@@ -249,7 +586,10 @@ export class OffersService {
     );
     for (const row of hidden.rows) {
       await publishEvent(client, {
-        schema: 'offers', aggregateType: 'offer', aggregateId: row.id, eventType: 'offer.hidden',
+        schema: 'offers',
+        aggregateType: 'offer',
+        aggregateId: row.id,
+        eventType: 'offer.hidden',
         payload: { offerId: row.id, storeId: row.store_id, reason: 'stale' },
       });
     }
@@ -258,7 +598,10 @@ export class OffersService {
 
   // Orders (T19) count each order a store fails to confirm in time; at the limit the store's
   // offers are hidden until ops or the store clears the count.
-  async recordMissedConfirmation(client: PoolClient, storeId: string): Promise<{ missed: number; hidden: boolean }> {
+  async recordMissedConfirmation(
+    client: PoolClient,
+    storeId: string,
+  ): Promise<{ missed: number; hidden: boolean }> {
     const counted = await client.query<{ missed: number }>(
       `UPDATE offers.stores SET missed_confirmations = missed_confirmations + 1 WHERE id = $1 RETURNING missed_confirmations AS missed`,
       [storeId],
@@ -274,7 +617,10 @@ export class OffersService {
       );
       for (const row of offers.rows) {
         await publishEvent(client, {
-          schema: 'offers', aggregateType: 'offer', aggregateId: row.id, eventType: 'offer.hidden',
+          schema: 'offers',
+          aggregateType: 'offer',
+          aggregateId: row.id,
+          eventType: 'offer.hidden',
           payload: { offerId: row.id, storeId, reason: 'missed_confirmations' },
         });
       }
@@ -282,8 +628,14 @@ export class OffersService {
     return { missed, hidden };
   }
 
-  async clearMissedConfirmations(client: PoolClient, storeId: string): Promise<void> {
-    await client.query('UPDATE offers.stores SET missed_confirmations = 0 WHERE id = $1', [storeId]);
+  async clearMissedConfirmations(
+    client: PoolClient,
+    storeId: string,
+  ): Promise<void> {
+    await client.query(
+      'UPDATE offers.stores SET missed_confirmations = 0 WHERE id = $1',
+      [storeId],
+    );
     await client.query(
       `UPDATE offers.offers SET listed = true, hidden_reason = NULL WHERE store_id = $1 AND hidden_reason = 'missed_confirmations'`,
       [storeId],
@@ -292,13 +644,21 @@ export class OffersService {
 
   // A catalogue merge: offers move to the product kept. A store that sold both keeps one offer,
   // with both stocks; the old offer empties and is hidden.
-  async moveProduct(client: PoolClient, fromId: string, intoId: string): Promise<void> {
+  async moveProduct(
+    client: PoolClient,
+    fromId: string,
+    intoId: string,
+  ): Promise<void> {
     await client.query(
       `UPDATE offers.offers o SET product_id = $2
        WHERE product_id = $1 AND NOT EXISTS (SELECT 1 FROM offers.offers k WHERE k.store_id = o.store_id AND k.product_id = $2)`,
       [fromId, intoId],
     );
-    const both = await client.query<{ old_id: string; kept_id: string; stock: number }>(
+    const both = await client.query<{
+      old_id: string;
+      kept_id: string;
+      stock: number;
+    }>(
       `SELECT o.id AS old_id, k.id AS kept_id, o.stock_qty AS stock FROM offers.offers o
        JOIN offers.offers k ON k.store_id = o.store_id AND k.product_id = $2
        WHERE o.product_id = $1 FOR UPDATE OF o, k`,
@@ -311,7 +671,10 @@ export class OffersService {
           [row.old_id, -row.stock, row.kept_id, row.stock],
         );
       }
-      await client.query(`UPDATE offers.offers SET listed = false, hidden_reason = 'merchant' WHERE id = $1`, [row.old_id]);
+      await client.query(
+        `UPDATE offers.offers SET listed = false, hidden_reason = 'merchant' WHERE id = $1`,
+        [row.old_id],
+      );
     }
   }
 }

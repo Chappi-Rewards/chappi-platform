@@ -2,7 +2,7 @@
 
 Layer 2 of the model: each store's own price and stock for catalogue products (model rule 2:
 merchants own price and stock). T06-1 builds stores, offers, stock movements, hiding and low
-stock; the nearby query and offline sync follow in T06-2.
+stock; T06-2 adds the nearby query and offline sync.
 
 ## Public interface (`index.ts`)
 
@@ -17,6 +17,11 @@ stock; the nearby query and offline sync follow in T06-2.
 - `service.recordMissedConfirmation(client, storeId)` and `clearMissedConfirmations`: Orders
   (T19) counts missed order confirmations; at `MISSED_ORDER_CONFIRMATIONS_BEFORE_HIDE` the
   store's offers are hidden until cleared.
+- `service.nearby(productId, { lat, lng, radiusM?, limit? })`: in-stock, confirmed offers near a
+  point, nearest first, then cheapest. Equal distance to the metre and equal price give equal
+  rank; the store type plays no part.
+- `service.sync(client, caller, storeId, batch)`: applies offline changes whose known version
+  still matches and returns the rest as conflicts with the offer as it is now.
 - The subscriber `offers.catalogue` moves offers to the product kept when products merge.
 
 ## Routes
@@ -26,10 +31,14 @@ stock; the nearby query and offline sync follow in T06-2.
 | GET /v1/stores/{id} | signed in | The store. |
 | GET /v1/stores/{id}/offers | signed in | Offers, newest confirmation first; hidden ones only with `includeHidden=true`. |
 | PUT /v1/stores/{id}/offers/{productId} | the owner or a store manager | Price, stock (by a counted movement) and an optional low-stock threshold; confirms the offer. |
+| POST /v1/stores/{id}/sync | the owner or a store manager | A batch of offline changes, each with a client ID and the offer version last seen. The same batch sent again gets its first answer and changes nothing. |
+| GET /v1/catalogue/products/{id}/nearby | signed in | Nearby offers within `radiusM` (default `NEARBY_DEFAULT_RADIUS_METRES`). |
 
 ## Events
 
 `store.created`, `offer.changed`, `offer.hidden` (stale or missed confirmations), `stock.low`
 when stock falls to the offer's threshold.
+
+Offers carry a `version` that goes up with every change.
 
 Ranking, fees and campaigns never read `store_type` to favour a Chappi Store (rule 9).

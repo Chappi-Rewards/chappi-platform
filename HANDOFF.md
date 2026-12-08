@@ -1,22 +1,25 @@
 # Handoff
 
 ## What changed
-- T06-1: the Offers and stock module. Stores (owner, independent or Chappi Store, shop type,
-  city and area, landmark, PostGIS location); offers set by the owner or a store manager, with
-  stock moved only by counted movements; offers unconfirmed for 7 days hidden; a store's
-  offers hidden after 3 missed order confirmations until cleared; stock.low at a per-offer
-  threshold; offers moved to the kept product when catalogue products merge.
-- Store names now fill the catalogue review queue.
-- Migration 0024 (store city and area) with a database check; the contract's offer input gains
-  an optional lowStockThreshold.
+- T06-2: the nearby query and offline sync in the Offers and stock module.
+- GET /v1/catalogue/products/{id}/nearby: in-stock, confirmed offers within a radius, nearest
+  first, then cheapest; equal distance and price rank equally whatever the store type.
+- POST /v1/stores/{id}/sync: applies changes whose known version matches, returns the rest as
+  conflicts with the current offer; a resent batch returns its first answer and changes nothing.
+- Offers now carry a version. Migration 0025 keeps each batch's answer, with a database check.
+- Params: nearby default, minimum and maximum radius; sync batch size. Contract and mocks updated.
+
+## Acceptance
+- 2,000 stores and 400,000 offers: under 300 ms in the test (about 10 ms in the database).
+- Chappi Store and independent store at the same price and distance share rank 1.
+- The same sync batch twice changes nothing the second time.
 
 ## Decisions
 - DECISIONS.md, Offers and stock (T06).
 
 ## Open issues
 - Workers for stale hiding and the other scheduled jobs (BACKLOG.md).
-- Store creation runs inside onboarding, which the field service task wires.
+- The merchant app does not yet send versions; it adopts the sync route with its offline queue.
 
 ## Next task
-- T06-2: nearby query (under 300 ms on 2,000 stores and 400,000 offers, equal ranking for a
-  Chappi Store) and the offline sync endpoint.
+- T08, per the combined order.
