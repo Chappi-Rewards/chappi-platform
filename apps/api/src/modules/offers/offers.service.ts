@@ -593,6 +593,19 @@ export class OffersService {
     return priced;
   }
 
+  // Recorded stock of each product as it stood before a sale took its units off, whether or not
+  // the sale has been applied yet (Fraud's stock ceiling). Products the store has no offer for
+  // are left out.
+  async stockBefore(db: Db, storeId: string, saleId: string, productIds: string[]): Promise<Map<string, number>> {
+    const found = await db.query<{ product_id: string; stock: number }>(
+      `SELECT o.product_id, o.stock_qty - coalesce((SELECT sum(m.delta) FROM offers.stock_movements m
+                WHERE m.offer_id = o.id AND m.reason = 'sale' AND m.source_ref = $2), 0)::int AS stock
+       FROM offers.offers o WHERE o.store_id = $1 AND o.product_id = ANY($3::uuid[])`,
+      [storeId, saleId, productIds.filter((id) => UUID.test(id))],
+    );
+    return new Map(found.rows.map((r) => [r.product_id, Number(r.stock)]));
+  }
+
   // A verified sale takes its units off the store's stock, never below zero: a shop that sells
   // more than it recorded has its count corrected at the next stock take. Read from
   // sale.verified; a sale already applied is skipped.

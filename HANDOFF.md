@@ -1,26 +1,23 @@
 # Handoff
 
 ## What changed
-- T08: the Verification module. Sales recorded at the till with lines priced from the store's
-  offers; the till's sale ID makes a resend the same sale.
-- Sale QR: signed, single use, 15 minutes; the signed-in shopper's claim verifies the sale.
-- Phone code: 4 digits through Notifications (`sale_code`), five tries; confirmed, it verifies
-  the sale for the number's account. Offline sales get the code on sync, good for 24 hours;
-  expireOffline ends the rest unverified.
-- payment_confirmed flag and verifyByPayment for Payments (T11).
-- Offers takes stock off on sale.verified. Identity gains userForPhone and phoneHash.
-- Migration 0026 (proof rule, client sale ID, payment flag, code hash, line names) with
-  database checks; params for the phone code; contract and mocks updated.
+- T09: the Fraud and risk module. Every sale.verified is checked against the four limits in
+  params.ts: shopper units of a campaign product (3 a day, 10 a week), one phone at 2 stores a
+  day, 3 times the store's baseline from its first 4 weeks, and the recorded stock.
+- Outcome per sale, clean or flagged with reasons and details, recorded once with its
+  duration; sale.cleared or sale.flagged published. Flagged sales go on one open case per store.
+- Cases: notes, a hold (one person), and release, claw-back or suspension approved by a second
+  person; case.decided and store.suspended published for the Ledger and other services.
+- The store's payment-confirmed share is shown on its case as evidence only.
+- Offers gains stockBefore. Migration 0027 with database checks; contract (stock rule,
+  suspend, notes route, share), mocks and the ops console's labels updated.
 
 ## Acceptance
-- A QR claimed twice, claimed after 15 minutes, or with an altered signature is refused.
-- The same sale ID submitted twice is recorded once.
-- No sale.verified without a matching code or payment: tested, and refused by the database.
-- Scan to verified: well under 2 s locally; the staging load test waits for staging.
+- One test per limit at the boundary (allowed) and one above it (flagged).
+- 95th percentile check time under 200 ms with 1 million sales of history (local).
 
 ## Open issues
-- New secret: VERIFICATION_QR_KEY (32 random bytes, base64) in the secrets store.
-- Workers, points on sale views and paying with points (BACKLOG.md).
+- Acting on store.suspended and case.decided, and the ops console screens (BACKLOG.md).
 
 ## Next task
-- T09, per the combined order.
+- T10 checkpoint, per the combined order.

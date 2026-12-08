@@ -26,6 +26,8 @@ stock; T06-2 adds the nearby query and offline sync.
 - `service.takeSaleStock(client, sale)`: a verified sale's units come off stock by `sale`
   movements, never below zero; a sale already applied is skipped. The subscriber
   `offers.verification` runs it on `sale.verified`.
+- `service.stockBefore(db, storeId, saleId, productIds)`: recorded stock as it stood before a
+  sale took its units off, whether or not it has been applied yet (Fraud's stock ceiling).
 - `service.nameOf(storeId, db?)` reads on the caller's connection when given one.
 - The subscriber `offers.catalogue` moves offers to the product kept when products merge.
 

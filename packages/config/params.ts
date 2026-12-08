@@ -55,6 +55,9 @@ export const PHONE_REWARDED_STORES_PER_DAY = 2;
 export const MERCHANT_PRODUCT_WEEKLY_SALES_MULTIPLIER = 3;
 export const MERCHANT_BASELINE_WEEKS = 4;
 export const BONUS_HOLD_DAYS = 7;
+// T09 Fraud limits: the payment-confirmed share shown on a case covers the store's checked sales
+// over this many days (evidence only; it never relaxes a limit).
+export const FRAUD_PAYMENT_EVIDENCE_DAYS = 30;
 // docs/spec/model.md: Distributors, rule 5; paid to a field agent or distributor rep on the shop's first verified sale.
 export const SHOP_ACTIVATION_BONUS_KOBO = 500000;
 // docs/spec/model.md: Distributors, rule 7; no city opens with fewer distributors signed.

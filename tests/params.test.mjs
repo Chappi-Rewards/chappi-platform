@@ -37,6 +37,7 @@ test('all launch parameters have the specified values and units', () => {
     SALE_PHONE_CODE_DIGITS: 4,
     SALE_PHONE_CODE_TTL_MINUTES: 15,
     SALE_PHONE_CODE_MAX_ATTEMPTS: 5,
+    FRAUD_PAYMENT_EVIDENCE_DAYS: 30,
     SALE_QR_EXPIRY_MINUTES: 15,
     TRANSACTION_PIN_DIGITS: 4,
     TRANSACTION_PIN_MAX_ATTEMPTS: 5,

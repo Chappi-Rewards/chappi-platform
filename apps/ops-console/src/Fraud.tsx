@@ -30,7 +30,8 @@ const STATUS: Record<
       | 'ops.fraud.open'
       | 'ops.fraud.holding'
       | 'ops.fraud.cleared'
-      | 'ops.fraud.clawedBack';
+      | 'ops.fraud.clawedBack'
+      | 'ops.fraud.suspended';
     tone: PillTone;
   }
 > = {
@@ -38,11 +39,13 @@ const STATUS: Record<
   holding: { key: 'ops.fraud.holding', tone: 'jollof' },
   cleared: { key: 'ops.fraud.cleared', tone: 'ugu' },
   clawed_back: { key: 'ops.fraud.clawedBack', tone: 'white' },
+  suspended: { key: 'ops.fraud.suspended', tone: 'white' },
 };
 const RULE = {
   product_weekly_sales_above_baseline: 'ops.fraud.ruleBaseline',
   phone_rewarded_at_too_many_stores: 'ops.fraud.rulePhone',
   shopper_unit_limit: 'ops.fraud.ruleUnits',
+  units_above_recorded_stock: 'ops.fraud.ruleStock',
   anomaly_score: 'ops.fraud.ruleAnomaly',
   field_audit: 'ops.fraud.ruleAudit',
 } as const satisfies Record<FraudCase['flags'][number]['rule'], string>;
@@ -50,6 +53,7 @@ const ACTION = {
   hold: 'ops.fraud.actionHold',
   release_hold: 'ops.fraud.actionRelease',
   clawback: 'ops.fraud.actionClawback',
+  suspend: 'ops.fraud.actionSuspend',
 } as const;
 const OUTCOME = {
   done: 'ops.fraud.done',
@@ -176,7 +180,10 @@ export function FraudCaseView({ caseId }: { caseId: string }) {
     setAmount('');
     setNote('');
   };
-  const closed = c.status === 'cleared' || c.status === 'clawed_back';
+  const closed =
+    c.status === 'cleared' ||
+    c.status === 'clawed_back' ||
+    c.status === 'suspended';
   const mine = c.pending?.requestedBy === myId;
   return (
     <>

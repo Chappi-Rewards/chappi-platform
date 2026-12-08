@@ -215,3 +215,17 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
 - The scan-to-verified test runs locally (40 claims, well under 2 seconds); the staging load
   test waits for staging (T01-2).
 
+## Fraud limits (T09)
+- Fraud keeps its own history of verified lines from sale.verified, so its rules read no other
+  module's tables; only clean sales count as rewarded. Stock comes from Offers' stockBefore.
+- A day is a Lagos calendar day; a week is the 7 days up to the sale. Offline sales count at
+  the time they were made.
+- The per-shopper limit applies to campaign-eligible (barcoded) products, as those are the
+  products campaigns can reward; Campaigns can narrow it to live campaign products later.
+- A store's baseline uses its clean sales in its first 4 weeks on Chappi, computed once; no cap
+  applies before then, or to a product it did not sell in those weeks.
+- Cases follow the contract the ops console was built on: a hold takes one person; release,
+  claw-back and suspension take a second (database check). T09 adds suspension, case notes,
+  the stock rule and the payment-confirmed share over 30 days (evidence only).
+- Every check publishes sale.cleared or sale.flagged, so Campaigns can wait for the outcome.
+
