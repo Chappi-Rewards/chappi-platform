@@ -3061,6 +3061,10 @@ export interface components {
             reason: string | null;
             /** @description The catalogue product it was merged into */
             mergedInto: string | null;
+            /** @description Waiting longer than the 24-hour review time */
+            overdue?: boolean;
+            /** @description Live products that look like this one, most alike first */
+            possibleDuplicates?: components["schemas"]["Product"][];
         };
         CatalogueSubmissionList: {
             items: components["schemas"]["CatalogueSubmission"][];

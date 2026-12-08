@@ -58,3 +58,6 @@ Notifications: delivery receipt webhooks (Termii, Africa's Talking, WhatsApp sta
 Shopper, merchant and field apps: get the FCM token with expo-notifications and call setMyPushToken after sign-in.
 Ledger: run checkPointsGap every hour against the payment partner's points reserve (T11), and expirePoints daily; both need a scheduled worker.
 Ledger: publish an event for each expiry ledger.expire_points posts, so shoppers can be told.
+Catalogue: a worker that runs alertOverdue (the 24-hour review alert) every few minutes, with ledger expiry and the gap check.
+Merchant app: take a photo for an unbarcoded product, and say when a barcode's check digit is wrong (invalid_barcode).
+Ops console: show overdue and possible duplicates in the catalogue queue, and edit a pending product's size before approving.

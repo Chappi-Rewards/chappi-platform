@@ -1,3 +1,4 @@
+import { CATALOGUE_REVIEW_HOURS } from '../../../config/params.js';
 import { monthFigures } from './ledger.js';
 import { allowed, audit, note, type OpsRole } from './ops.js';
 import {
@@ -141,6 +142,11 @@ function submissionView(
     decision: sub.decision,
     reason: sub.reason,
     mergedInto: sub.mergedInto,
+    overdue:
+      sub.decision === 'waiting' &&
+      ctx.now.getTime() - Date.parse(sub.submittedAt) >
+        CATALOGUE_REVIEW_HOURS * 3_600_000,
+    possibleDuplicates: [],
   };
 }
 

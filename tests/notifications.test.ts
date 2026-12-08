@@ -4,7 +4,7 @@ import {
   masked,
   render,
 } from '../apps/api/src/modules/notifications/templates.js';
-import { channelAdapters } from '../apps/api/src/adapters.js';
+import { barcodeRegistry, channelAdapters } from '../apps/api/src/adapters.js';
 import { sendCodeAdapter } from '../apps/api/src/runtime.js';
 
 describe('templates', () => {
@@ -51,5 +51,10 @@ describe('adapter choice at startup', () => {
     expect(() =>
       sendCodeAdapter({ SEND_CODE_ADAPTER: 'notifications' }),
     ).toThrow();
+  });
+
+  it('uses the fake GS1 registry outside production only', () => {
+    expect(barcodeRegistry({})).toBeDefined();
+    expect(() => barcodeRegistry({ NODE_ENV: 'production' })).toThrow('CATALOGUE_REGISTRY_ADAPTER=fake');
   });
 });

@@ -16,7 +16,7 @@ chappi-db/
 
 ## Bringing it into the repository
 
-Migrations are applied by file name and checksum. Do not alter applied migrations; add a new numbered file instead. The current migration sequence runs from 0001 through 0020.
+Migrations are applied by file name and checksum. Do not alter applied migrations; add a new numbered file instead. The current migration sequence runs from 0001 through 0021.
 
 This schema is the target, not a drop-in for the current app's backend. The current backend uses bigint IDs and its own tables. T02A maps every existing table to a module here, and T10A moves balances across: old points convert at 10 to 1, rounded up per shopper to a whole point, posted as opening entries funded from the launch budget. The current app's conversion, which keeps fractions such as 10.15 points, must change to round up (10.15 becomes 11) before T10A runs.
 

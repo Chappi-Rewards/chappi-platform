@@ -4085,7 +4085,9 @@
           "submittedAt": {"$ref": "#/components/schemas/Timestamp"},
           "decision": {"type": "string", "enum": ["waiting", "approved", "merged", "rejected"]},
           "reason": {"type": ["string", "null"]},
-          "mergedInto": {"type": ["string", "null"], "description": "The catalogue product it was merged into"}
+          "mergedInto": {"type": ["string", "null"], "description": "The catalogue product it was merged into"},
+          "overdue": {"type": "boolean", "description": "Waiting longer than the 24-hour review time"},
+          "possibleDuplicates": {"type": "array", "items": {"$ref": "#/components/schemas/Product"}, "description": "Live products that look like this one, most alike first"}
         }
       },
       "CatalogueSubmissionList": {
