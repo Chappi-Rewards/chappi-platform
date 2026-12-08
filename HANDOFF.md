@@ -1,22 +1,23 @@
 # Handoff
 
 ## What changed
-- U05-1: the supplier portal shell in apps/supplier-portal (Next.js 16, phone-first), with
-  sign-in and Orders. U05 is split: 1 orders, 2 deliveries and money, 3 shops, price list and
-  more.
-- Contract: Me gains an optional supplierId, the supplier a distributor user works for; the
-  mock returns it in the profile and at sign-in.
-- Orders: new, confirmed and disputed; an order's lines, routing fee and net; confirm into a
-  delivery window or decline with a reason.
+- T02A: the current shopper app is in apps/shopper-app (Expo SDK 58), from
+  Chappi-Rewards/mobile-app at commit 86d90cb, with the app ID store.chappi.app.
+- Flags (all off) hide check-in earning, Missions and the placeholder Security, Support,
+  Privacy and Terms pages. The old "10 points = ₦1" and "₦10 earns 1 point" texts are gone;
+  the point value comes from POINT_VALUE_KOBO.
+- docs/spec/current-backend-map.md maps every old route and table to its new module and task,
+  and gives the balance conversion from the stored half points.
 
 ## Decisions
-- The portal is a phone-first web app, as the designs are phone-sized and the stack names
-  Next.js for portals; sign-in by phone code until Keycloak.
+- The backend is JavaScript, so it is ported in T03 and T08, not moved (DECISIONS.md).
+- App.tsx is exempt from the language-pack lint rule until T20 rewrites it.
 
 ## Open issues
-- A page reload signs the person out (session in memory until Keycloak).
-- The backend services (T02A to T33) are not built; every app runs on the mock API.
+- The brought-in app has no Lottie moments, reduced-motion support or tests, which the spec
+  says exist; built new in T20 unless the developer has a newer copy.
+- The database export from the original developer is still needed for T10A.
+- mobile-app branch dev1 holds a committed Firebase admin key; it must be rotated.
 
 ## Next task
-- U05-2: deliveries (driver jobs, proof of delivery, disputes) and money (settlements,
-  statement).
+- T03: Identity (sign-in, sessions, roles), porting the current sign-in rules.

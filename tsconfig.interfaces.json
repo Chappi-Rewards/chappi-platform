@@ -23,6 +23,9 @@
     "apps/merchant-app/src/**/*.ts",
     "apps/merchant-app/src/**/*.tsx",
     "apps/field-app/src/**/*.ts",
-    "apps/field-app/src/**/*.tsx"
+    "apps/field-app/src/**/*.tsx",
+    "apps/shopper-app/App.tsx",
+    "apps/shopper-app/src/**/*.ts",
+    "apps/shopper-app/src/**/*.tsx"
   ]
 }

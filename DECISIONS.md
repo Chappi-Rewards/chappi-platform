@@ -65,3 +65,18 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   authenticator code wait for Keycloak (stack: web single sign-on and multi-factor login).
 - Sections show by the actions the person's ops roles allow, read from GET /v1/ops/settings.
 - PAYOUT_RUN_APPROVALS (2) joins params.ts; the mock and the console read it instead of a literal.
+
+## Current app (T02A)
+- Source: Chappi-Rewards/mobile-app, branch copilot/chappi-mvp-foundation, commit 86d90cb
+  (2026-12-01), the only Expo shopper app found on SDK 58. The other repositories hold a WebView
+  wrapper (mobile-app dev1) and Vite web apps (Mobile); none matches the spec's Lottie and tests.
+- The app moves into apps/shopper-app as written, with the app ID store.chappi.app. Its git
+  history (two commits) stays in its own repository, referenced by commit.
+- The backend is plain JavaScript, so it is ported into Identity (T03) and Verification (T08),
+  not moved; docs/spec/current-backend-map.md says where each part goes.
+- Check-in earning, Missions and the placeholder Security, Support, Privacy and Terms pages sit
+  behind flags in src/flags.ts, all off; only a development build can turn one on.
+- The old rates are gone from the screens: the point value comes from POINT_VALUE_KOBO.
+- App.tsx keeps its text in the component until T20, so it alone is exempt from the
+  language-pack lint rule. lucide-react-native moves to 0.545.0, the first release that
+  supports React 19.
