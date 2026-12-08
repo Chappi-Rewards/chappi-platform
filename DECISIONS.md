@@ -172,3 +172,10 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   ledger with the fee version; a wallet that cannot cover it is refused. One claim in force per
   product; a claim lapses after a year.
 - The seed is a typed file (seed/catalogue-seed.ts), loaded at startup and safe to repeat.
+- Search (T05-3): text search sits behind SearchIndex. PostgreSQL answers by default, so
+  search works with no extra service; OpenSearch is switched on by setting its address, over
+  its REST API with no client library. Synonyms are stored on each product's search document
+  (its own and its category's), so a synonym change re-sends products instead of rebuilding
+  analysers. The index follows product events through the catalogue's own relay subscriber,
+  which only queues products; an indexer worker sends the queue. The synonym list is part of
+  the catalogue seed file and awaits the catalogue team.

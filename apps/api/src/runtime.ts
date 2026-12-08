@@ -14,8 +14,16 @@ import {
   type SendCode,
 } from './modules/identity/index.js';
 import { NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
-import { barcodeRegistry, channelAdapters } from './adapters.js';
-import { catalogue, CATALOGUE_SEED, loadCatalogueSeed } from './modules/catalogue/index.js';
+import { barcodeRegistry, catalogueSearch, channelAdapters } from './adapters.js';
+import { registerSubscriber } from './events.js';
+import {
+  catalogue,
+  CATALOGUE_SEED,
+  loadCatalogueSeed,
+  SEARCH_SUBSCRIBER,
+  SearchIndexer,
+  searchSubscriber,
+} from './modules/catalogue/index.js';
 import { ledger, ledgerModule } from './modules/ledger/index.js';
 import { RelayLifecycle, ready } from './lifecycle.js';
 import { JsonLogger, log } from './logging.js';
@@ -55,7 +63,11 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   const pool = new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 2000, query_timeout: 2000 });
   const redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1, enableOfflineQueue: false });
   redis.on('error', (error) => log('error', 'Redis connection error', { error: String(error) }));
-  const relay = new RelayLifecycle(pool);
+  // The catalogue's search subscriber queues products for the index on every product event.
+  const relay = new RelayLifecycle(pool, { catalogue: [searchSubscriber] });
+  const search = catalogueSearch(process.env, pool);
+  const indexer = new SearchIndexer(pool, search);
+  let indexing: NodeJS.Timeout | undefined;
   const keys = keysFrom(process.env);
   // Notifications reaches people through Identity, and Identity sends codes through
   // Notifications; the contact book is looked up once both exist.
@@ -79,6 +91,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   const products = catalogue({
     pool,
     registry: barcodeRegistry(process.env),
+    search,
     // Store names come from Offers and stock (T06).
     stores: { nameOf: async () => null },
     storeOf: async (caller) => caller.storeId ?? (await users.service.meForRead(caller)).storeIds[0] ?? null,
@@ -92,6 +105,8 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     await redis.ping();
     // Fee schedules follow params.ts (a changed price opens a new version from now), and the
     // catalogue team's seed loads.
+    // Registered first, so products the seed adds reach the search index.
+    await registerSubscriber(pool, 'catalogue', SEARCH_SUBSCRIBER);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -117,7 +132,13 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     });
     configureGateway(app, pool, redis, users.authenticator, process.env.TRUSTED_PROXY_CIDRS);
     relay.start();
+    // Sends queued products to the search index every couple of seconds.
+    indexing = setInterval(() => {
+      indexer.indexOnce().catch((error: unknown) => log('error', 'Search indexing failed', { error: String(error) }));
+    }, 2000);
+    indexing.unref();
     const close = async () => {
+      clearInterval(indexing);
       await relay.stop();
       await app?.close();
       await Promise.all([pool.end(), redis.quit()]);

@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { CATALOGUE_REVIEW_HOURS } from '../../../../../packages/config/params.js';
 import { publishEvent } from '../../events.js';
 import type { BarcodeRegistry } from './gs1.js';
+import { PostgresSearch, type SearchIndex } from './search.js';
 import { parseSize, sizeText, slug, validGtin } from './packs.js';
 
 export interface Product {
@@ -37,6 +38,8 @@ export interface CatalogueDependencies {
   pool: Pool;
   registry: BarcodeRegistry;
   stores: StoreDirectory;
+  // Text search; PostgresSearch when not given.
+  search?: SearchIndex;
 }
 
 type Db = Pool | PoolClient;
@@ -85,7 +88,11 @@ const product = (db: Db, id: string) =>
 // Layer 1, the master catalogue: one record per product (model rule 1). Stores never create
 // products; what they scan or photograph that is missing waits for the catalogue team.
 export class CatalogueService {
-  constructor(private readonly deps: CatalogueDependencies) {}
+  private readonly index: SearchIndex;
+
+  constructor(private readonly deps: CatalogueDependencies) {
+    this.index = deps.search ?? new PostgresSearch(deps.pool);
+  }
 
   private async categoryId(db: Db, name: string): Promise<string> {
     const key = slug(name) || UNCATEGORISED;
@@ -140,14 +147,13 @@ export class CatalogueService {
     }
     const words = (query.q ?? '').trim();
     if (!words) return { items: [] };
-    const found = await this.deps.pool.query<ProductRow>(
-      `SELECT ${PRODUCT_COLUMNS} FROM ${PRODUCT_FROM}
-       WHERE p.status IN ('active', 'pending')
-         AND (lower(p.name) LIKE '%' || lower($1) || '%' OR lower(coalesce(b.name, '')) LIKE '%' || lower($1) || '%')
-       ORDER BY p.status = 'active' DESC, p.name LIMIT $2`,
-      [words.replace(/[%_\\]/g, ''), limit],
-    );
-    return { items: found.rows.map(toProduct) };
+    const ids = await this.index.search(words.slice(0, 100), limit);
+    const items: Product[] = [];
+    for (const id of ids) {
+      const found = await product(this.deps.pool, id);
+      if (found && (found.status === 'active' || found.status === 'pending')) items.push(toProduct(found));
+    }
+    return { items };
   }
 
   private async byBarcode(db: Db, gtin: string): Promise<Product | null> {

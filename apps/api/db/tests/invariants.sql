@@ -288,6 +288,15 @@ begin
   end;
 end $$;
 
+do $$ begin
+  insert into catalogue.search_queue (product_id, event_id) values (null, '00000000-0000-7000-8000-0000000000c1');
+  begin
+    insert into catalogue.search_queue (product_id, event_id) values (null, '00000000-0000-7000-8000-0000000000c1');
+    raise exception 'FAIL  catalogue: one event queued twice for search';
+  exception when unique_violation then raise notice 'PASS  catalogue: an event is queued for search once';
+  end;
+end $$;
+
 -- ------------------------------------------------------------- grants
 do $$ begin
   set local role svc_catalogue;

@@ -3,7 +3,7 @@
 Layer 1 of the model: Chappi's master catalogue, one record per product (model rule 1). Chappi
 builds and owns this catalogue; an outside registry such as GS1 is optional and off by default.
 T05-1 built products, barcode lookup, the review queue and merging; T05-2 starter lists, the
-seed loader and brand claims. Search in OpenSearch (T05-3) follows.
+seed loader and brand claims; T05-3 search with synonyms.
 
 ## Public interface (`index.ts`)
 
@@ -11,9 +11,16 @@ seed loader and brand claims. Search in OpenSearch (T05-3) follows.
   `registry` is an outside barcode registry (`BarcodeRegistry`), chosen in src/adapters.ts from
   `CATALOGUE_REGISTRY_ADAPTER`: `none` by default (`NoRegistry`), `fake` in tests. `stores` gives store names (Offers, T06);
   `storeOf` gives the store a caller acts for (Identity).
+- `search` is where text search runs (`SearchIndex`), chosen in src/adapters.ts from
+  `CATALOGUE_SEARCH_ADAPTER`: `postgres` by default, or `opensearch` with `OPENSEARCH_URL`
+  (and `OPENSEARCH_INDEX`, `OPENSEARCH_USERNAME`, `OPENSEARCH_PASSWORD`). Both match name,
+  brand, and synonyms of the product or its category; OpenSearch also forgives typos.
+- `searchSubscriber` queues products for the index on every product event and on
+  `catalogue.synonyms_changed`; `SearchIndexer.indexOnce()` sends the queue to the index (the
+  API runs it every 2 seconds) and `rebuild()` sends everything, for a new index.
 - `brandsOf` gives the brands a caller works for (Identity); `ledger` charges the claim fee.
-- `loadCatalogueSeed(client, CATALOGUE_SEED)` loads categories, starter-list products and the
-  starter list per shop type from seed/catalogue-seed.ts; the API runs it at startup and it is
+- `loadCatalogueSeed(client, CATALOGUE_SEED)` loads categories, starter-list products, synonyms
+  (per product or category, in en, pcm, yo, ha or ig) and the starter list per shop type from seed/catalogue-seed.ts; the API runs it at startup and it is
   safe to repeat. The seed is empty until the catalogue team supplies the lists.
 - `claims.expire(client)` lapses claims past their year; a daily worker should run it.
 - `validGtin`, `parseSize`, and the `Product` and `Submission` types.
