@@ -37,3 +37,5 @@ Ops fraud: show names, not user IDs, for who asked and who approved a decision (
 Ops console campaigns (designs OCampaigns, OCampaign, OCampaignSetup, OApproval) need ops campaign routes: list across brands, review and approval before launch.
 Ops console distributors (designs ODistributors, ODistributor, ODistributorAdd) need ops distributor routes: list, scorecard and adding a distributor.
 Ops console role editing (design ORole) and exports (OExport, ODataSent) need routes; the read-only settings view is built.
+Shopper app (T20): move App.tsx text into the language packs and remove its lint exemption; split the single 1,270-line file into screens.
+Shopper app (T20): Lottie completion moments, reduced-motion support and screen tests, which the brought-in app does not have.

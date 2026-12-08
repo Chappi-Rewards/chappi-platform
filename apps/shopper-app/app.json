@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Chappi",
+    "slug": "chappi-shopper",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFFFFF",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "store.chappi.app"
+    },
+    "android": {
+      "package": "store.chappi.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#2864F5"
+      }
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFFFFF"
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Chappi uses your camera to verify purchases and scan store QR codes."
+        }
+      ]
+    ]
+  }
+}
