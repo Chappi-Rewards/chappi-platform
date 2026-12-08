@@ -262,6 +262,10 @@ do $$ begin
   exception when unique_violation then raise notice 'PASS  identity: one open data request of each kind';
   end;
 end $$;
+select test_helpers.expect_error(
+  format($f$insert into identity.devices (user_id, platform, app, push_token_enc) values (%L, 'android', 'shopper', '\x01')$f$,
+         (select shopper from fx)),
+  '23514', 'identity: a push token is stored with its hash');
 
 -- ------------------------------------------------------------- grants
 do $$ begin

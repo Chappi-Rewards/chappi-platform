@@ -75,6 +75,22 @@ function checkPin(ctx: Context, pin: unknown): Reply | null {
 }
 
 export const accountHandlers: Record<string, Handler> = {
+  // Every signed-in user can register; the mock keeps nothing.
+  setMyPushToken: (ctx) => {
+    const input = (ctx.body ?? {}) as Partial<S['PushTokenRegistration']>;
+    if (typeof input.token !== 'string' || input.token.length < 10)
+      return error(400, 'invalid_token', 'Give the push token the phone gave');
+    if (input.platform !== 'android' && input.platform !== 'ios')
+      return error(400, 'invalid_platform', 'Platform is android or ios');
+    if (
+      input.app !== 'shopper' &&
+      input.app !== 'merchant' &&
+      input.app !== 'field'
+    )
+      return error(400, 'invalid_app', 'App is shopper, merchant or field');
+    return ok({ deviceId: 'device-push-1' });
+  },
+
   setMyProfile: (ctx) => {
     const denied = shopperOnly(ctx);
     if (denied) return denied;

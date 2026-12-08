@@ -272,4 +272,125 @@ describe.skipIf(!enabled)('notifications against PostgreSQL', () => {
     whatsapp.failWith = null;
     expect((await ask(other)).status).toBe(202);
   });
+
+  it('stores a phone push token once, moves it with the phone, and pushes to it', async () => {
+    const signIn = async () => {
+      const phone = newPhone();
+      await redis.del(
+        anonymousKey,
+        `identity:code-gap:${cipher.lookup(phone).toString('hex')}`,
+      );
+      const ask = await fetch(`${base}/v1/auth/codes`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'idempotency-key': randomUUID(),
+          'x-device-id': randomUUID(),
+        },
+        body: JSON.stringify({ phone }),
+      });
+      expect(ask.status).toBe(202);
+      const code = sms.sent.at(-1)?.text.match(/[0-9]{6}/)?.[0];
+      const session = await fetch(`${base}/v1/auth/sessions`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'idempotency-key': randomUUID(),
+        },
+        body: JSON.stringify({ phone, code }),
+      });
+      return (await session.json()) as { token: string; me: { id: string } };
+    };
+    const register = (token: string, body: unknown) =>
+      fetch(`${base}/v1/me/push-token`, {
+        method: 'PUT',
+        headers: {
+          'content-type': 'application/json',
+          'idempotency-key': randomUUID(),
+          authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+    const first = await signIn();
+    const pushToken = `fcm-${randomUUID()}`;
+    expect(
+      (
+        await register(first.token, {
+          token: 'short',
+          platform: 'android',
+          app: 'shopper',
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await register(first.token, {
+          token: pushToken,
+          platform: 'web',
+          app: 'shopper',
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await register(first.token, {
+          token: pushToken,
+          platform: 'android',
+          app: 'ops',
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await register(first.token, {
+          token: pushToken,
+          platform: 'android',
+          app: 'shopper',
+        })
+      ).status,
+    ).toBe(200);
+    const raw = await pool.query(
+      `SELECT push_token_enc FROM identity.devices WHERE user_id = $1`,
+      [first.me.id],
+    );
+    expect(raw.rows[0].push_token_enc.toString('latin1')).not.toContain(
+      pushToken,
+    );
+    expect(await users.service.contactOf(first.me.id)).toMatchObject({
+      pushTokens: [pushToken],
+    });
+
+    const live = new NotificationsService({
+      pool,
+      adapters: [push],
+      contacts: users.service,
+      phoneKey: (phone) => cipher.lookup(phone),
+    });
+    const pushed = await live.send(
+      { userId: first.me.id },
+      'sign_in_code',
+      { code: '777777' },
+      ['push'],
+    );
+    expect(pushed.channel).toBe('push');
+    expect(push.sent.at(-1)?.to.pushTokens).toEqual([pushToken]);
+
+    const second = await signIn();
+    expect(
+      (
+        await register(second.token, {
+          token: pushToken,
+          platform: 'ios',
+          app: 'merchant',
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await users.service.contactOf(first.me.id))?.pushTokens,
+    ).toBeUndefined();
+    expect((await users.service.contactOf(second.me.id))?.pushTokens).toEqual([
+      pushToken,
+    ]);
+    expect(await users.service.contactOf(randomUUID())).toBeNull();
+  });
 });

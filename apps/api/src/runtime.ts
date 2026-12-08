@@ -13,13 +13,8 @@ import {
   type IdentityOptions,
   type SendCode,
 } from './modules/identity/index.js';
-import {
-  FakeChannel,
-  NotificationsSendCode,
-  NotificationsService,
-  type ChannelAdapter,
-  type ContactBook,
-} from './modules/notifications/index.js';
+import { NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
+import { channelAdapters } from './adapters.js';
 import { RelayLifecycle, ready } from './lifecycle.js';
 import { JsonLogger, log } from './logging.js';
 
@@ -35,15 +30,6 @@ export function sendCodeAdapter(
   throw new Error(`SEND_CODE_ADAPTER=${choice} is not available`);
 }
 
-// The provider behind each channel. Only fakes exist until T07-2 adds the live ones; fakes are
-// refused in production.
-export function channelAdapters(env: Record<string, string | undefined>): ChannelAdapter[] {
-  return (['push', 'sms', 'whatsapp'] as const).map((channel) => {
-    const choice = env[`NOTIFY_${channel.toUpperCase()}_ADAPTER`] ?? 'fake';
-    if (choice === 'fake' && env.NODE_ENV !== 'production') return new FakeChannel(channel);
-    throw new Error(`NOTIFY_${channel.toUpperCase()}_ADAPTER=${choice} is not available`);
-  });
-}
 
 // Keycloak signs web users' tokens. Without KEYCLOAK_ISSUER (the realm's URL) only phone
 // sign-in is accepted.

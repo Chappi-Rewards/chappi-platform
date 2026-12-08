@@ -51,6 +51,11 @@ export class IdentityController {
     return this.identity.meForRead(request.caller);
   }
 
+  @Put('me/push-token')
+  setMyPushToken(@Req() request: Signed, @Body() body: Record<string, unknown> | null) {
+    return this.identity.setPushToken(currentTransaction(), request.caller.id, body ?? {});
+  }
+
   @Put('me/language')
   setMyLanguage(@Req() request: Signed, @Body() body: { language?: unknown } | null) {
     return this.identity.setLanguage(currentTransaction(), request.caller.id, body?.language);

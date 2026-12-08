@@ -11,13 +11,25 @@ export interface Outgoing {
   to: Contact;
   text: string;
   template: string;
+  // The template's values, for providers that fill their own approved template (WhatsApp).
+  data: Record<string, string>;
+}
+
+// How providers reach the network; tests pass their own.
+export type Fetch = typeof fetch;
+
+// A provider's answer that is not a success, with what it said, for the delivery log.
+export async function refused(provider: string, response: Response): Promise<Error> {
+  const body = (await response.text()).slice(0, 300);
+  return new Error(`${provider} answered ${response.status}: ${body}`);
 }
 
 export interface ChannelAdapter {
   readonly channel: Exclude<Channel, 'in_app'>;
   readonly provider: string;
-  // Resolves once the provider has accepted the message, with its reference; rejects if not.
-  send(message: Outgoing): Promise<{ providerRef: string }>;
+  // Resolves once the provider has accepted the message, with its reference (and, for a chain,
+  // which provider took it); rejects if not.
+  send(message: Outgoing): Promise<{ providerRef: string; provider?: string }>;
 }
 
 // For tests and development: records what it is given, and can be told to fail or stall.

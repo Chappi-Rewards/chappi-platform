@@ -4,7 +4,8 @@ import {
   masked,
   render,
 } from '../apps/api/src/modules/notifications/templates.js';
-import { channelAdapters, sendCodeAdapter } from '../apps/api/src/runtime.js';
+import { channelAdapters } from '../apps/api/src/adapters.js';
+import { sendCodeAdapter } from '../apps/api/src/runtime.js';
 
 describe('templates', () => {
   const code = TEMPLATES.sign_in_code;
@@ -42,7 +43,7 @@ describe('adapter choice at startup', () => {
       'NOTIFY_PUSH_ADAPTER',
     );
     expect(() => channelAdapters({ NOTIFY_SMS_ADAPTER: 'termii' })).toThrow(
-      'NOTIFY_SMS_ADAPTER=termii',
+      'TERMII_API_KEY is required',
     );
   });
 
