@@ -24,3 +24,6 @@ storybook-static/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+
+# Local Redis data from test runs
+dump.rdb
