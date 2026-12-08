@@ -3,9 +3,18 @@ import { NestFactory } from '@nestjs/core';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
 import type { NodeSDK } from '@opentelemetry/sdk-node';
-import { AppModule, configureGateway } from './app.js';
+import { appModule, configureGateway } from './app.js';
+import { FakeSendCode, identity, keysFrom, type SendCode } from './modules/identity/index.js';
 import { RelayLifecycle, ready } from './lifecycle.js';
 import { JsonLogger, log } from './logging.js';
+
+// Partner adapters are chosen here, at startup, and nowhere else: a module sees only the
+// interface. The fake sends nothing and is refused in production.
+export function sendCodeAdapter(env: Record<string, string | undefined>): SendCode {
+  const choice = env.SEND_CODE_ADAPTER ?? 'fake';
+  if (choice === 'fake' && env.NODE_ENV !== 'production') return new FakeSendCode();
+  throw new Error(`SEND_CODE_ADAPTER=${choice} is not available; the live adapter comes with T07`);
+}
 
 export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL;
@@ -15,12 +24,13 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   const redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1, enableOfflineQueue: false });
   redis.on('error', (error) => log('error', 'Redis connection error', { error: String(error) }));
   const relay = new RelayLifecycle(pool);
+  const users = identity({ pool, redis, keys: keysFrom(process.env), sendCode: sendCodeAdapter(process.env) });
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
   try {
     await pool.query('SELECT 1');
     await redis.connect();
     await redis.ping();
-    app = await NestFactory.create(AppModule, { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };
@@ -30,7 +40,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     express.get('/ready', (_request, response) => {
       void ready(pool, redis, relay).then((up) => response.status(up ? 200 : 503).json({ ready: up }));
     });
-    configureGateway(app, pool, redis, undefined, process.env.TRUSTED_PROXY_CIDRS);
+    configureGateway(app, pool, redis, users.authenticator, process.env.TRUSTED_PROXY_CIDRS);
     relay.start();
     const close = async () => {
       await relay.stop();

@@ -18,20 +18,28 @@ const mocks = vi.hoisted(() => {
 vi.mock('pg', () => ({ Pool: class { constructor() { return mocks.pool; } } }));
 vi.mock('ioredis', () => ({ default: class { constructor() { return mocks.redis; } } }));
 vi.mock('@nestjs/core', () => ({ NestFactory: { create: vi.fn().mockResolvedValue(mocks.app) } }));
-vi.mock('../apps/api/src/app.js', () => ({ AppModule: class {}, configureGateway: vi.fn() }));
+vi.mock('../apps/api/src/app.js', () => ({ appModule: vi.fn(() => ({})), configureGateway: vi.fn() }));
 
-import { startApi } from '../apps/api/src/runtime.js';
+import { sendCodeAdapter, startApi } from '../apps/api/src/runtime.js';
+
+const key = Buffer.alloc(32, 7).toString('base64');
 
 describe('API startup', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     delete process.env.DATABASE_URL;
     delete process.env.REDIS_URL;
+    delete process.env.IDENTITY_FIELD_KEY;
+    delete process.env.IDENTITY_LOOKUP_KEY;
+    delete process.env.IDENTITY_TOKEN_KEY;
   });
 
   it('starts health and readiness endpoints and drains the relay before closing dependencies', async () => {
     process.env.DATABASE_URL = 'postgres://test';
     process.env.REDIS_URL = 'redis://test';
+    process.env.IDENTITY_FIELD_KEY = key;
+    process.env.IDENTITY_LOOKUP_KEY = key;
+    process.env.IDENTITY_TOKEN_KEY = key;
     let shutdown: (() => void) | undefined;
     vi.spyOn(process, 'once').mockImplementation((event, listener) => {
       if (event === 'SIGTERM' && typeof listener === 'function') shutdown = listener as () => void;
@@ -61,5 +69,17 @@ describe('API startup', () => {
 
   it('rejects startup when required connection settings are missing', async () => {
     await expect(startApi({ shutdown: async () => undefined })).rejects.toThrow('DATABASE_URL and REDIS_URL are required');
+  });
+
+  it('refuses to start without the identity keys', async () => {
+    process.env.DATABASE_URL = 'postgres://test';
+    process.env.REDIS_URL = 'redis://test';
+    await expect(startApi({ shutdown: async () => undefined })).rejects.toThrow('IDENTITY_FIELD_KEY');
+  });
+
+  it('uses the fake code sender only outside production', () => {
+    expect(sendCodeAdapter({}).send).toBeTypeOf('function');
+    expect(() => sendCodeAdapter({ NODE_ENV: 'production' })).toThrow('T07');
+    expect(() => sendCodeAdapter({ SEND_CODE_ADAPTER: 'sms' })).toThrow('T07');
   });
 });

@@ -1,4 +1,4 @@
-import { Module, type INestApplication } from '@nestjs/common';
+import { Module, type DynamicModule, type INestApplication } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { isIP } from 'node:net';
 import type Redis from 'ioredis';
@@ -8,6 +8,11 @@ import { IdempotencyInterceptor } from './idempotency.js';
 
 @Module({})
 export class AppModule {}
+
+// The application with each service module's controllers, as wired at startup.
+export function appModule(imports: DynamicModule[]): DynamicModule {
+  return { module: AppModule, imports };
+}
 
 export function trustedProxyCidrs(value: string | undefined): string[] {
   if (value === undefined) return [];

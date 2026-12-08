@@ -126,6 +126,16 @@ export const PHOTO_MAX_BYTES = 600000;
 export const AUDIT_MAX_PHOTOS = 10;
 export const PAYOUT_RUN_APPROVALS = 2;
 export const SECURITY_EXTERNAL_TEST_INTERVAL_MONTHS = 6;
+// T03 Identity: sign-in codes (5 minutes, 5 tries, from the T03 prompt), the request limits
+// per phone and per device that nfr.md asks for, and token lifetimes (DECISIONS.md, T03).
+export const SIGN_IN_CODE_DIGITS = 6;
+export const SIGN_IN_CODE_TTL_SECONDS = 300;
+export const SIGN_IN_CODE_MAX_ATTEMPTS = 5;
+export const SIGN_IN_CODE_RESEND_SECONDS = 60;
+export const SIGN_IN_CODES_PER_PHONE_PER_HOUR = 5;
+export const SIGN_IN_CODES_PER_DEVICE_PER_HOUR = 10;
+export const ACCESS_TOKEN_MINUTES = 15;
+export const REFRESH_TOKEN_DAYS = 30;
 
 // docs/spec/players.md and docs/spec/flows/in-store-sale.md: service targets.
 export const POINTS_POSTING_MAX_SECONDS = 10;

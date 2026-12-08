@@ -1846,7 +1846,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send a 6-digit sign-in code by SMS to a registered phone */
+        /** Send a 6-digit sign-in code by SMS; a phone new to Chappi becomes a shopper account when it signs in. The mock knows only its sample phones and answers 404 for others */
         post: operations["sendSignInCode"];
         delete?: never;
         options?: never;
@@ -1916,6 +1916,40 @@ export interface paths {
         put?: never;
         /** Store a compressed JPEG taken in the field (shop front, audit shelf) and get its URL to put in a record */
         post: operations["uploadPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Swap a refresh token for a new access token and refresh token; a refresh token works once */
+        post: operations["refreshSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End this device's session by ending its refresh token */
+        post: operations["signOut"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3189,6 +3223,10 @@ export interface components {
         Session: {
             /** @description Bearer token for every later call */
             token: string;
+            /** @description Seconds until the token ends; then call refreshSession */
+            expiresIn?: number;
+            /** @description Kept on the device to get a new token; works once */
+            refreshToken?: string;
             me: components["schemas"]["Me"];
         };
         /**
@@ -3216,6 +3254,13 @@ export interface components {
         StoredPhoto: {
             url: string;
             bytes: number;
+        };
+        RefreshRequest: {
+            refreshToken: string;
+        };
+        SignedOut: {
+            /** @constant */
+            signedOut: true;
         };
     };
     responses: {
@@ -3275,6 +3320,15 @@ export interface components {
         };
         /** @description Locked after too many wrong attempts */
         Locked: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Too many requests; wait the seconds in Retry-After or retryAfter */
+        TooManyRequests: {
             headers: {
                 [name: string]: unknown;
             };
@@ -6480,6 +6534,8 @@ export interface operations {
             header: {
                 /** @description A unique key per intended change; repeating it returns the first result. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description The app install's own ID; sign-in codes are limited per phone and per device */
+                "X-Device-Id"?: string;
             };
             path?: never;
             cookie?: never;
@@ -6501,6 +6557,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     signIn: {
@@ -6529,6 +6586,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -6615,6 +6673,62 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorised"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    refreshSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+        };
+    };
+    signOut: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedOut"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
         };
     };
 }

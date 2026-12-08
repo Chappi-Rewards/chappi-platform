@@ -41,3 +41,6 @@ Shopper app (T20): move App.tsx text into the language packs and remove its lint
 Shopper app (T20): Lottie completion moments, reduced-motion support and screen tests, which the brought-in app does not have.
 Shopper app (T02A remainder, with T20): move its theme, API client and sign-in screen into packages/mobile-core; there are no Lottie assets, splash art or completion modal in the brought-in app to extract.
 Shopper app (T02A remainder): run eas init under the Chappi Expo organisation, set EXPO_PUBLIC_API_URL per environment, and install a development build as store.chappi.app on Android and iOS.
+Merchant, field and portal apps: on the real API an unknown phone signs in as a shopper, so each app should say when the phone has no shop, supplier or team role instead of expecting 404.
+Apps: keep the refresh token in secure storage and call refreshSession when a call answers 401.
+Identity: live SendCode adapter over Notifications (T07), and the three identity keys in the secrets store for each environment (T01-2).

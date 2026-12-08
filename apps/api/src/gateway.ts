@@ -27,6 +27,9 @@ export interface GatewayRequest {
   headers: Record<string, string | string[] | undefined>;
   body: unknown;
   caller?: Caller;
+  // Set only for a write to a PublicWrite() route by someone not signed in, such as asking
+  // for a sign-in code; it scopes the Idempotency-Key to the network address.
+  anonymousId?: string;
 }
 
 export interface GatewayResponse {
@@ -45,6 +48,15 @@ export interface RateStore {
 
 export const Public = () => SetMetadata('gateway:public', true);
 export const Roles = (...roles: string[]) => SetMetadata('gateway:roles', roles);
+// A write that someone not signed in may make: only sign-in itself.
+export const PublicWrite = () => SetMetadata('gateway:public-write', true);
+
+// A stable UUID for an anonymous network address, so its writes have an idempotency scope.
+export function anonymousCallerId(ip: string): string {
+  const hex = createHash('sha256').update(`anonymous:${ip}`).digest('hex');
+  const variant = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
 
 // T03 replaces this with verified identity; headers are never trusted here.
 export class PendingAuthenticator implements Authenticator {
@@ -73,6 +85,7 @@ export class GatewayGuard implements CanActivate {
     const caller = await this.authenticator.authenticate(request);
     if (caller) request.caller = caller;
     else delete request.caller;
+    delete request.anonymousId;
 
     const identity = caller ? `user:${caller.id}` : `ip:${request.ip}`;
     if (!caller && !request.ip) throw new Error('Client network address is unavailable');
@@ -91,7 +104,13 @@ export class GatewayGuard implements CanActivate {
 
     const targets = [context.getHandler(), context.getClass()];
     const isPublic = this.reflector.getAllAndOverride<boolean>('gateway:public', targets) ?? false;
+    const publicWrite =
+      this.reflector.getAllAndOverride<boolean>('gateway:public-write', targets) ?? false;
     const roles = this.reflector.getAllAndOverride<string[]>('gateway:roles', targets) ?? [];
+    if (!caller && publicWrite && roles.length === 0) {
+      request.anonymousId = anonymousCallerId(request.ip);
+      return true;
+    }
     if (!caller && (!isPublic || roles.length > 0)) throw new UnauthorizedException();
     if (roles.length > 0 && !roles.some((role) => caller?.roles.includes(role))) {
       throw new ForbiddenException();

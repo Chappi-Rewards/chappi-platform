@@ -1,6 +1,6 @@
 f7ce78425e0072bc250db257de73234ae0f1cadb9b7653240b01e7e700a9de6e  ./.gitattributes
 # Database changes trigger the database checks workflow.
-c37ecde996244a45094b459f381c09cbaab92ba6a783a2ea0b75a203e878f882  ./README.md
+762b10e857345677a9f32cd387886efe6109d6eaa9b5ae326714214005adad73  ./README.md
 8a444e138045b56f6506aa6257116f02382031135573fb7e1cf89e467ee68e61  ./migrate.sh
 a9a74ac7708847c8bfe8a45cab5a7d214e4fa1121ab12679a111e1520caa1b9d  ./migrations/0001_foundation.sql
 aad948a4bc1c1fb9faa536d5817b5a26b0790f23fe700f82a8e555f787b60b1a  ./migrations/0002_identity.sql
@@ -18,8 +18,9 @@ dd46095be956d97caa6e71abbd7bc8c6ea77f1189de1c70447efa8dea11bb875  ./migrations/0
 d58aff698c1c6061bbbaa648d301485e8dbf7a5c829ca95166d0af52a900f244  ./migrations/0014_ledger_hardening.sql
 8cb58ee8ecc7797d53453b007735179d54b9102b111b45d080684415dbe129d5  ./migrations/0015_event_delivery.sql
 350cd21bdfac1d7e1553fa2f5e26874134f82f91e25700a53cd054e7eba48a2b  ./migrations/0016_event_trace_context.sql
+689f09eb2867999de7fd9f8aaec2dd3edaabc9d73a1e349a55ec1016de1e8b07  ./migrations/0017_identity_language.sql
 2d8a102f915d9d27ccad843192e43605e33b82910190f936a3aea458482b2e4b  ./tests/concurrency.sh
-087dbaf737f1649572d26184a7482d737331ad501ac01d0760da9999db8b606b  ./tests/invariants.sql
+68d800390113dd02fda7950d1dfb409459d872e992779dacb86a0a440c0d0319  ./tests/invariants.sql
 97af1bd0c0e3e2410c15250b7a9d4991980de58e53258b09bf12328bf4880ee0  ./tests/run.sh
 c0306645b17b4f8ce9888a1a41bdfb568ee8efe5f5f292b799d46bf889daa8f4  ./tools/migrate.mjs
 c5eb873216651b52e1723440bda144f93bca249a034eb4924b0fa12a6edef4f8  ./tools/package.json

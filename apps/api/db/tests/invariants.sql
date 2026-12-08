@@ -239,6 +239,9 @@ select test_helpers.expect_error(
   format($f$insert into identity.memberships (user_id, org_type, org_id, role) values (%L, 'store', %L, 'brand_admin')$f$,
          (select shopper from fx), (select store from fx)),
   '23514', 'identity: roles must match the organisation type');
+select test_helpers.expect_error(
+  format($f$update identity.users set language = 'English' where id = %L$f$, (select shopper from fx)),
+  '23514', 'identity: a language is a language pack code');
 
 -- ------------------------------------------------------------- grants
 do $$ begin
