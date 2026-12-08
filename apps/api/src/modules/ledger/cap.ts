@@ -79,3 +79,24 @@ export async function merchantMonth(db: Pool | PoolClient, storeId: string, at: 
     capKobo: Number((BigInt(sales) * BigInt(capBps)) / 10_000n),
   };
 }
+
+// Takes a reversed sale and its fee back off the month. The sales total comes down only as far
+// as the fees still charged that month allow, so the cap check keeps holding.
+export async function undoMerchantSale(
+  client: PoolClient,
+  storeId: string,
+  undo: { salesKobo: number; chargedKobo: number; rebatedKobo: number },
+  at: Date,
+): Promise<void> {
+  await lockMonth(client, storeId, at);
+  await client.query(
+    `UPDATE ledger.merchant_fee_months
+     SET fees_charged_kobo = fees_charged_kobo - $4,
+         fees_rebated_kobo = fees_rebated_kobo - $5,
+         chappi_sales_kobo = greatest(chappi_sales_kobo - $3,
+                                      CASE WHEN cap_bps = 0 THEN 0
+                                           ELSE ceil((fees_charged_kobo - $4) * 10000.0 / cap_bps)::bigint END)
+     WHERE store_id = $1 AND month = ${MONTH}`,
+    [storeId, at, undo.salesKobo, undo.chargedKobo, undo.rebatedKobo],
+  );
+}

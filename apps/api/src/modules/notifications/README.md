@@ -18,6 +18,10 @@ log and sign-in codes; T07-2 the live providers and push tokens. Delivery receip
   it on with `SEND_CODE_ADAPTER=notifications`.
 - `NotificationsSaleCode` is Verification's `SaleCodeSender`: the `sale_code` template (the
   code and the shop's name), SMS then WhatsApp, on the same `SEND_CODE_ADAPTER` setting.
+- `queue(client, userId, template, data, channels)` writes a message in the caller's
+  transaction, for event consumers: in-app shows at once, other channels wait for
+  `sendQueued()`, which the API runs every 5 seconds. Templates holding a secret are never
+  queued. `sale_receipt` is the shopper's receipt for a sale.
 - `TEMPLATES`: English text per channel with `{placeholders}`; fields marked secret (the code)
   are stored masked.
 

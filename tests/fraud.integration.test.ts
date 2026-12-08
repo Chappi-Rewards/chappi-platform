@@ -171,6 +171,7 @@ describe.skipIf(!enabled)('fraud limits', () => {
     shopperId,
     method: 'sale_qr',
     paymentConfirmed,
+    totalKobo: lines.reduce((sum, l) => sum + l.quantity * 10_000, 0),
     soldAt: soldAt.toISOString(),
     verifiedAt: soldAt.toISOString(),
     lines: lines.map((l) => ({

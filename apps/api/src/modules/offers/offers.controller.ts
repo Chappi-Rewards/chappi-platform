@@ -41,6 +41,12 @@ export class OffersController {
     });
   }
 
+  @Put(':storeId/points-rate')
+  @Roles('merchant_owner')
+  setStorePointsRate(@Req() request: Signed, @Param('storeId') storeId: string, @Body() body: Record<string, unknown> | null) {
+    return this.offers.setPointsRate(currentTransaction(), request.caller, storeId, body ?? {});
+  }
+
   @Post(':storeId/sync')
   @Roles('merchant_owner', 'merchant_staff')
   @HttpCode(200)

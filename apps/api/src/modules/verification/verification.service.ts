@@ -511,6 +511,29 @@ export class VerificationService {
     );
   }
 
+  // A verified sale is undone (goods returned, a refund): it shows as unverified and its rewards
+  // come off. Refunds call this; no route of its own.
+  async reverseSale(client: PoolClient, saleId: string, reason: string): Promise<Sale> {
+    if (!reason.trim()) throw failure(400, 'reason_required', 'Say why the sale is reversed');
+    const found = await client.query<SaleRow>(`SELECT ${SALE_COLUMNS} FROM verification.sales WHERE id = $1 FOR UPDATE`, [saleId]);
+    const sale = found.rows[0];
+    if (!sale) throw failure(404, 'not_found', 'No such sale');
+    if (sale.status !== 'verified') throw failure(409, 'not_verified', 'Only a verified sale can be reversed');
+    const updated = await client.query<SaleRow>(
+      `UPDATE verification.sales SET status = 'reversed', reversed_at = now(), reversal_reason = $2
+       WHERE id = $1 RETURNING ${SALE_COLUMNS}`,
+      [saleId, reason.trim()],
+    );
+    await publishEvent(client, {
+      schema: 'verification',
+      aggregateType: 'sale',
+      aggregateId: saleId,
+      eventType: 'sale.reversed',
+      payload: { saleId, storeId: sale.store_id, shopperId: sale.customer_user_id, reason: reason.trim() },
+    });
+    return this.view(client, updated.rows[0], 'system');
+  }
+
   // Offline sales not confirmed within 24 hours of the sale end unverified. Run by a scheduled
   // worker; returns the sales it ended.
   async expireOffline(client: PoolClient): Promise<string[]> {

@@ -872,6 +872,10 @@ const EXAMPLES: Record<
     body: { priceKobo: 65000, stock: 40 },
   },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
+  setStorePointsRate: {
+    path: '/v1/stores/st-alhaji-musa/points-rate',
+    body: { pointsRateBps: 200 },
+  },
   listNearbyOffers: {
     path: '/v1/catalogue/products/p-malt/nearby?lat=6.5&lng=3.35&radiusM=50000',
     token: SHOPPER,

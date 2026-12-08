@@ -93,3 +93,14 @@ export async function pointsOutstanding(db: Pool | PoolClient): Promise<number> 
   );
   return Number(found.rows[0].kobo);
 }
+
+// Takes what is left of one lot, as part of a reversal or claw-back transaction that debits the
+// lot's points account by the same amount.
+export async function consumeLot(client: PoolClient, lotId: string, transactionId: string, points: number): Promise<void> {
+  wholePoints(points);
+  await client.query('INSERT INTO ledger.point_lot_consumptions (lot_id, transaction_id, points) VALUES ($1, $2, $3)', [
+    lotId,
+    transactionId,
+    points,
+  ]);
+}

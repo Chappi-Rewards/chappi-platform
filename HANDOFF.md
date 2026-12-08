@@ -1,23 +1,21 @@
 # Handoff
 
 ## What changed
-- T09: the Fraud and risk module. Every sale.verified is checked against the four limits in
-  params.ts: shopper units of a campaign product (3 a day, 10 a week), one phone at 2 stores a
-  day, 3 times the store's baseline from its first 4 weeks, and the recorded stock.
-- Outcome per sale, clean or flagged with reasons and details, recorded once with its
-  duration; sale.cleared or sale.flagged published. Flagged sales go on one open case per store.
-- Cases: notes, a hold (one person), and release, claw-back or suspension approved by a second
-  person; case.decided and store.suspended published for the Ledger and other services.
-- The store's payment-confirmed share is shown on its case as evidence only.
-- Offers gains stockBefore. Migration 0027 with database checks; contract (stock rule,
-  suspend, notes route, share), mocks and the ops console's labels updated.
+- T10: rewards posting. After Fraud checks a verified sale, the Ledger posts the store's own
+  points to the shopper (paid from the store) and the 0.5% rewards fee to the store, both
+  citing the sale, once per sale (ledger.sale_rewards, migration 0028 with database checks).
+- Points rate per store: default 1%, 0.5% to 5% (params), set by the owner with
+  PUT /v1/stores/{id}/points-rate.
+- Receipt: queued in the posting transaction (in-app at once, push by the delivery worker).
+- Reversal: Verification.reverseSale publishes sale.reversed; it and a fraud claw-back undo
+  the points (unspent ones), the fee and the month's cap figures, once.
+- Fraud's outcome events carry the sale total and time. Contract, mock and READMEs updated.
 
-## Acceptance
-- One test per limit at the boundary (allowed) and one above it (flagged).
-- 95th percentile check time under 200 ms with 1 million sales of history (local).
-
-## Open issues
-- Acting on store.suspended and case.decided, and the ops console screens (BACKLOG.md).
+## Acceptance (GATE)
+- Done locally, in the end-to-end flow test over HTTP: exact kobo on the shopper, merchant and
+  Chappi revenue accounts; ten replays post once; reversal returns every account.
+- Open: the same flow on staging (needs T01-2), the staging checks from earlier tasks
+  (DECISIONS.md, T01 split), and a person's sign-off. T11 does not start before then.
 
 ## Next task
-- T10 checkpoint, per the combined order.
+- Held at the T10 gate. Next after sign-off: T11, per the combined order.

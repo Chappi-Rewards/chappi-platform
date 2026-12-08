@@ -2851,6 +2851,25 @@
           "404": {"$ref": "#/components/responses/NotFound"}
         }
       }
+    },
+    "/v1/stores/{storeId}/points-rate": {
+      "put": {
+        "tags": ["Offers and stock"],
+        "operationId": "setStorePointsRate",
+        "summary": "The owner sets the points the store gives on each sale, 50 to 500 basis points (default 100); it applies to sales verified from then on",
+        "parameters": [
+          {"name": "storeId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PointsRate"}}}},
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Store"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
     }
   },
   "components": {
@@ -5228,6 +5247,11 @@
           "applied": {"type": "array", "items": {"$ref": "#/components/schemas/Id"}},
           "conflicts": {"type": "array", "items": {"$ref": "#/components/schemas/SyncConflict"}}
         }
+      },
+      "PointsRate": {
+        "type": "object",
+        "required": ["pointsRateBps"],
+        "properties": {"pointsRateBps": {"type": "integer", "minimum": 50, "maximum": 500}}
       }
     }
   }

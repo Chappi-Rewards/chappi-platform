@@ -32,6 +32,16 @@ T04-1 built postings, T04-2 fee schedules and the merchant fee cap, T04-3 points
   calls `ledger.expire_points`, which returns each lot to its funder. `pointsOf(db, shopperId)`.
 - `checkPointsGap(client, fundedCashKobo)` records points outstanding against the funded cash
   the payment partner holds and publishes `ledger.points_gap` on any difference.
+- `rewards({ ledger, rates, stores, receipts })` posts rewards on verified sales (T10). Its
+  subscriber `ledger.risk` runs after Fraud's check (`sale.cleared` or `sale.flagged`): the
+  shopper gets the store's own points (its rate, 0.5% to 5%, whole points rounded down), paid
+  from the store's merchant payable, and the store pays the 0.5% rewards fee on the sale, both
+  citing the sale. A receipt is queued with the points earned and the balance. A small sale
+  whose points round to nothing earns none and pays no fee, but counts towards the fee cap.
+- Each sale posts once (`ledger.sale_rewards`). `sale.reversed` (subscriber
+  `ledger.verification`) and a fraud case's claw-back undo it once: unspent points go back to
+  the store (points already spent stay spent), the fee is refunded and the month's cap figures
+  restored. A sale reversed before it posted never posts.
 - Route: `GET /v1/me/points` (shopper) gives `{ points, valueKobo }`.
 - An account is named by party and purpose (`AccountRef`); it opens the first time it is used.
   Chappi and partner accounts have no owner; revenue accounts name their revenue line.

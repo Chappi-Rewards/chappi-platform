@@ -76,3 +76,5 @@ Merchant app: send customerPhone with offline sales and confirm their codes on s
 Ops console: show case notes, the payment-confirmed share and each flag's sale on the fraud case screen, with a note box and a suspend action.
 Offers and Verification: act on store.suspended (hide the store's offers and refuse its sales) and on case.decided for the Ledger's holds and claw-backs (T10, T22).
 Fraud: run the 200 ms rule-time check against staging with the load test once staging is up.
+T10 gate: a flow test against staging (sign in, open store, add offer, record sale, confirm code, exact kobo on shopper, merchant and Chappi revenue accounts) once T01-2 is up, using a staging code reader or test numbers; then a person signs off.
+Notifications: retry failed queued deliveries with backoff; a receipt when a sale's rewards are reversed.

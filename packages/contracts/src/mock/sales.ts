@@ -1,5 +1,7 @@
 import { noteVerifiedSale } from './fieldwork.js';
 import {
+  MERCHANT_POINTS_MAX_BPS,
+  MERCHANT_POINTS_MIN_BPS,
   NEARBY_DEFAULT_RADIUS_METRES,
   NEARBY_MAX_RADIUS_METRES,
   NEARBY_MIN_RADIUS_METRES,
@@ -162,6 +164,23 @@ export const salesHandlers: Record<string, Handler> = {
     offer.hidden = false;
     offer.version = (offer.version ?? 0) + 1;
     return ok(offer);
+  },
+
+  setStorePointsRate: (ctx) => {
+    const { storeId } = ctx.params;
+    const refused = merchantStore(ctx, storeId);
+    if (refused) return refused;
+    const rate = (ctx.body as S['PointsRate'] | null)?.pointsRateBps;
+    if (
+      !Number.isInteger(rate) ||
+      (rate as number) < MERCHANT_POINTS_MIN_BPS ||
+      (rate as number) > MERCHANT_POINTS_MAX_BPS
+    )
+      return error(400, 'invalid_rate', 'The points rate is out of range');
+    const store = ctx.state.stores.find((s) => s.id === storeId);
+    if (!store) return error(404, 'not_found', 'No such store');
+    store.pointsRateBps = rate as number;
+    return ok(store);
   },
 
   // Nearest first, then cheapest; equal distance and price rank equally whatever the store type.
