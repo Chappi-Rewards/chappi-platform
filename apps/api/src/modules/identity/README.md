@@ -1,8 +1,8 @@
 # Identity
 
 Who is calling, and as what. T03-1 built phone sign-in, T03-2 shop staff and shop devices,
-T03-3 the shopper's profile, transaction PIN, consent and data requests; Keycloak for web users
-follows in T03-4.
+T03-3 the shopper's profile, transaction PIN, consent and data requests, T03-4 web users
+through Keycloak (infra/keycloak).
 
 ## Public interface (`index.ts`)
 
@@ -10,6 +10,9 @@ follows in T03-4.
   `authenticator` and the `service`. The app shell wires it at startup (src/runtime.ts).
 - `keysFrom(env)` reads `IDENTITY_FIELD_KEY`, `IDENTITY_LOOKUP_KEY` and `IDENTITY_TOKEN_KEY`:
   three different 32-byte random keys, base64. They live in the secrets store, never in code.
+- `web: { issuer, clients, keys }` turns on Keycloak tokens for web users; the startup reads
+  `KEYCLOAK_ISSUER` and `KEYCLOAK_CLIENTS`. `KeycloakKeySource` reads the realm's published keys;
+  tests pass their own `SigningKeySource`.
 - `SendCode` is how a code reaches a phone; `FakeSendCode` sends nothing and keeps the last code
   for tests. The startup picks the adapter from `SEND_CODE_ADAPTER` (only `fake`, refused in
   production, until T07 adds the live one). No other file chooses an adapter.
@@ -40,6 +43,14 @@ follows in T03-4.
 | POST /v1/auth/staff-sessions | the device | PIN sign-in; 5 wrong PINs lock it for 30 minutes. The session has only `merchant_staff` and acts only for that store. |
 
 Errors are `{ error, message }`. Limits come from packages/config/params.ts.
+
+## Web users
+
+A Keycloak token (RS256, checked against the realm's keys, issuer and allowed clients) is tied
+to the Chappi account with the same phone the first time it is used, then found by its Keycloak
+subject. A person with an ops membership or a brand_admin membership must have passed the
+authenticator step (`acr` of `mfa`), or the API answers `401 mfa_required`. A web session's
+roles come from memberships and never include shopper. Unknown logins get `401 not_linked`.
 
 ## Data
 

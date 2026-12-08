@@ -11,12 +11,15 @@ import type { SendCode } from './send-code.js';
 import { StaffController } from './staff.controller.js';
 import { StaffService, type PinRedis } from './staff.service.js';
 import { AccessTokens } from './tokens.js';
+import { WebTokens, type SigningKeySource } from './web-tokens.js';
 
 export interface IdentityOptions {
   pool: Pool;
   redis: PinRedis;
   keys: IdentityKeys;
   sendCode: SendCode;
+  // Keycloak for web users; leave out to accept only phone sign-in tokens.
+  web?: { issuer: string; clients: string[]; keys: SigningKeySource };
 }
 
 export interface Identity {
@@ -53,7 +56,14 @@ export function identity(options: IdentityOptions): Identity {
         { provide: AccountService, useValue: account },
       ],
     },
-    authenticator: new TokenAuthenticator(tokens),
+    authenticator: new TokenAuthenticator(
+      tokens,
+      options.web && {
+        tokens: new WebTokens(options.web.keys, options.web.issuer, new Set(options.web.clients)),
+        pool: options.pool,
+        cipher,
+      },
+    ),
     service,
     staff,
     account,

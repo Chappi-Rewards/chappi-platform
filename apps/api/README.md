@@ -8,7 +8,8 @@ Callers sign in through the Identity module (src/modules/identity) and send its 
 `Authorization: Bearer`. Controllers are protected by default; `Public()` permits anonymous
 reads, `PublicWrite()` permits an anonymous write (sign-in only), and `Roles(...)` restricts
 access to verified callers. Other anonymous writes are rejected. Startup needs the identity
-keys and the code sender; see the module README. The gateway counts requests in Redis at the fixed limits in
+keys and the code sender, and accepts Keycloak tokens for web users when `KEYCLOAK_ISSUER` is
+set; see the module README and infra/keycloak. The gateway counts requests in Redis at the fixed limits in
 `packages/config/params.ts` and returns 429 with `Retry-After` when exceeded. By default the
 network address is the direct peer. Behind edge proxies, set `TRUSTED_PROXY_CIDRS` to a
 comma-separated list of their explicitly trusted IP addresses or CIDRs. Invalid entries stop
