@@ -2357,6 +2357,164 @@
           "401": {"$ref": "#/components/responses/Unauthorised"}
         }
       }
+    },
+    "/v1/stores/{storeId}/devices": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "registerShopDevice",
+        "summary": "Register this phone as a shop device, where staff sign in with their PIN. Shop owner only. The secret is shown once; the device keeps it",
+        "parameters": [
+          {"name": "storeId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShopDeviceRequest"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShopDevice"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/stores/{storeId}/devices/{deviceId}": {
+      "delete": {
+        "tags": ["Identity"],
+        "operationId": "revokeShopDevice",
+        "summary": "Stop a shop device; every staff session on it ends. Shop owner only.",
+        "parameters": [
+          {"name": "storeId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"name": "deviceId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Revoked"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/stores/{storeId}/staff": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "listStoreStaff",
+        "summary": "The shop's staff. Shop owner only.",
+        "parameters": [{"name": "storeId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StaffList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      },
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "addStoreStaff",
+        "summary": "Add a person to the shop as cashier or store manager, with a 4-digit PIN. Shop owner only.",
+        "parameters": [
+          {"name": "storeId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewStaff"}}}},
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StaffMember"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/stores/{storeId}/staff/{userId}/pin": {
+      "put": {
+        "tags": ["Identity"],
+        "operationId": "setStaffPin",
+        "summary": "Set a new PIN for a staff member, which also lifts a lock. Shop owner only.",
+        "parameters": [
+          {"name": "storeId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"name": "userId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StaffPin"}}}},
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PinSet"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/stores/{storeId}/staff/{userId}": {
+      "delete": {
+        "tags": ["Identity"],
+        "operationId": "removeStoreStaff",
+        "summary": "Remove a person from the shop's staff; their shop sessions end. Shop owner only.",
+        "parameters": [
+          {"name": "storeId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"name": "userId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Removed"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/devices/{deviceId}/staff": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "listDeviceStaff",
+        "summary": "The staff a shop device shows on its sign-in screen",
+        "security": [],
+        "parameters": [
+          {"name": "deviceId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {
+            "name": "X-Device-Secret",
+            "in": "header",
+            "required": true,
+            "description": "The secret from registerShopDevice",
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DeviceStaff"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"}
+        }
+      }
+    },
+    "/v1/auth/staff-sessions": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "staffSignIn",
+        "summary": "Staff sign in on a shop device with their PIN; the session acts only for that shop. 5 wrong PINs lock it for 30 minutes",
+        "security": [],
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StaffSignIn"}}}},
+        "responses": {
+          "201": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Session"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "423": {"$ref": "#/components/responses/Locked"}
+        }
+      }
     }
   },
   "components": {
@@ -2408,7 +2566,7 @@
       },
       "Role": {
         "type": "string",
-        "enum": ["shopper", "merchant_owner", "merchant_staff", "field_agent", "field_supervisor", "city_manager", "distributor", "brand", "ops_support", "ops_fraud", "ops_finance", "ops_admin"]
+        "enum": ["shopper", "merchant_owner", "merchant_staff", "field_agent", "field_supervisor", "city_manager", "distributor", "brand", "ops_catalogue", "ops_support", "ops_fraud", "ops_finance", "ops_admin"]
       },
       "Me": {
         "type": "object",
@@ -4477,7 +4635,68 @@
         "properties": {"url": {"type": "string"}, "bytes": {"type": "integer", "minimum": 1}}
       },
       "RefreshRequest": {"type": "object", "required": ["refreshToken"], "properties": {"refreshToken": {"type": "string"}}},
-      "SignedOut": {"type": "object", "required": ["signedOut"], "properties": {"signedOut": {"type": "boolean", "const": true}}}
+      "SignedOut": {"type": "object", "required": ["signedOut"], "properties": {"signedOut": {"type": "boolean", "const": true}}},
+      "ShopDeviceRequest": {
+        "type": "object",
+        "required": ["platform"],
+        "properties": {"platform": {"type": "string", "enum": ["android", "ios"]}}
+      },
+      "ShopDevice": {
+        "type": "object",
+        "required": ["deviceId", "deviceSecret"],
+        "properties": {
+          "deviceId": {"$ref": "#/components/schemas/Id"},
+          "deviceSecret": {"type": "string", "description": "Kept in the device's secure storage; never shown again"}
+        }
+      },
+      "StaffRole": {"type": "string", "enum": ["store_manager", "cashier"]},
+      "StaffMember": {
+        "type": "object",
+        "required": ["userId", "name", "role", "phone"],
+        "properties": {
+          "userId": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "role": {"$ref": "#/components/schemas/StaffRole"},
+          "phone": {"type": "string", "description": "Masked"}
+        }
+      },
+      "StaffList": {
+        "type": "object",
+        "required": ["staff"],
+        "properties": {"staff": {"type": "array", "items": {"$ref": "#/components/schemas/StaffMember"}}}
+      },
+      "NewStaff": {
+        "type": "object",
+        "required": ["phone", "name", "role", "pin"],
+        "properties": {
+          "phone": {"type": "string", "pattern": "^\\+234[0-9]{10}$"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 80},
+          "role": {"$ref": "#/components/schemas/StaffRole"},
+          "pin": {"type": "string", "pattern": "^[0-9]{4}$"}
+        }
+      },
+      "StaffPin": {"type": "object", "required": ["pin"], "properties": {"pin": {"type": "string", "pattern": "^[0-9]{4}$"}}},
+      "PinSet": {"type": "object", "required": ["pinSet"], "properties": {"pinSet": {"type": "boolean", "const": true}}},
+      "Revoked": {"type": "object", "required": ["revoked"], "properties": {"revoked": {"type": "boolean", "const": true}}},
+      "Removed": {"type": "object", "required": ["removed"], "properties": {"removed": {"type": "boolean", "const": true}}},
+      "DeviceStaff": {
+        "type": "object",
+        "required": ["storeId", "staff"],
+        "properties": {
+          "storeId": {"$ref": "#/components/schemas/Id"},
+          "staff": {"type": "array", "items": {"$ref": "#/components/schemas/StaffMember"}}
+        }
+      },
+      "StaffSignIn": {
+        "type": "object",
+        "required": ["deviceId", "deviceSecret", "userId", "pin"],
+        "properties": {
+          "deviceId": {"$ref": "#/components/schemas/Id"},
+          "deviceSecret": {"type": "string"},
+          "userId": {"$ref": "#/components/schemas/Id"},
+          "pin": {"type": "string", "pattern": "^[0-9]{4}$"}
+        }
+      }
     }
   }
 }

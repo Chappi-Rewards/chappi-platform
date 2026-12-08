@@ -1,9 +1,9 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Put, Req } from '@nestjs/common';
-import { PublicWrite, type GatewayRequest } from '../../gateway.js';
+import { PublicWrite, type Caller, type GatewayRequest } from '../../gateway.js';
 import { currentTransaction } from '../../idempotency.js';
 import { IdentityService } from './identity.service.js';
 
-type Signed = GatewayRequest & { caller: { id: string } };
+type Signed = GatewayRequest & { caller: Caller };
 
 // The device a code request comes from: the app's install ID when it sends one, else the
 // network address.
@@ -48,7 +48,7 @@ export class IdentityController {
 
   @Get('me')
   getMe(@Req() request: Signed) {
-    return this.identity.meForRead(request.caller.id);
+    return this.identity.meForRead(request.caller);
   }
 
   @Put('me/language')

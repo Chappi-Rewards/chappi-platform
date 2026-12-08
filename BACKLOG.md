@@ -44,3 +44,5 @@ Shopper app (T02A remainder): run eas init under the Chappi Expo organisation, s
 Merchant, field and portal apps: on the real API an unknown phone signs in as a shopper, so each app should say when the phone has no shop, supplier or team role instead of expecting 404.
 Apps: keep the refresh token in secure storage and call refreshSession when a call answers 401.
 Identity: live SendCode adapter over Notifications (T07), and the three identity keys in the secrets store for each environment (T01-2).
+Merchant app: Staff screens (add staff with PIN, list, remove), shop device registration, and the staff PIN sign-in screen on a registered device, against the T03-2 routes.
+Identity: let the owner grant a store manager more than staff work (players.md: access unless the owner grants it).

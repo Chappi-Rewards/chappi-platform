@@ -242,6 +242,18 @@ select test_helpers.expect_error(
 select test_helpers.expect_error(
   format($f$update identity.users set language = 'English' where id = %L$f$, (select shopper from fx)),
   '23514', 'identity: a language is a language pack code');
+select test_helpers.expect_error(
+  format($f$insert into identity.memberships (user_id, org_type, org_id, role) values (%L, 'store', %L, 'cashier')$f$,
+         (select shopper from fx), (select store from fx)),
+  '23514', 'identity: shop staff must have a PIN');
+select test_helpers.expect_error(
+  format($f$insert into identity.memberships (user_id, org_type, org_id, role, pin_hash) values (%L, 'store', %L, 'owner', '\x01')$f$,
+         (select shopper from fx), (select store from fx)),
+  '23514', 'identity: a shop owner has no staff PIN');
+select test_helpers.expect_error(
+  format($f$insert into identity.devices (user_id, platform, app, trusted) values (%L, 'android', 'merchant', true)$f$,
+         (select shopper from fx)),
+  '23514', 'identity: a trusted device belongs to a store and has a secret');
 
 -- ------------------------------------------------------------- grants
 do $$ begin

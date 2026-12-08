@@ -2,6 +2,7 @@ import { HttpException } from '@nestjs/common';
 import type { Pool, PoolClient } from 'pg';
 import { REFRESH_TOKEN_DAYS } from '../../../../../packages/config/params.js';
 import { publishEvent } from '../../events.js';
+import type { Caller } from '../../gateway.js';
 import { FieldCipher } from './cipher.js';
 import { SignInCodes } from './codes.js';
 import { rolesFor } from './roles.js';
@@ -35,6 +36,12 @@ export function failure(status: number, error: string, message: string): HttpExc
 
 export function maskPhone(phone: string): string {
   return `${phone.slice(0, 7)}****${phone.slice(-3)}`;
+}
+
+// A shop staff session: one store, one device, the staff role only.
+export interface StaffScope {
+  storeId: string;
+  deviceId: string;
 }
 
 export interface IdentityDependencies {
@@ -113,8 +120,14 @@ export class IdentityService {
     if (typeof refreshToken !== 'string' || refreshToken.length === 0) {
       throw failure(401, 'signed_out', 'Sign in again');
     }
-    const row = await client.query<{ id: string; user_id: string; revoked: boolean; expired: boolean }>(
-      `SELECT id, user_id, revoked_at IS NOT NULL AS revoked, expires_at <= now() AS expired
+    const row = await client.query<{
+      id: string;
+      user_id: string;
+      device_id: string | null;
+      revoked: boolean;
+      expired: boolean;
+    }>(
+      `SELECT id, user_id, device_id, revoked_at IS NOT NULL AS revoked, expires_at <= now() AS expired
        FROM identity.refresh_tokens WHERE token_hash = $1 FOR UPDATE`,
       [refreshTokenHash(refreshToken)],
     );
@@ -134,7 +147,18 @@ export class IdentityService {
       token.user_id,
     ]);
     if (user.rows[0]?.status !== 'active') throw failure(401, 'signed_out', 'Sign in again');
-    return this.startSession(client, token.user_id);
+    if (!token.device_id) return this.startSession(client, token.user_id);
+    // A staff session stays one only while the shop device and the staff membership last.
+    const staff = await client.query<{ store_id: string }>(
+      `SELECT d.store_id FROM identity.devices d
+       JOIN identity.memberships m ON m.org_type = 'store' AND m.org_id = d.store_id
+         AND m.user_id = $2 AND m.revoked_at IS NULL AND m.role <> 'owner'
+       WHERE d.id = $1 AND d.trusted AND d.revoked_at IS NULL`,
+      [token.device_id, token.user_id],
+    );
+    const store = staff.rows[0]?.store_id;
+    if (!store) throw failure(401, 'signed_out', 'Sign in again');
+    return this.startSession(client, token.user_id, { storeId: store, deviceId: token.device_id });
   }
 
   async signOut(client: PoolClient, userId: string, refreshToken: unknown): Promise<{ signedOut: true }> {
@@ -155,8 +179,11 @@ export class IdentityService {
     return this.me(client, userId);
   }
 
-  meForRead(userId: string): Promise<Me> {
-    return this.me(this.deps.pool, userId);
+  // A staff session sees only its store and the staff role.
+  async meForRead(caller: Caller): Promise<Me> {
+    const me = await this.me(this.deps.pool, caller.id);
+    if (!caller.storeId) return me;
+    return { id: me.id, phone: me.phone, name: me.name, roles: caller.roles, language: me.language, storeIds: [caller.storeId] };
   }
 
   async me(db: Pool | PoolClient, userId: string): Promise<Me> {
@@ -184,15 +211,18 @@ export class IdentityService {
     };
   }
 
-  private async startSession(client: PoolClient, userId: string): Promise<Session> {
-    const me = await this.me(client, userId);
+  async startSession(client: PoolClient, userId: string, staff?: StaffScope): Promise<Session> {
+    const full = await this.me(client, userId);
+    const me: Me = staff
+      ? { id: full.id, phone: full.phone, name: full.name, roles: ['merchant_staff'], language: full.language, storeIds: [staff.storeId] }
+      : full;
     const refresh = newRefreshToken();
     await client.query(
-      `INSERT INTO identity.refresh_tokens (user_id, token_hash, expires_at)
-       VALUES ($1, $2, now() + make_interval(days => $3))`,
-      [userId, refresh.hash, REFRESH_TOKEN_DAYS],
+      `INSERT INTO identity.refresh_tokens (user_id, device_id, token_hash, expires_at)
+       VALUES ($1, $2, $3, now() + make_interval(days => $4))`,
+      [userId, staff?.deviceId ?? null, refresh.hash, REFRESH_TOKEN_DAYS],
     );
-    const access = this.deps.tokens.issue(userId, me.roles);
+    const access = this.deps.tokens.issue(userId, me.roles, staff?.storeId);
     return { token: access.token, expiresIn: access.expiresIn, refreshToken: refresh.token, me };
   }
 }

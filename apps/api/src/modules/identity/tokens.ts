@@ -8,6 +8,7 @@ export interface AccessClaims {
   sub: string;
   roles: string[];
   exp: number;
+  store?: string;
 }
 
 const PREFIX = 'v1';
@@ -18,12 +19,13 @@ export class AccessTokens {
     private readonly now: () => number = Date.now,
   ) {}
 
-  issue(userId: string, roles: string[]): { token: string; expiresIn: number } {
+  issue(userId: string, roles: string[], store?: string): { token: string; expiresIn: number } {
     const expiresIn = ACCESS_TOKEN_MINUTES * 60;
     const claims: AccessClaims = {
       sub: userId,
       roles,
       exp: Math.floor(this.now() / 1000) + expiresIn,
+      ...(store ? { store } : {}),
     };
     const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
     return { token: `${PREFIX}.${payload}.${this.sign(payload)}`, expiresIn };
@@ -57,7 +59,8 @@ function isClaims(value: unknown): value is AccessClaims {
     typeof claims.sub === 'string' &&
     Array.isArray(claims.roles) &&
     claims.roles.every((role) => typeof role === 'string') &&
-    typeof claims.exp === 'number'
+    typeof claims.exp === 'number' &&
+    (claims.store === undefined || typeof claims.store === 'string')
   );
 }
 

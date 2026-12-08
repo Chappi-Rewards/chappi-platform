@@ -269,6 +269,26 @@ const onboard = async (mock: Mock, steps: ('location' | 'kit')[] = []) => {
   if (steps.includes('kit'))
     await call(mock, 'put', `${OB}/kit`, SHOP_KIT, 'onb-kit', AGENT);
 };
+const CASHIER = {
+  phone: '+2348030000031',
+  name: 'Hauwa',
+  role: 'cashier',
+  pin: '1234',
+};
+const shopDevice = (mock: Mock) =>
+  call(
+    mock,
+    'post',
+    '/v1/stores/st-alhaji-musa/devices',
+    { platform: 'android' },
+    'dev-setup',
+  );
+const addCashier = (mock: Mock) =>
+  call(mock, 'post', '/v1/stores/st-alhaji-musa/staff', CASHIER, 'staff-setup');
+const deviceWithCashier = async (mock: Mock) => {
+  await addCashier(mock);
+  await shopDevice(mock);
+};
 const EXAMPLES: Record<
   string,
   {
@@ -731,6 +751,48 @@ const EXAMPLES: Record<
     path: '/v1/auth/sign-out',
     body: { refreshToken: 'refresh:mock-merchant' },
   },
+  registerShopDevice: {
+    path: '/v1/stores/st-alhaji-musa/devices',
+    body: { platform: 'android' },
+    status: 201,
+  },
+  revokeShopDevice: {
+    path: '/v1/stores/st-alhaji-musa/devices/dev-1',
+    setup: shopDevice,
+  },
+  listStoreStaff: {
+    path: '/v1/stores/st-alhaji-musa/staff',
+    setup: addCashier,
+  },
+  addStoreStaff: {
+    path: '/v1/stores/st-alhaji-musa/staff',
+    body: CASHIER,
+    status: 201,
+  },
+  setStaffPin: {
+    path: '/v1/stores/st-alhaji-musa/staff/staff-1/pin',
+    body: { pin: '4321' },
+    setup: addCashier,
+  },
+  removeStoreStaff: {
+    path: '/v1/stores/st-alhaji-musa/staff/staff-1',
+    setup: addCashier,
+  },
+  listDeviceStaff: {
+    path: '/v1/devices/dev-2/staff',
+    setup: deviceWithCashier,
+  },
+  staffSignIn: {
+    path: '/v1/auth/staff-sessions',
+    body: {
+      deviceId: 'dev-2',
+      deviceSecret: 'secret-dev-2',
+      userId: 'staff-1',
+      pin: '1234',
+    },
+    status: 201,
+    setup: deviceWithCashier,
+  },
   setStoreOffer: {
     path: '/v1/stores/st-alhaji-musa/offers/p-malt',
     body: { priceKobo: 65000, stock: 40 },
@@ -764,8 +826,8 @@ async function call(
   if (body !== undefined) {
     init.body = JSON.stringify(body);
     headers['Content-Type'] = 'application/json';
-    headers['Idempotency-Key'] = key.padEnd(8, '-');
   }
+  if (method !== 'get') headers['Idempotency-Key'] = key.padEnd(8, '-');
   const response = await mock(`http://mock.chappi${path}`, init);
   return { status: response.status, body: await response.json() };
 }

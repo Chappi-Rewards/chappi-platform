@@ -18,6 +18,8 @@ import {
 export interface Caller {
   id: string;
   roles: string[];
+  // Set for shop staff signed in with a PIN: the one store the session may act for.
+  storeId?: string;
 }
 
 export interface GatewayRequest {

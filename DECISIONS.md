@@ -96,3 +96,13 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   interface. The fake code sender is refused when NODE_ENV is production.
 - The gateway gains PublicWrite(): an anonymous write's Idempotency-Key is scoped to a UUID
   derived from the network address.
+- Shop staff (T03-2): the owner registers the shop phone as a device and it keeps a secret;
+  staff pick their name and enter their PIN there. A staff session carries only merchant_staff
+  and one store, refreshes only while the device and the membership last, and never includes
+  the person's shopper role. PINs are keyed with the lookup key, then scrypt; 5 wrong tries lock
+  for 30 minutes (new params STAFF_PIN_*), counted in Redis.
+- Staff names go in identity.shopper_profiles, the one place a person's name is kept.
+- Every staff route is for the store's owner only; managers get more when the owner can grant
+  them (players.md), not yet specified.
+- New membership roles ops_field_supervisor and ops_city_manager (migration 0018), and
+  ops_catalogue joins the contract's roles.

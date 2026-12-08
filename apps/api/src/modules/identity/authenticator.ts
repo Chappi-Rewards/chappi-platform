@@ -9,6 +9,9 @@ export class TokenAuthenticator implements Authenticator {
     const header = request.headers.authorization;
     if (typeof header !== 'string' || !header.startsWith('Bearer ')) return null;
     const claims = this.tokens.verify(header.slice('Bearer '.length).trim());
-    return claims ? { id: claims.sub, roles: claims.roles } : null;
+    if (!claims) return null;
+    return claims.store
+      ? { id: claims.sub, roles: claims.roles, storeId: claims.store }
+      : { id: claims.sub, roles: claims.roles };
   }
 }
