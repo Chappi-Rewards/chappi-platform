@@ -1,23 +1,22 @@
 # Handoff
 
 ## What changed
-- T04-3: points in the Ledger module. issuePoints() debits the funder (merchant payable,
-  brand wallet or launch budget), credits the shopper's points account for that funder and adds
-  a lot that matches the credit, expiring in 12 months. spendPoints() goes only through
-  ledger.spend_points (soonest-expiring first, locked, overspend refused) and debits each
-  funder's points account. expirePoints() returns expired points to their funders.
-- checkPointsGap() records points outstanding against funded cash and publishes
-  ledger.points_gap on a difference. GET /v1/me/points gives the shopper points and value.
-- T04 Ledger is complete: postings, fees and cap, points. Coverage 100% of lines.
-- Tested: five spends racing for 100 points, three succeed and none overspends.
+- T05-1: the Catalogue module. Barcode lookup checks the catalogue, then GS1 (fake adapter
+  until T05-3); a barcode GS1 knows becomes a pending product in the review queue. Stores
+  submit missing products (Chappi code for unbarcoded goods). Ops approve, merge into a live
+  product or reject with a reason; the queue shows overdue items and likely duplicates.
+- Merging moves every catalogue reference to the product kept and publishes product.merged.
+- Migration 0021: submission details, pg_trgm, an Uncategorised category, a database check.
+- Contract: the queue gains overdue and possibleDuplicates.
 
 ## Decisions
-- DECISIONS.md, Ledger (T04): the gap check waits for the partner's reserve figure (T11).
+- DECISIONS.md, Catalogue (T05): split, Uncategorised until review, free-text sizes kept,
+  photo optional, check digits enforced, trigram duplicates.
 
 ## Open issues
-- No worker runs the hourly gap check or daily expiry yet (BACKLOG.md).
-- On a database used for many local runs, events.integration's replay from 1970 can exceed its
-  1,000 relay rounds; CI uses a fresh database, where everything passes.
+- Store names in the queue are blank until Offers (T06) answers them.
+- Workers for the overdue alert, ledger expiry and gap check (BACKLOG.md).
 
 ## Next task
-- T05: Catalogue (master catalogue, barcode lookup, submissions and review).
+- T05-2: starter lists per shop type from a seed file, the category list, brand claims
+  (brand requests, ops approves, valid one year).

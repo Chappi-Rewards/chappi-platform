@@ -150,3 +150,16 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   so it is built and tested now and scheduled when Payments (T11) can read the partner's
   points reserve; until then nothing runs it hourly. Expiry runs through ledger.expire_points,
   which posts in the database and does not publish an event.
+
+## Catalogue (T05)
+- T05 is split: 1 products, barcode lookup with GS1, review queue, duplicates and merging;
+  2 starter lists and brand claims; 3 OpenSearch search with synonyms and the live GS1 adapter.
+- A submitted product waits in an "Uncategorised" category; approval files it under the brand
+  and category the store proposed (the reviewer can merge instead). The category list proper
+  comes with the starter lists.
+- Sizes the catalogue can read are stored as value and unit; others stay as the store wrote
+  them for the reviewer. An unbarcoded product may come without a photo, as the merchant app
+  has no camera step for it; migration 0021 drops the database rule that required one.
+- Barcodes need a right GTIN check digit, so misreads and typos never become records.
+- Duplicate detection uses trigram similarity of names (pg_trgm), with weight for the same
+  brand and the same size.

@@ -267,6 +267,12 @@ select test_helpers.expect_error(
          (select shopper from fx)),
   '23514', 'identity: a push token is stored with its hash');
 
+-- ------------------------------------------------------------ catalogue review
+select test_helpers.expect_error(
+  format($f$insert into catalogue.product_submissions (submitted_by, gtin, proposed_name, status, reviewed_at, reason)
+            values (%L, '96385074', 'Malt', 'rejected', now(), ' ')$f$, (select shopper from fx)),
+  '23514', 'catalogue: a rejected submission says why');
+
 -- ------------------------------------------------------------- grants
 do $$ begin
   set local role svc_catalogue;

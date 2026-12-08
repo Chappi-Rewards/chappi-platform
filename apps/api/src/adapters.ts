@@ -1,3 +1,4 @@
+import { FakeRegistry, type BarcodeRegistry } from './modules/catalogue/index.js';
 import {
   AfricasTalkingSms,
   FakeChannel,
@@ -91,4 +92,12 @@ export function channelAdapters(env: Env, fetchFn: Fetch = fetch): ChannelAdapte
     if (providers.length === 0) throw new Error(`NOTIFY_${channel.toUpperCase()}_ADAPTER names no provider`);
     return providers.length === 1 ? providers[0] : new ProviderChain(providers);
   });
+}
+
+// The GS1 Nigeria registry behind barcode lookups. Only the fake exists until T05-3 adds the
+// live adapter; the fake answers nothing and is refused in production.
+export function barcodeRegistry(env: Env): BarcodeRegistry {
+  const choice = env.CATALOGUE_REGISTRY_ADAPTER ?? 'fake';
+  if (choice === 'fake' && env.NODE_ENV !== 'production') return new FakeRegistry();
+  throw new Error(`CATALOGUE_REGISTRY_ADAPTER=${choice} is not available`);
 }
