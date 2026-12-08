@@ -6,21 +6,43 @@ import type { NodeSDK } from '@opentelemetry/sdk-node';
 import { appModule, configureGateway } from './app.js';
 import {
   FakeSendCode,
+  FieldCipher,
   identity,
   KeycloakKeySource,
   keysFrom,
   type IdentityOptions,
   type SendCode,
 } from './modules/identity/index.js';
+import {
+  FakeChannel,
+  NotificationsSendCode,
+  NotificationsService,
+  type ChannelAdapter,
+  type ContactBook,
+} from './modules/notifications/index.js';
 import { RelayLifecycle, ready } from './lifecycle.js';
 import { JsonLogger, log } from './logging.js';
 
 // Partner adapters are chosen here, at startup, and nowhere else: a module sees only the
 // interface. The fake sends nothing and is refused in production.
-export function sendCodeAdapter(env: Record<string, string | undefined>): SendCode {
+export function sendCodeAdapter(
+  env: Record<string, string | undefined>,
+  notifications?: NotificationsService,
+): SendCode {
   const choice = env.SEND_CODE_ADAPTER ?? 'fake';
+  if (choice === 'notifications' && notifications) return new NotificationsSendCode(notifications);
   if (choice === 'fake' && env.NODE_ENV !== 'production') return new FakeSendCode();
-  throw new Error(`SEND_CODE_ADAPTER=${choice} is not available; the live adapter comes with T07`);
+  throw new Error(`SEND_CODE_ADAPTER=${choice} is not available`);
+}
+
+// The provider behind each channel. Only fakes exist until T07-2 adds the live ones; fakes are
+// refused in production.
+export function channelAdapters(env: Record<string, string | undefined>): ChannelAdapter[] {
+  return (['push', 'sms', 'whatsapp'] as const).map((channel) => {
+    const choice = env[`NOTIFY_${channel.toUpperCase()}_ADAPTER`] ?? 'fake';
+    if (choice === 'fake' && env.NODE_ENV !== 'production') return new FakeChannel(channel);
+    throw new Error(`NOTIFY_${channel.toUpperCase()}_ADAPTER=${choice} is not available`);
+  });
 }
 
 // Keycloak signs web users' tokens. Without KEYCLOAK_ISSUER (the realm's URL) only phone
@@ -46,13 +68,25 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   const redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1, enableOfflineQueue: false });
   redis.on('error', (error) => log('error', 'Redis connection error', { error: String(error) }));
   const relay = new RelayLifecycle(pool);
+  const keys = keysFrom(process.env);
+  // Notifications reaches people through Identity, and Identity sends codes through
+  // Notifications; the contact book is looked up once both exist.
+  const book: { contacts?: ContactBook } = {};
+  const lookup = new FieldCipher(keys);
+  const notifications = new NotificationsService({
+    pool,
+    adapters: channelAdapters(process.env),
+    contacts: { contactOf: (userId) => book.contacts?.contactOf(userId) ?? Promise.resolve(null) },
+    phoneKey: (phone) => lookup.lookup(phone),
+  });
   const users = identity({
     pool,
     redis,
-    keys: keysFrom(process.env),
-    sendCode: sendCodeAdapter(process.env),
+    keys,
+    sendCode: sendCodeAdapter(process.env, notifications),
     web: webSignIn(process.env),
   });
+  book.contacts = users.service;
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
   try {
     await pool.query('SELECT 1');

@@ -79,7 +79,7 @@ describe('API startup', () => {
 
   it('uses the fake code sender only outside production', () => {
     expect(sendCodeAdapter({}).send).toBeTypeOf('function');
-    expect(() => sendCodeAdapter({ NODE_ENV: 'production' })).toThrow('T07');
-    expect(() => sendCodeAdapter({ SEND_CODE_ADAPTER: 'sms' })).toThrow('T07');
+    expect(() => sendCodeAdapter({ NODE_ENV: 'production' })).toThrow('SEND_CODE_ADAPTER=fake');
+    expect(() => sendCodeAdapter({ SEND_CODE_ADAPTER: 'sms' })).toThrow('SEND_CODE_ADAPTER=sms');
   });
 });

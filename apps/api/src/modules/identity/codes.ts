@@ -80,6 +80,16 @@ export class SignInCodes {
     return wait > 0 ? { retryAfter: wait } : { code };
   }
 
+  // Forgets a code that could not be sent, so the person can ask again at once.
+  async release(phoneKey: string): Promise<void> {
+    await this.redis.eval(
+      "redis.call('DEL', KEYS[1], KEYS[2]) return 0",
+      2,
+      `identity:code-gap:${phoneKey}`,
+      `identity:code:${phoneKey}`,
+    );
+  }
+
   async check(phoneKey: string, code: string): Promise<CheckResult> {
     const result = await this.redis.eval(
       checkScript,
