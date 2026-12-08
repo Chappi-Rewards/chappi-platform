@@ -1,6 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
 import { publishEvent } from '../../events.js';
-import { Accounts, type AccountRef } from './accounts.js';
+import { Accounts, type AccountRef, type RevenueLine } from './accounts.js';
+import { merchantMonth, recordMerchantSales, splitAtCap, type MerchantMonth } from './cap.js';
+import { feeFor, feeSchedule, syncFeeSchedules, type FeeSchedule, type Price } from './fees.js';
 
 export type TransactionKind =
   | 'sale_rewards'
@@ -41,6 +43,13 @@ export interface Posting {
 export interface Posted {
   transactionId: string;
   replayed: boolean;
+}
+
+export interface MerchantFee extends Posted {
+  feeKobo: number;
+  chargedKobo: number;
+  rebatedKobo: number;
+  scheduleVersion: number;
 }
 
 export interface LedgerEntry {
@@ -191,6 +200,89 @@ export class LedgerService {
     );
     await this.announce(client, transactionId, 'reversal', { type: 'ledger_transaction', id: request.transactionId });
     return { transactionId, replayed: false };
+  }
+
+  // Fee schedules, versioned from params.ts.
+  syncFeeSchedules(client: PoolClient, at: Date, prices?: Record<string, Price>) {
+    return syncFeeSchedules(client, at, prices);
+  }
+
+  feeSchedule(db: Pool | PoolClient, line: string, at: Date): Promise<FeeSchedule> {
+    return feeSchedule(db, line, at);
+  }
+
+  async feeFor(db: Pool | PoolClient, line: string, baseKobo: number, at: Date) {
+    const { feeKobo, schedule } = await feeFor(db, line, baseKobo, at);
+    return { feeKobo, scheduleId: schedule.id, version: schedule.version };
+  }
+
+  // A merchant's Chappi sales count toward its monthly fee cap.
+  recordMerchantSales(client: PoolClient, storeId: string, kobo: number, at: Date = new Date()): Promise<void> {
+    return recordMerchantSales(client, storeId, kobo, at);
+  }
+
+  merchantMonth(db: Pool | PoolClient, storeId: string, at: Date = new Date()): Promise<MerchantMonth> {
+    return merchantMonth(db, storeId, at);
+  }
+
+  // Charges a merchant fee up to the cap. Revenue takes the whole fee; the merchant pays the
+  // charged part and the cap rebate account carries the rest. Every entry cites the schedule.
+  async chargeMerchantFee(
+    client: PoolClient,
+    request: {
+      storeId: string;
+      line: RevenueLine;
+      baseKobo: number;
+      idempotencyKey: string;
+      source?: Posting['source'];
+      at?: Date;
+    },
+  ): Promise<MerchantFee> {
+    const at = request.at ?? new Date();
+    const { feeKobo, schedule } = await feeFor(client, request.line, request.baseKobo, at);
+    const done = await client.query<{ id: string }>('SELECT id FROM ledger.transactions WHERE idempotency_key = $1', [
+      request.idempotencyKey,
+    ]);
+    if (done.rows[0]) {
+      const parts = await client.query<{ purpose: string; amount: string }>(
+        `SELECT a.purpose, e.amount_kobo AS amount FROM ledger.entries e JOIN ledger.accounts a ON a.id = e.account_id
+         WHERE e.transaction_id = $1`,
+        [done.rows[0].id],
+      );
+      const part = (purpose: string) => Number(parts.rows.find((p) => p.purpose === purpose)?.amount ?? 0);
+      return {
+        transactionId: done.rows[0].id,
+        replayed: true,
+        feeKobo: -part('revenue'),
+        chargedKobo: part('merchant_payable'),
+        rebatedKobo: part('cap_rebate'),
+        scheduleVersion: schedule.version,
+      };
+    }
+    if (feeKobo <= 0) throw new Error(`The ${request.line} fee on ${request.baseKobo} kobo rounds to nothing`);
+    const { chargedKobo, rebatedKobo } = await splitAtCap(client, request.storeId, feeKobo, at);
+    const entries: Entry[] = [
+      { account: { ownerType: 'chappi', purpose: 'revenue', revenueLine: request.line }, amountKobo: -feeKobo, feeScheduleId: schedule.id },
+    ];
+    if (chargedKobo > 0) {
+      entries.push({
+        account: { ownerType: 'merchant', ownerId: request.storeId, purpose: 'merchant_payable' },
+        amountKobo: chargedKobo,
+        feeScheduleId: schedule.id,
+      });
+    }
+    if (rebatedKobo > 0) {
+      entries.push({ account: { ownerType: 'chappi', purpose: 'cap_rebate' }, amountKobo: rebatedKobo, feeScheduleId: schedule.id });
+    }
+    const posted = await this.post(client, {
+      kind: 'fee',
+      idempotencyKey: request.idempotencyKey,
+      entries,
+      source: request.source,
+      occurredAt: at,
+      memo: `${request.line} v${schedule.version}`,
+    });
+    return { ...posted, feeKobo, chargedKobo, rebatedKobo, scheduleVersion: schedule.version };
   }
 
   // Read APIs. A balance is signed like an entry: credit balances are negative.
