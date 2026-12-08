@@ -144,6 +144,9 @@ export const STAFF_PIN_LOCK_MINUTES = 30;
 // fetches when a token names a key it does not have.
 export const WEB_SIGNING_KEYS_CACHE_SECONDS = 600;
 export const WEB_SIGNING_KEYS_MIN_REFETCH_SECONDS = 60;
+// T07 Notifications: how long one channel has to take a code before the next is tried
+// (T07 prompt); OTP_DELIVERY_P95_UNDER_SECONDS is the end-to-end target.
+export const NOTIFY_CODE_CHANNEL_TIMEOUT_SECONDS = 5;
 
 // docs/spec/players.md and docs/spec/flows/in-store-sale.md: service targets.
 export const POINTS_POSTING_MAX_SECONDS = 10;

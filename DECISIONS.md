@@ -116,3 +116,16 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   needs level 2: anyone with an ops or brand_admin membership. Memberships stay the only source
   of roles; Keycloak only proves who the person is. A web login is tied to the Chappi account by
   the phone an admin sets in Keycloak, once, and only an admin can change that phone.
+
+## Notifications (T07)
+- T07 is split: 1 the send service, fallback, templates, delivery log and sign-in codes on fakes;
+  2 the live providers (Termii with Africa's Talking, WhatsApp Cloud API, FCM and APNs), push
+  tokens and delivery receipts.
+- A channel "takes" a message when its provider accepts it within the template's timeout;
+  delivery receipts (T07-2) update the log later. Sending is awaited in the request, so a code
+  goes out before the API answers; a code that reaches no channel answers 503 and frees the
+  person to ask again at once.
+- Templates live in code (English, versioned with the code). notify.templates stays for edits
+  from the ops console later.
+- Sign-in codes go by SMS, then WhatsApp; push is not used for codes, as a person signing in
+  has no session on that phone.

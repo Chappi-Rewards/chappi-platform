@@ -73,7 +73,12 @@ export class IdentityService {
         429,
       );
     }
-    await this.deps.sendCode.send(phone, issued.code);
+    try {
+      await this.deps.sendCode.send(phone, issued.code);
+    } catch {
+      await this.deps.codes.release(this.phoneKey(phone));
+      throw failure(503, 'code_not_sent', 'The code could not be sent; try again');
+    }
     return { sentTo: maskPhone(phone) };
   }
 
@@ -178,6 +183,17 @@ export class IdentityService {
     }
     await client.query('UPDATE identity.users SET language = $2 WHERE id = $1', [userId, language]);
     return this.me(client, userId);
+  }
+
+  // How to reach a person, for Notifications: their phone, and push tokens once T07-2 stores them.
+  async contactOf(userId: string): Promise<{ phone?: string; pushTokens?: string[] } | null> {
+    const found = await this.deps.pool.query<{ phone_enc: Buffer | null }>(
+      `SELECT phone_enc FROM identity.users WHERE id = $1 AND status = 'active'`,
+      [userId],
+    );
+    const row = found.rows[0];
+    if (!row) return null;
+    return row.phone_enc ? { phone: this.deps.cipher.decrypt(row.phone_enc) } : {};
   }
 
   // A staff session sees only its store and the staff role.
