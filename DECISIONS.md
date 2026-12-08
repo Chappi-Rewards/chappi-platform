@@ -242,3 +242,18 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
 - Receipts are queued in the posting transaction and sent by a worker, as event consumers may
   only write to the database.
 
+## Money partners (8 December 2026)
+- The project owner chose a split: Payrep, a licensed microfinance bank, holds each shop's
+  account, one-time accounts for transfer-paid sales, shop payouts and the link to Payrep
+  terminals. Sterling Bank on SeaBaas keeps the campaign wallets, the ring-fenced cash behind
+  points, the bills float, Chappi's own accounts, card checkout and lending.
+- Why: one partner for shop collections and terminals, while the most sensitive money stays at
+  a commercial bank (NDIC covers ₦5 million per depositor at commercial banks, ₦2 million at
+  microfinance banks) and lending stays with the larger lender.
+- Conditions before T11 signs Payrep: a national microfinance licence (shops in Abuja, Kaduna
+  and Kano); a contract limiting its use of Chappi data to running shop accounts; confirmation
+  that it sells no competing sales or rewards software; a daily settlement file.
+- Cost: two adapters and two daily reconciliations in Payments, and a daily settlement between
+  shop accounts at Payrep and Chappi's account at Sterling for fees and points spent. Sterling
+  stays the fallback for shop accounts.
+

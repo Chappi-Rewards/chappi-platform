@@ -70,11 +70,13 @@ Each player is defined by how they actually work, the functions the platform mus
 
 ### Partners
 
-**Bank partner.** Sterling Bank, running Peerless SeaBaas as its core banking system, is the wallet and financial partner. It holds every naira (shop accounts, campaign wallets, the cash behind points, the bills float, payouts) and lends to merchants and Chappi Retail. It needs merchant onboarding data for its own KYC, signed instructions for collections and payouts, and gives daily settlement files from SeaBaas. Satisfied by clean, idempotent instructions and same-day reconciliation.
+**Shop account partner.** Payrep, a licensed microfinance bank, holds each shop's account, matches transfers to sales, pays each shop out the next day and links its own terminals. It needs merchant onboarding data for its own KYC and gives daily settlement files. Satisfied by clean, idempotent instructions and same-day reconciliation.
+
+**Bank partner.** Sterling Bank, running Peerless SeaBaas as its core banking system, is the wallet and financial partner. It holds the campaign wallets, the cash behind points, the bills float and Chappi's own accounts, and lends to merchants and Chappi Retail. It needs merchant onboarding data for its own KYC, signed instructions for collections and payouts, and gives daily settlement files from SeaBaas. Satisfied by clean, idempotent instructions and same-day reconciliation.
 
 **Bills and airtime aggregator.** Needs purchase requests with a unique reference and a prefunded float. Satisfied by accurate references and timely float top-ups.
 
-**Finance partner.** Sterling Bank, the same bank that holds the wallets, so credit decisions, disbursement and repayment from payouts all happen inside one bank. Needs consented sales history and repayment collection through merchant payouts. Salad Africa and Zedvance are backup lenders for credit Sterling declines. Satisfied by data quality and on-time repayment deductions.
+**Finance partner.** Sterling Bank, the same bank that holds the wallets, so credit decisions and disbursement happen inside one bank. Repayments are deducted from each shop's payout at Payrep and sent to Sterling the same day. Needs consented sales history and repayment collection through merchant payouts. Salad Africa and Zedvance are backup lenders for credit Sterling declines. Satisfied by data quality and on-time repayment deductions.
 
 **Delivery partners.** Need pickup and drop-off locations, package details and a handover code. Satisfied by ready-on-arrival orders and payment per completed delivery.
 

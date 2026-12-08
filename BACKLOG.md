@@ -78,3 +78,4 @@ Offers and Verification: act on store.suspended (hide the store's offers and ref
 Fraud: run the 200 ms rule-time check against staging with the load test once staging is up.
 T10 gate: a flow test against staging (sign in, open store, add offer, record sale, confirm code, exact kobo on shopper, merchant and Chappi revenue accounts) once T01-2 is up, using a staging code reader or test numbers; then a person signs off.
 Notifications: retry failed queued deliveries with backoff; a receipt when a sale's rewards are reversed.
+T11: confirm Payrep's national microfinance licence, data-use clause and settlement file before building its shop account and terminal adapters.
