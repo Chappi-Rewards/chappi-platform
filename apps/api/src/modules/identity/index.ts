@@ -5,3 +5,4 @@ export { FakeSendCode, type SendCode } from './send-code.js';
 export { rolesFor } from './roles.js';
 export type { Me, Session } from './identity.service.js';
 export type { StoreRole, StaffMember } from './staff.service.js';
+export { CONSENT_PURPOSES, type Approval, type PinState } from './account.service.js';

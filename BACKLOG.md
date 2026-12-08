@@ -46,3 +46,8 @@ Apps: keep the refresh token in secure storage and call refreshSession when a ca
 Identity: live SendCode adapter over Notifications (T07), and the three identity keys in the secrets store for each environment (T01-2).
 Merchant app: Staff screens (add staff with PIN, list, remove), shop device registration, and the staff PIN sign-in screen on a registered device, against the T03-2 routes.
 Identity: let the owner grant a store manager more than staff work (players.md: access unless the owner grants it).
+Identity: reset a forgotten transaction PIN with a phone code.
+Identity: sign fingerprint approvals with a key held on the phone, so the server can check them.
+Reference data: the seed has Lagos as the only city; add Abuja, Kaduna and Kano and their areas so shoppers can pick a home area (no launch order in the data).
+Ops console: list and complete data requests against identity.deletion_requests (listDataRequests); carry out deletions.
+Shopper app (T20): profile, transaction PIN, fingerprint and consent screens against the T03-3 routes.

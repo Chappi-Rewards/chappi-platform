@@ -106,3 +106,8 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   them (players.md), not yet specified.
 - New membership roles ops_field_supervisor and ops_city_manager (migration 0018), and
   ops_catalogue joins the contract's roles.
+- Shopper account (T03-3): routes under /v1/me need the shopper role, so a shop staff session
+  never reaches them. Wrong transaction PINs are counted in their own statement, outside the
+  request's transaction, so a failed request still counts. Fingerprint approval is a setting
+  the server checks; the phone's own fingerprint check stands behind it (no device signature
+  yet). Access and deletion requests share identity.deletion_requests (migration 0019, kind).

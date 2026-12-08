@@ -17,6 +17,7 @@ export interface Me {
   language: string | null;
   storeIds: string[];
   supplierId?: string | null;
+  homeAreaId?: string | null;
 }
 
 export interface Session {
@@ -187,8 +188,13 @@ export class IdentityService {
   }
 
   async me(db: Pool | PoolClient, userId: string): Promise<Me> {
-    const user = await db.query<{ phone_enc: Buffer | null; language: string | null; name_enc: Buffer | null }>(
-      `SELECT u.phone_enc, u.language, p.name_enc
+    const user = await db.query<{
+      phone_enc: Buffer | null;
+      language: string | null;
+      name_enc: Buffer | null;
+      home_area_id: string | null;
+    }>(
+      `SELECT u.phone_enc, u.language, p.name_enc, p.home_area_id
        FROM identity.users u LEFT JOIN identity.shopper_profiles p ON p.user_id = u.id
        WHERE u.id = $1 AND u.status = 'active'`,
       [userId],
@@ -208,6 +214,7 @@ export class IdentityService {
       language: row.language,
       storeIds: memberships.rows.filter((m) => m.org_type === 'store').map((m) => m.org_id),
       ...(supplier ? { supplierId: supplier.org_id } : {}),
+      ...(row.home_area_id ? { homeAreaId: row.home_area_id } : {}),
     };
   }
 

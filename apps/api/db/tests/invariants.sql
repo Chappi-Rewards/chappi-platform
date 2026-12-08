@@ -254,6 +254,14 @@ select test_helpers.expect_error(
   format($f$insert into identity.devices (user_id, platform, app, trusted) values (%L, 'android', 'merchant', true)$f$,
          (select shopper from fx)),
   '23514', 'identity: a trusted device belongs to a store and has a secret');
+do $$ begin
+  insert into identity.deletion_requests (user_id, kind) values ((select shopper from fx), 'deletion');
+  begin
+    insert into identity.deletion_requests (user_id, kind) values ((select shopper from fx), 'deletion');
+    raise exception 'FAIL  identity: two open deletion requests';
+  exception when unique_violation then raise notice 'PASS  identity: one open data request of each kind';
+  end;
+end $$;
 
 -- ------------------------------------------------------------- grants
 do $$ begin

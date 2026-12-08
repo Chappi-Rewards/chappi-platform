@@ -1,7 +1,8 @@
 # Identity
 
-Who is calling, and as what. T03-1 built phone sign-in, T03-2 shop staff and shop devices;
-profiles, transaction PINs, consent, deletion and Keycloak follow in T03-3 and T03-4.
+Who is calling, and as what. T03-1 built phone sign-in, T03-2 shop staff and shop devices,
+T03-3 the shopper's profile, transaction PIN, consent and data requests; Keycloak for web users
+follows in T03-4.
 
 ## Public interface (`index.ts`)
 
@@ -15,7 +16,10 @@ profiles, transaction PINs, consent, deletion and Keycloak follow in T03-3 and T
 - `staff.storeRole(db, caller, storeId)`: the caller's role at a store (`owner`,
   `store_manager`, `cashier` or null). Other modules use it for store-scoped checks; a staff
   session counts only for its own store.
-- `FieldCipher`, `rolesFor`, and the `Me`, `Session`, `StoreRole` and `StaffMember` types.
+- `account.approveSpending(db, userId, approval)`: Verification, Orders and Bills call it before
+  spending points. It refuses unless the PIN is right, or fingerprint is switched on; wrong PINs
+  are counted even when the caller's transaction rolls back.
+- `FieldCipher`, `rolesFor`, `CONSENT_PURPOSES`, the `Approval` and `PinState` types, and the `Me`, `Session`, `StoreRole` and `StaffMember` types.
 
 ## Endpoints
 
@@ -29,6 +33,10 @@ profiles, transaction PINs, consent, deletion and Keycloak follow in T03-3 and T
 | POST, DELETE /v1/stores/{id}/devices | shop owner | Registers a shop device and returns its secret once; stopping it ends its sessions. |
 | GET, POST /v1/stores/{id}/staff, PUT .../pin, DELETE | shop owner | Staff as cashier or store manager with a 4-digit PIN; removal ends their shop sessions. |
 | GET /v1/devices/{id}/staff | the device (`X-Device-Secret`) | Names for the shop device's sign-in screen. |
+| PUT /v1/me/profile | shopper | Name and home area (an id in reference.areas). |
+| GET, PUT /v1/me/transaction-pin, PUT /v1/me/fingerprint | shopper | 4-digit PIN; changing it needs the current one; 5 wrong tries lock it for 30 minutes. Fingerprint goes on only with the PIN. |
+| GET, POST /v1/me/consents | shopper | One record per answer, kept as history; the latest per purpose is current. |
+| POST /v1/me/data-requests | shopper | Access or deletion, one open request of each kind. |
 | POST /v1/auth/staff-sessions | the device | PIN sign-in; 5 wrong PINs lock it for 30 minutes. The session has only `merchant_staff` and acts only for that store. |
 
 Errors are `{ error, message }`. Limits come from packages/config/params.ts.
@@ -42,7 +50,8 @@ and carry the user's roles; refresh tokens are stored hashed in `identity.refres
 ## Events
 
 `user.created` with `{ userId }`; `staff.added` with `{ storeId, userId, role }` and
-`staff.removed` with `{ storeId, userId }`. No personal data in events.
+`staff.removed` with `{ storeId, userId }`; `consent.changed` with `{ userId, purpose, granted,
+policyVersion }`; `user.deletion_requested` with `{ userId, requestId }`. No personal data in events.
 
 ## Roles
 
