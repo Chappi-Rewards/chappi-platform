@@ -2829,6 +2829,28 @@
           "404": {"$ref": "#/components/responses/NotFound"}
         }
       }
+    },
+    "/v1/ops/fraud-cases/{caseId}/notes": {
+      "post": {
+        "tags": ["Fraud and risk"],
+        "operationId": "addFraudCaseNote",
+        "summary": "Add a note to a case as evidence for the person deciding it",
+        "parameters": [
+          {"name": "caseId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CaseNote"}}}},
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FraudCase"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
     }
   },
   "components": {
@@ -3995,7 +4017,7 @@
         "required": ["items"],
         "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/SupplierRep"}}}
       },
-      "FraudCaseStatus": {"type": "string", "enum": ["open", "holding", "cleared", "clawed_back"]},
+      "FraudCaseStatus": {"type": "string", "enum": ["open", "holding", "cleared", "clawed_back", "suspended"]},
       "FraudFlag": {
         "type": "object",
         "required": ["rule", "detail"],
@@ -4006,18 +4028,21 @@
               "product_weekly_sales_above_baseline",
               "phone_rewarded_at_too_many_stores",
               "shopper_unit_limit",
+              "units_above_recorded_stock",
               "anomaly_score",
               "field_audit"
             ]
           },
-          "detail": {"type": "string", "description": "For ops staff, in English"}
+          "detail": {"type": "string", "description": "For ops staff, in English"},
+          "saleId": {"$ref": "#/components/schemas/Id", "description": "The flagged sale, for limit flags"},
+          "at": {"$ref": "#/components/schemas/Timestamp"}
         }
       },
       "CaseDecision": {
         "type": "object",
         "required": ["action", "amountKobo", "requestedBy", "approvedBy", "outcome", "note", "at"],
         "properties": {
-          "action": {"type": "string", "enum": ["hold", "release_hold", "clawback"]},
+          "action": {"type": "string", "enum": ["hold", "release_hold", "clawback", "suspend"]},
           "amountKobo": {"type": ["integer", "null"]},
           "requestedBy": {"$ref": "#/components/schemas/Id"},
           "approvedBy": {"type": ["string", "null"]},
@@ -4052,7 +4077,19 @@
           "heldKobo": {"$ref": "#/components/schemas/Kobo"},
           "clawedBackKobo": {"$ref": "#/components/schemas/Kobo"},
           "pending": {"oneOf": [{"$ref": "#/components/schemas/CaseDecision"}, {"type": "null"}]},
-          "decisions": {"type": "array", "items": {"$ref": "#/components/schemas/CaseDecision"}}
+          "decisions": {"type": "array", "items": {"$ref": "#/components/schemas/CaseDecision"}},
+          "paymentConfirmedShareBps": {
+            "type": ["integer", "null"],
+            "description": "The store's share of payment-confirmed sales over the last 30 days, in basis points; evidence only, it never relaxes a limit"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["note", "by", "at"],
+              "properties": {"note": {"type": "string"}, "by": {"$ref": "#/components/schemas/Id"}, "at": {"$ref": "#/components/schemas/Timestamp"}}
+            }
+          }
         }
       },
       "FraudCaseList": {
@@ -4072,7 +4109,11 @@
         "type": "object",
         "required": ["action", "note"],
         "properties": {
-          "action": {"type": "string", "enum": ["release_hold", "clawback"]},
+          "action": {
+            "type": "string",
+            "enum": ["release_hold", "clawback", "suspend"],
+            "description": "Release and claw-back need a held case; suspend takes an open or held case"
+          },
           "amountKobo": {"type": "integer", "minimum": 1, "description": "Claw-back only"},
           "note": {"type": "string", "minLength": 3}
         }

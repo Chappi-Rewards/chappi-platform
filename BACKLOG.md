@@ -73,3 +73,6 @@ Workers: run verification expireOffline hourly with the other scheduled jobs.
 Verification: paying with points at the QR claim (payWithPoints) with the Ledger's redemption, and the points earned on each sale view from Ledger postings.
 Verification: run the scan-to-verified load test on staging (p95 under 2 seconds at 50 verified sales a second) once staging is up.
 Merchant app: send customerPhone with offline sales and confirm their codes on sync; show paymentConfirmed.
+Ops console: show case notes, the payment-confirmed share and each flag's sale on the fraud case screen, with a note box and a suspend action.
+Offers and Verification: act on store.suspended (hide the store's offers and refuse its sales) and on case.decided for the Ledger's holds and claw-backs (T10, T22).
+Fraud: run the 200 ms rule-time check against staging with the load test once staging is up.

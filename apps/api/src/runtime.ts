@@ -25,6 +25,7 @@ import {
   searchSubscriber,
 } from './modules/catalogue/index.js';
 import { ledger, ledgerModule } from './modules/ledger/index.js';
+import { fraud, FRAUD_SUBSCRIBER } from './modules/fraud/index.js';
 import { offers, OFFERS_SALES_SUBSCRIBER, OFFERS_SUBSCRIBER } from './modules/offers/index.js';
 import { FakeSaleCodeSender, qrKeyFrom, verification, type SaleCodeSender } from './modules/verification/index.js';
 import { RelayLifecycle, ready } from './lifecycle.js';
@@ -114,7 +115,8 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     roleAt: (db, caller, storeId) => users.staff.storeRole(db, caller, storeId),
   });
   subscribers.catalogue.push(shops.subscriber);
-  subscribers.verification.push(shops.salesSubscriber);
+  const risk = fraud({ pool, stock: shops.service, stores: shops.service });
+  subscribers.verification.push(shops.salesSubscriber, risk.subscriber);
   const sales = verification({
     pool,
     qrKey: qrKeyFrom(process.env),
@@ -135,6 +137,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     await registerSubscriber(pool, 'catalogue', SEARCH_SUBSCRIBER);
     await registerSubscriber(pool, 'catalogue', OFFERS_SUBSCRIBER);
     await registerSubscriber(pool, 'verification', OFFERS_SALES_SUBSCRIBER);
+    await registerSubscriber(pool, 'verification', FRAUD_SUBSCRIBER);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -148,7 +151,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };

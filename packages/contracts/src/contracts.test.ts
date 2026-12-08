@@ -562,6 +562,11 @@ const EXAMPLES: Record<
   },
   listFraudCases: { path: '/v1/ops/fraud-cases?status=open', token: SUPPORT },
   getFraudCase: { path: '/v1/ops/fraud-cases/case-1', token: SUPPORT },
+  addFraudCaseNote: {
+    path: '/v1/ops/fraud-cases/case-1/notes',
+    body: { note: 'Field agent found the shelf empty' },
+    token: FRAUD,
+  },
   holdFraudCase: {
     path: '/v1/ops/fraud-cases/case-1/hold',
     body: HOLD,

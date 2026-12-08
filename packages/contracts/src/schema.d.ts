@@ -2283,6 +2283,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ops/fraud-cases/{caseId}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a note to a case as evidence for the person deciding it */
+        post: operations["addFraudCaseNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3000,16 +3017,19 @@ export interface components {
             items: components["schemas"]["SupplierRep"][];
         };
         /** @enum {string} */
-        FraudCaseStatus: "open" | "holding" | "cleared" | "clawed_back";
+        FraudCaseStatus: "open" | "holding" | "cleared" | "clawed_back" | "suspended";
         FraudFlag: {
             /** @enum {string} */
-            rule: "product_weekly_sales_above_baseline" | "phone_rewarded_at_too_many_stores" | "shopper_unit_limit" | "anomaly_score" | "field_audit";
+            rule: "product_weekly_sales_above_baseline" | "phone_rewarded_at_too_many_stores" | "shopper_unit_limit" | "units_above_recorded_stock" | "anomaly_score" | "field_audit";
             /** @description For ops staff, in English */
             detail: string;
+            /** @description The flagged sale, for limit flags */
+            saleId?: components["schemas"]["Id"];
+            at?: components["schemas"]["Timestamp"];
         };
         CaseDecision: {
             /** @enum {string} */
-            action: "hold" | "release_hold" | "clawback";
+            action: "hold" | "release_hold" | "clawback" | "suspend";
             amountKobo: number | null;
             requestedBy: components["schemas"]["Id"];
             approvedBy: string | null;
@@ -3030,6 +3050,13 @@ export interface components {
             clawedBackKobo: components["schemas"]["Kobo"];
             pending: components["schemas"]["CaseDecision"] | null;
             decisions: components["schemas"]["CaseDecision"][];
+            /** @description The store's share of payment-confirmed sales over the last 30 days, in basis points; evidence only, it never relaxes a limit */
+            paymentConfirmedShareBps?: number | null;
+            notes?: {
+                note: string;
+                by: components["schemas"]["Id"];
+                at: components["schemas"]["Timestamp"];
+            }[];
         };
         FraudCaseList: {
             items: components["schemas"]["FraudCase"][];
@@ -3039,8 +3066,11 @@ export interface components {
             note: string;
         };
         CaseActionRequest: {
-            /** @enum {string} */
-            action: "release_hold" | "clawback";
+            /**
+             * @description Release and claw-back need a held case; suspend takes an open or held case
+             * @enum {string}
+             */
+            action: "release_hold" | "clawback" | "suspend";
             /** @description Claw-back only */
             amountKobo?: number;
             note: string;
@@ -7889,6 +7919,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyncResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addFraudCaseNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                caseId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseNote"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FraudCase"];
                 };
             };
             400: components["responses"]["BadRequest"];

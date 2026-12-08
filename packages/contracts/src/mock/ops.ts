@@ -177,9 +177,22 @@ export const opsHandlers: Record<string, Handler> = {
       return null;
     }),
 
+  addFraudCaseNote: (ctx) =>
+    caseAction(ctx, ['ops_fraud', 'ops_admin'], (c) => {
+      const why = note(ctx);
+      if (!why) return error(400, 'note_required', 'Write a note');
+      c.notes = [
+        ...(c.notes ?? []),
+        { note: why, by: actorId(ctx), at: ctx.now.toISOString() },
+      ];
+      return null;
+    }),
+
   requestFraudAction: (ctx) =>
     caseAction(ctx, ['ops_fraud', 'ops_admin'], (c) => {
-      if (c.status !== 'holding')
+      const asked = (ctx.body as S['CaseActionRequest'] | null)?.action;
+      const allowed = asked === 'suspend' ? ['open', 'holding'] : ['holding'];
+      if (!allowed.includes(c.status))
         return error(
           409,
           `case_${c.status}`,
@@ -195,7 +208,9 @@ export const opsHandlers: Record<string, Handler> = {
       const why = note(ctx);
       if (
         !why ||
-        (input?.action !== 'release_hold' && input?.action !== 'clawback')
+        (input?.action !== 'release_hold' &&
+          input?.action !== 'clawback' &&
+          input?.action !== 'suspend')
       ) {
         return error(
           400,
@@ -233,6 +248,8 @@ export const opsHandlers: Record<string, Handler> = {
       if (pending.action === 'clawback') {
         c.clawedBackKobo = pending.amountKobo!;
         c.status = 'clawed_back';
+      } else if (pending.action === 'suspend') {
+        c.status = 'suspended';
       } else {
         c.status = 'cleared';
       }

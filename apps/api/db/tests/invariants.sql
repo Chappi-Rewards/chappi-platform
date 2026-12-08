@@ -315,6 +315,26 @@ select test_helpers.expect_error(
     select id, '00000000-0000-7000-8000-0000000000d1', 0 from offers.stores limit 1$$,
   '23514', 'offers: a sync batch keeps its answer');
 
+insert into risk.cases (subject_type, subject_id) values ('store', '00000000-0000-7000-8000-0000000000e1');
+insert into risk.case_actions (case_id, action, note, requested_by)
+  select id, 'release_hold', 'release it', '00000000-0000-7000-8000-0000000000e2' from risk.cases
+   where subject_id = '00000000-0000-7000-8000-0000000000e1';
+select test_helpers.expect_error(
+  $$update risk.case_actions set outcome = 'done', decided_by = requested_by, decided_at = now()
+     where action = 'release_hold' and requested_by = '00000000-0000-7000-8000-0000000000e2'$$,
+  '23514', 'risk: a second person approves a case action');
+select test_helpers.expect_error(
+  $$insert into risk.case_actions (case_id, action, note, requested_by)
+    select id, 'suspend', 'and suspend', '00000000-0000-7000-8000-0000000000e2' from risk.cases
+     where subject_id = '00000000-0000-7000-8000-0000000000e1'$$,
+  '23505', 'risk: one action waits at a time');
+insert into risk.sale_units (sale_id, line_no, store_id, shopper_id, product_id, units, campaign_eligible, sold_at, outcome)
+  values ('00000000-0000-7000-8000-0000000000e3', 1, '00000000-0000-7000-8000-0000000000e1',
+          '00000000-0000-7000-8000-0000000000e2', '00000000-0000-7000-8000-0000000000e4', 2, true, now(), 'clean');
+select test_helpers.expect_error(
+  $$update risk.sale_units set outcome = 'flagged' where sale_id = '00000000-0000-7000-8000-0000000000e3'$$,
+  '23001', 'risk: the sale history is append-only');
+
 -- ------------------------------------------------------------- grants
 do $$ begin
   set local role svc_catalogue;
