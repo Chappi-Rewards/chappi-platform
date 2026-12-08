@@ -183,6 +183,8 @@ export class IdentityService {
   // A staff session sees only its store and the staff role.
   async meForRead(caller: Caller): Promise<Me> {
     const me = await this.me(this.deps.pool, caller.id);
+    // A web session (Keycloak) carries no shopper role: show the roles it was given.
+    if (!caller.storeId && !caller.roles.includes('shopper')) return { ...me, roles: caller.roles };
     if (!caller.storeId) return me;
     return { id: me.id, phone: me.phone, name: me.name, roles: caller.roles, language: me.language, storeIds: [caller.storeId] };
   }

@@ -140,6 +140,10 @@ export const REFRESH_TOKEN_DAYS = 30;
 export const STAFF_PIN_DIGITS = 4;
 export const STAFF_PIN_MAX_ATTEMPTS = 5;
 export const STAFF_PIN_LOCK_MINUTES = 30;
+// T03 Identity: how long the API keeps Keycloak's signing keys, and the shortest gap between
+// fetches when a token names a key it does not have.
+export const WEB_SIGNING_KEYS_CACHE_SECONDS = 600;
+export const WEB_SIGNING_KEYS_MIN_REFETCH_SECONDS = 60;
 
 // docs/spec/players.md and docs/spec/flows/in-store-sale.md: service targets.
 export const POINTS_POSTING_MAX_SECONDS = 10;

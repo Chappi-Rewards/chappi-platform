@@ -111,3 +111,8 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   request's transaction, so a failed request still counts. Fingerprint approval is a setting
   the server checks; the phone's own fingerprint check stands behind it (no device signature
   yet). Access and deletion requests share identity.deletion_requests (migration 0019, kind).
+- Web users (T03-4): Keycloak 26 realm in infra/keycloak, code flow with PKCE, password at
+  level 1 and an authenticator code at level 2 (acr `mfa`). The API, not Keycloak, decides who
+  needs level 2: anyone with an ops or brand_admin membership. Memberships stay the only source
+  of roles; Keycloak only proves who the person is. A web login is tied to the Chappi account by
+  the phone an admin sets in Keycloak, once, and only an admin can change that phone.

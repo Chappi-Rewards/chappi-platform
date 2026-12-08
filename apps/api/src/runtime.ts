@@ -4,7 +4,14 @@ import Redis from 'ioredis';
 import { Pool } from 'pg';
 import type { NodeSDK } from '@opentelemetry/sdk-node';
 import { appModule, configureGateway } from './app.js';
-import { FakeSendCode, identity, keysFrom, type SendCode } from './modules/identity/index.js';
+import {
+  FakeSendCode,
+  identity,
+  KeycloakKeySource,
+  keysFrom,
+  type IdentityOptions,
+  type SendCode,
+} from './modules/identity/index.js';
 import { RelayLifecycle, ready } from './lifecycle.js';
 import { JsonLogger, log } from './logging.js';
 
@@ -16,6 +23,21 @@ export function sendCodeAdapter(env: Record<string, string | undefined>): SendCo
   throw new Error(`SEND_CODE_ADAPTER=${choice} is not available; the live adapter comes with T07`);
 }
 
+// Keycloak signs web users' tokens. Without KEYCLOAK_ISSUER (the realm's URL) only phone
+// sign-in is accepted.
+export function webSignIn(env: Record<string, string | undefined>): IdentityOptions['web'] {
+  const issuer = env.KEYCLOAK_ISSUER?.replace(/\/+$/, '');
+  if (!issuer) return undefined;
+  if (env.NODE_ENV === 'production' && !issuer.startsWith('https://')) {
+    throw new Error('KEYCLOAK_ISSUER must use HTTPS in production');
+  }
+  const clients = (env.KEYCLOAK_CLIENTS ?? 'ops-console,brand-hub,supplier-portal')
+    .split(',')
+    .map((client) => client.trim())
+    .filter(Boolean);
+  return { issuer, clients, keys: new KeycloakKeySource(issuer) };
+}
+
 export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL;
   const redisUrl = process.env.REDIS_URL;
@@ -24,7 +46,13 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   const redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1, enableOfflineQueue: false });
   redis.on('error', (error) => log('error', 'Redis connection error', { error: String(error) }));
   const relay = new RelayLifecycle(pool);
-  const users = identity({ pool, redis, keys: keysFrom(process.env), sendCode: sendCodeAdapter(process.env) });
+  const users = identity({
+    pool,
+    redis,
+    keys: keysFrom(process.env),
+    sendCode: sendCodeAdapter(process.env),
+    web: webSignIn(process.env),
+  });
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
   try {
     await pool.query('SELECT 1');

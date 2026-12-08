@@ -51,3 +51,5 @@ Identity: sign fingerprint approvals with a key held on the phone, so the server
 Reference data: the seed has Lagos as the only city; add Abuja, Kaduna and Kano and their areas so shoppers can pick a home area (no launch order in the data).
 Ops console: list and complete data requests against identity.deletion_requests (listDataRequests); carry out deletions.
 Shopper app (T20): profile, transaction PIN, fingerprint and consent screens against the T03-3 routes.
+Ops console, Brand Hub and supplier portal: sign in through Keycloak (code flow with PKCE, acr_values=mfa for ops, again on 401 mfa_required) instead of the phone code, and keep the session across reloads.
+Infra (T01-2): run Keycloak 26 on Nobus with PostgreSQL, import infra/keycloak/realm-chappi.json, and set KEYCLOAK_ISSUER for the API.
