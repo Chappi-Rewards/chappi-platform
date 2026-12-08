@@ -2622,6 +2622,26 @@
           "403": {"$ref": "#/components/responses/Forbidden"}
         }
       }
+    },
+    "/v1/me/push-token": {
+      "put": {
+        "tags": ["Identity"],
+        "operationId": "setMyPushToken",
+        "summary": "Keep this phone's push token, so messages can reach the person by push. A token already known moves to whoever registers it now",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PushTokenRegistration"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PushTokenSaved"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"}
+        }
+      }
     }
   },
   "components": {
@@ -4863,7 +4883,17 @@
         "type": "object",
         "required": ["items"],
         "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Consent"}}}
-      }
+      },
+      "PushTokenRegistration": {
+        "type": "object",
+        "required": ["token", "platform", "app"],
+        "properties": {
+          "token": {"type": "string", "minLength": 10, "maxLength": 4096, "description": "The phone's FCM registration token"},
+          "platform": {"type": "string", "enum": ["android", "ios"]},
+          "app": {"type": "string", "enum": ["shopper", "merchant", "field"]}
+        }
+      },
+      "PushTokenSaved": {"type": "object", "required": ["deviceId"], "properties": {"deviceId": {"$ref": "#/components/schemas/Id"}}}
     }
   }
 }

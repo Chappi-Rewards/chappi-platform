@@ -1,7 +1,7 @@
 # Notifications
 
-One way to send anything to anyone. T07-1 builds the service, fallback, templates, the delivery
-log and sign-in codes; T07-2 adds the live providers, push tokens and delivery receipts.
+One way to send anything to anyone. T07-1 built the service, fallback, templates, the delivery
+log and sign-in codes; T07-2 the live providers and push tokens. Delivery receipts follow.
 
 ## Public interface (`index.ts`)
 
@@ -10,14 +10,30 @@ log and sign-in codes; T07-2 adds the live providers, push tokens and delivery r
   template's timeout (5 seconds for codes, `NOTIFY_CODE_CHANNEL_TIMEOUT_SECONDS` in params.ts) and the
   next is tried on a failure or silence. Returns the channel that took it, or `failed`.
 - `ChannelAdapter` is what each provider implements; `FakeChannel` records messages and can be
-  told to fail or stall. Startup (src/runtime.ts) picks one adapter per channel from
-  `NOTIFY_PUSH_ADAPTER`, `NOTIFY_SMS_ADAPTER` and `NOTIFY_WHATSAPP_ADAPTER`; only `fake` exists
-  until T07-2, and fakes are refused in production.
+  told to fail or stall. src/adapters.ts is the only place providers are chosen, from
+  `NOTIFY_PUSH_ADAPTER`, `NOTIFY_SMS_ADAPTER` and `NOTIFY_WHATSAPP_ADAPTER`. A setting may name
+  several providers in order (`ProviderChain`). Fakes are refused in production.
 - `ContactBook` finds a user's phone and push tokens; Identity provides it.
 - `NotificationsSendCode` is Identity's `SendCode` over this service: SMS, then WhatsApp. Turn
   it on with `SEND_CODE_ADAPTER=notifications`.
 - `TEMPLATES`: English text per channel with `{placeholders}`; fields marked secret (the code)
   are stored masked.
+
+## Providers
+
+| Setting value | Provider | Needs |
+| --- | --- | --- |
+| sms `termii` | Termii, DND route | `TERMII_API_KEY`, `TERMII_SENDER_ID` (`TERMII_BASE_URL` optional) |
+| sms `africastalking` | Africa's Talking bulk SMS | `AT_USERNAME`, `AT_API_KEY`, `AT_SENDER_ID` (`AT_BASE_URL` optional) |
+| whatsapp `whatsapp_cloud` | Meta WhatsApp Cloud API | `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_CODE_TEMPLATE` (approved authentication template; `WHATSAPP_TEMPLATE_LANGUAGE`, `WHATSAPP_API_VERSION` optional) |
+| push `fcm` | Firebase Cloud Messaging v1, Android and iPhone | `FCM_SERVICE_ACCOUNT`: the service account JSON, base64. iPhones need the APNs key uploaded to Firebase. |
+
+Launch setting: `NOTIFY_SMS_ADAPTER=termii,africastalking`, `NOTIFY_WHATSAPP_ADAPTER=whatsapp_cloud`,
+`NOTIFY_PUSH_ADAPTER=fcm`, `SEND_CODE_ADAPTER=notifications`. Keys live in the secrets store,
+never in code. Each provider is tested against its documented requests and answers.
+
+Phones register their push token with `PUT /v1/me/push-token` (Identity); the contact book
+returns up to five tokens per person.
 
 ## Data
 

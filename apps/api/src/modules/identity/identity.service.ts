@@ -185,7 +185,7 @@ export class IdentityService {
     return this.me(client, userId);
   }
 
-  // How to reach a person, for Notifications: their phone, and push tokens once T07-2 stores them.
+  // How to reach a person, for Notifications: their phone and the push tokens of their phones.
   async contactOf(userId: string): Promise<{ phone?: string; pushTokens?: string[] } | null> {
     const found = await this.deps.pool.query<{ phone_enc: Buffer | null }>(
       `SELECT phone_enc FROM identity.users WHERE id = $1 AND status = 'active'`,
@@ -193,7 +193,41 @@ export class IdentityService {
     );
     const row = found.rows[0];
     if (!row) return null;
-    return row.phone_enc ? { phone: this.deps.cipher.decrypt(row.phone_enc) } : {};
+    const devices = await this.deps.pool.query<{ push_token_enc: Buffer }>(
+      `SELECT push_token_enc FROM identity.devices
+       WHERE user_id = $1 AND push_token_enc IS NOT NULL AND revoked_at IS NULL
+       ORDER BY coalesce(last_seen_at, registered_at) DESC LIMIT 5`,
+      [userId],
+    );
+    const pushTokens = devices.rows.map((d) => this.deps.cipher.decrypt(d.push_token_enc));
+    return {
+      ...(row.phone_enc ? { phone: this.deps.cipher.decrypt(row.phone_enc) } : {}),
+      ...(pushTokens.length ? { pushTokens } : {}),
+    };
+  }
+
+  // Keeps the push token of the phone the person uses now. A token already known (the same
+  // phone, perhaps for someone else before) moves to this person.
+  async setPushToken(client: PoolClient, userId: string, body: Record<string, unknown>) {
+    const { token, platform, app } = body;
+    if (typeof token !== 'string' || token.length < 10 || token.length > 4096) {
+      throw failure(400, 'invalid_token', 'Give the push token the phone gave');
+    }
+    if (platform !== 'android' && platform !== 'ios') throw failure(400, 'invalid_platform', 'Platform is android or ios');
+    if (app !== 'shopper' && app !== 'merchant' && app !== 'field') {
+      throw failure(400, 'invalid_app', 'App is shopper, merchant or field');
+    }
+    const hash = this.deps.cipher.lookup(`push:${token}`);
+    const saved = await client.query<{ id: string }>(
+      `INSERT INTO identity.devices (user_id, platform, app, push_token_enc, push_token_hash, last_seen_at)
+       VALUES ($1, $2, $3, $4, $5, now())
+       ON CONFLICT (push_token_hash) DO UPDATE
+         SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, app = EXCLUDED.app,
+             last_seen_at = now(), revoked_at = NULL
+       RETURNING id`,
+      [userId, platform, app, this.deps.cipher.encrypt(token), hash],
+    );
+    return { deviceId: saved.rows[0].id };
   }
 
   // A staff session sees only its store and the staff role.

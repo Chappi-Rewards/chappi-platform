@@ -112,10 +112,10 @@ export class NotificationsService {
     try {
       const text = render(template, channel, data);
       const accepted = await Promise.race([
-        adapter.send({ to: contact, text, template: template.key }),
+        adapter.send({ to: contact, text, template: template.key, data }),
         timeout(template.timeoutSeconds),
       ]);
-      await log(adapter.provider, 'sent', accepted.providerRef, null);
+      await log(accepted.provider ?? adapter.provider, 'sent', accepted.providerRef, null);
       return true;
     } catch (error) {
       await log(adapter.provider, 'failed', null, error instanceof Error ? error.message : String(error));

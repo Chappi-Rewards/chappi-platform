@@ -54,3 +54,5 @@ Shopper app (T20): profile, transaction PIN, fingerprint and consent screens aga
 Ops console, Brand Hub and supplier portal: sign in through Keycloak (code flow with PKCE, acr_values=mfa for ops, again on 401 mfa_required) instead of the phone code, and keep the session across reloads.
 Infra (T01-2): run Keycloak 26 on Nobus with PostgreSQL, import infra/keycloak/realm-chappi.json, and set KEYCLOAK_ISSUER for the API.
 Notifications: in-app notification centre routes (list, mark read) for the shopper and merchant apps.
+Notifications: delivery receipt webhooks (Termii, Africa's Talking, WhatsApp statuses) that mark deliveries delivered or failed; needs a gateway rule for provider callbacks, which carry no Idempotency-Key.
+Shopper, merchant and field apps: get the FCM token with expo-notifications and call setMyPushToken after sign-in.

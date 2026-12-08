@@ -756,6 +756,10 @@ const EXAMPLES: Record<
     body: { name: 'Aisha Bello', homeAreaId: null },
     token: SHOPPER,
   },
+  setMyPushToken: {
+    path: '/v1/me/push-token',
+    body: { token: 'fcm-token-12345', platform: 'android', app: 'merchant' },
+  },
   getMyPinState: { path: '/v1/me/transaction-pin', token: SHOPPER },
   setMyTransactionPin: {
     path: '/v1/me/transaction-pin',

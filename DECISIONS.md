@@ -129,3 +129,8 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   from the ops console later.
 - Sign-in codes go by SMS, then WhatsApp; push is not used for codes, as a person signing in
   has no session on that phone.
+- Live providers (T07-2): push goes through FCM for Android and iPhone alike, with the APNs key
+  uploaded to Firebase, so there is one push credential and no direct APNs connection. SMS is a
+  chain, Termii on the DND route then Africa's Talking, inside the SMS channel. WhatsApp sends
+  only templates Meta approved; anything else falls through to the next channel. Push tokens
+  are stored encrypted, found by a keyed hash, and move with the phone to whoever registers it.
