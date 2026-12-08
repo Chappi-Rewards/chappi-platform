@@ -1,24 +1,21 @@
 # Handoff
 
 ## What changed
-- T07-2: live providers in the Notifications module: Termii SMS (DND route), Africa's Talking
-  SMS, Meta WhatsApp Cloud API (approved authentication template for codes) and FCM v1 push
-  for Android and iPhone. Each is tested against the requests and answers its documentation
-  gives.
-- src/adapters.ts is the one place providers are chosen; SMS runs as a chain, Termii then
-  Africa's Talking. A missing key stops startup with its name.
-- Identity: PUT /v1/me/push-token stores a phone's token (encrypted, found by hash, moved
-  with the phone); the contact book returns them. Migration 0020 with a database check.
+- T04-1: the Ledger module (apps/api/src/modules/ledger). post() refuses unbalanced, empty,
+  fractional or zero postings before writing, replays a repeated idempotency key, and refuses
+  the same key for a different posting. reverse() posts the mirror once. Reads: balance,
+  entries by source, trial balance. Accounts open on first use. Every posting publishes
+  ledger.transaction_posted.
+- Acceptance: 10,000 random postings leave the trial balance at zero, every transaction
+  balanced and every stored balance equal to its entries; a replayed key writes nothing.
+- Coverage: Ledger at 100% of lines, held at 90% or more in vitest.config.
 
 ## Decisions
-- DECISIONS.md, Notifications (T07): FCM carries iPhone push; SMS provider chain; WhatsApp
-  templates only.
+- DECISIONS.md, Ledger (T04): split, number amounts, seeded property test.
 
 ## Open issues
-- Going live needs the partner keys in the secrets store: Termii (sender ID on DND), Africa's
-  Talking, WhatsApp (phone number ID, token, approved code template), a new Firebase service
-  account, and the APNs key uploaded to Firebase.
-- Delivery receipts and the apps registering push tokens are in BACKLOG.md.
+- Nothing posts to the ledger yet; Verification (T08) and the fee and points parts call it.
 
 ## Next task
-- T04: Ledger (double-entry postings, balances, point lots and expiry), tests first.
+- T04-2: fee schedules versioned from params.ts, fee entries with their version, and the
+  2.5% monthly merchant fee cap with the remainder to the cap rebate account.

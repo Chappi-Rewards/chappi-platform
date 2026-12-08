@@ -20,7 +20,11 @@ export default defineConfig({
       include: ['apps/api/**/*.{ts,tsx,js,mjs,cjs}'],
       exclude: ['apps/api/db/**', '**/*.test.*', '**/*.spec.*', '**/node_modules/**', '**/dist/**'],
       reporter: ['text'],
-      thresholds: { lines: 75 },
+      // Rule 19: 90% in Ledger, Verification, Campaigns and Fraud; 75% elsewhere.
+      thresholds: {
+        lines: 75,
+        'apps/api/src/modules/ledger/**': { lines: 90 },
+      },
     },
   },
 });
