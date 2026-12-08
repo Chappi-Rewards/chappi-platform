@@ -146,3 +146,7 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
 - Fees (T04-2): a rate fee rounds down to whole kobo, in the payer's favour. The cap month is
   the Lagos calendar month. Revenue records the whole fee and the cap rebate account carries
   the part not charged, so revenue by line stays true and the rebate is visible.
+- Points (T04-3): the hourly gap check takes the funded cash figure from the payment partner,
+  so it is built and tested now and scheduled when Payments (T11) can read the partner's
+  points reserve; until then nothing runs it hourly. Expiry runs through ledger.expire_points,
+  which posts in the database and does not publish an event.
