@@ -143,3 +143,6 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
 - The property test uses a seeded generator in the test, not a property-testing library, as no
   library is named in the prompt.
 - Vitest holds the Ledger module at 90% line coverage on its own.
+- Fees (T04-2): a rate fee rounds down to whole kobo, in the payer's favour. The cap month is
+  the Lagos calendar month. Revenue records the whole fee and the cap rebate account carries
+  the part not charged, so revenue by line stays true and the rebate is visible.

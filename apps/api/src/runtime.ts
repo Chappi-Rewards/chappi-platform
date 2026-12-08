@@ -15,6 +15,7 @@ import {
 } from './modules/identity/index.js';
 import { NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
 import { channelAdapters } from './adapters.js';
+import { ledger } from './modules/ledger/index.js';
 import { RelayLifecycle, ready } from './lifecycle.js';
 import { JsonLogger, log } from './logging.js';
 
@@ -78,6 +79,20 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     await pool.query('SELECT 1');
     await redis.connect();
     await redis.ping();
+    // Fee schedules follow params.ts: a changed price opens a new version from now.
+    const books = ledger();
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const opened = await books.syncFeeSchedules(client, new Date());
+      await client.query('COMMIT');
+      if (opened.length) log('info', 'Fee schedules updated from params.ts', { opened });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
     app = await NestFactory.create(appModule([users.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {

@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
   const routes = new Map<string, (req: unknown, res: unknown) => void>();
-  const pool = { query: vi.fn().mockResolvedValue({ rows: [] }), end: vi.fn().mockResolvedValue(undefined) };
+  const client = { query: vi.fn().mockResolvedValue({ rows: [{ version: 1 }] }), release: vi.fn() };
+  const pool = {
+    query: vi.fn().mockResolvedValue({ rows: [] }),
+    end: vi.fn().mockResolvedValue(undefined),
+    connect: vi.fn().mockResolvedValue(client),
+  };
   const redis = {
     status: 'ready', on: vi.fn(), connect: vi.fn().mockResolvedValue(undefined),
     ping: vi.fn().mockResolvedValue('PONG'), quit: vi.fn().mockResolvedValue(undefined),

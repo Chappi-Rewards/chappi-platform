@@ -2,7 +2,7 @@
 
 Double-entry books for points, fees, wallets and payouts. The only module that changes balances
 (rule 14); others post through its public interface inside their own database transaction.
-T04-1 built postings; fee schedules and the fee cap (T04-2) and points (T04-3) follow.
+T04-1 built postings, T04-2 fee schedules and the merchant fee cap; points (T04-3) follow.
 
 ## Public interface (`index.ts`)
 
@@ -14,6 +14,14 @@ T04-1 built postings; fee schedules and the fee cap (T04-2) and points (T04-3) f
   different posting is an error. Publishes `ledger.transaction_posted`.
 - `reverse(client, { transactionId, reason, idempotencyKey })`: posts the mirror image, once.
 - Reads: `balance(db, account)`, `entriesBySource(db, type, id)`, `trialBalance(db)`.
+- Fees: `syncFeeSchedules(client, at)` opens a new version for any line whose price differs
+  from params.ts (`FEE_PARAMS`); the API runs it at startup. `feeSchedule(db, line, at)` and
+  `feeFor(db, line, baseKobo, at)`: rates round down to whole kobo.
+- Merchant fee cap: `recordMerchantSales(client, storeId, kobo, at)` adds Chappi sales to the
+  merchant's Lagos month; `chargeMerchantFee(client, { storeId, line, baseKobo, idempotencyKey })`
+  charges up to 2.5% of that month's sales and posts the rest to the cap rebate account. Revenue
+  takes the whole fee; every entry cites the schedule version. `merchantMonth(db, storeId, at)`
+  gives sales, charged, rebated and the cap.
 - An account is named by party and purpose (`AccountRef`); it opens the first time it is used.
   Chappi and partner accounts have no owner; revenue accounts name their revenue line.
 

@@ -2,7 +2,9 @@
 import { LedgerService } from './ledger.service.js';
 
 export type { AccountRef, OwnerType, Purpose, RevenueLine } from './accounts.js';
-export type { Entry, LedgerEntry, Posted, Posting, TransactionKind } from './ledger.service.js';
+export type { MerchantMonth } from './cap.js';
+export { FEE_PARAMS, type FeeSchedule, type Price } from './fees.js';
+export type { Entry, LedgerEntry, MerchantFee, Posted, Posting, TransactionKind } from './ledger.service.js';
 export { LedgerService };
 
 export function ledger(): LedgerService {

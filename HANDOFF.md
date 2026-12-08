@@ -1,21 +1,21 @@
 # Handoff
 
 ## What changed
-- T04-1: the Ledger module (apps/api/src/modules/ledger). post() refuses unbalanced, empty,
-  fractional or zero postings before writing, replays a repeated idempotency key, and refuses
-  the same key for a different posting. reverse() posts the mirror once. Reads: balance,
-  entries by source, trial balance. Accounts open on first use. Every posting publishes
-  ledger.transaction_posted.
-- Acceptance: 10,000 random postings leave the trial balance at zero, every transaction
-  balanced and every stored balance equal to its entries; a replayed key writes nothing.
-- Coverage: Ledger at 100% of lines, held at 90% or more in vitest.config.
+- T04-2: fee schedules and the merchant fee cap in the Ledger module. Every revenue line with
+  a price in params.ts has a versioned schedule; the API syncs them at startup, closing the old
+  version when a price changes. Fees round down to whole kobo; each fee entry cites its version.
+- The monthly cap: a merchant's Chappi sales and fees are kept per Lagos month, locked while a
+  fee is charged. Fees stop exactly at 2.5% of the month's sales; the rest posts to cap rebate,
+  and revenue still records the whole fee. A replayed fee changes nothing.
+- Ledger coverage stays at 100% of lines.
 
 ## Decisions
-- DECISIONS.md, Ledger (T04): split, number amounts, seeded property test.
+- DECISIONS.md, Ledger (T04).
 
 ## Open issues
-- Nothing posts to the ledger yet; Verification (T08) and the fee and points parts call it.
+- Nothing records merchant sales or charges fees yet; Verification (T08) and Orders call these.
 
 ## Next task
-- T04-2: fee schedules versioned from params.ts, fee entries with their version, and the
-  2.5% monthly merchant fee cap with the remainder to the cap rebate account.
+- T04-3: points issued as lots with their ledger credit, spent only through
+  ledger.spend_points, expired through ledger.expire_points, the hourly points gap check,
+  and GET /v1/me/points.
