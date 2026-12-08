@@ -25,6 +25,7 @@ export interface VerifiedSale {
   shopperId: string;
   method: string;
   paymentConfirmed: boolean;
+  totalKobo: number;
   soldAt: string;
   verifiedAt: string;
   lines: {
@@ -167,6 +168,8 @@ export class FraudService {
         saleId: sale.saleId,
         storeId: sale.storeId,
         shopperId: sale.shopperId,
+        totalKobo: sale.totalKobo,
+        soldAt: sale.soldAt,
         reasons,
       },
     });

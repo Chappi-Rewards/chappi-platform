@@ -155,6 +155,8 @@ export const WEB_SIGNING_KEYS_MIN_REFETCH_SECONDS = 60;
 // T07 Notifications: how long one channel has to take a code before the next is tried
 // (T07 prompt); OTP_DELIVERY_P95_UNDER_SECONDS is the end-to-end target.
 export const NOTIFY_CODE_CHANNEL_TIMEOUT_SECONDS = 5;
+// T10 Rewards posting: how long a queued message (a sale receipt) waits on one channel's provider.
+export const NOTIFY_QUEUED_CHANNEL_TIMEOUT_SECONDS = 10;
 // T06 Offers and stock: how far "nearby" reaches unless the shopper widens it, the widest it
 // goes, and how many changes one offline sync batch may carry (DECISIONS.md, T06).
 export const NEARBY_DEFAULT_RADIUS_METRES = 3000;

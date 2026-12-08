@@ -1,4 +1,7 @@
-import { NOTIFY_CODE_CHANNEL_TIMEOUT_SECONDS } from '../../../../../packages/config/params.js';
+import {
+  NOTIFY_CODE_CHANNEL_TIMEOUT_SECONDS,
+  NOTIFY_QUEUED_CHANNEL_TIMEOUT_SECONDS,
+} from '../../../../../packages/config/params.js';
 import type { Channel } from './channels.js';
 
 // Message templates, in English, with {placeholders}. Fields listed as secret are never stored:
@@ -19,6 +22,15 @@ export const TEMPLATES: Record<string, Template> = {
       sms: 'Your Chappi code is {code}. It expires in 5 minutes. Never share it with anyone.',
       whatsapp: 'Your Chappi code is {code}. It expires in 5 minutes. Never share it with anyone.',
       push: 'Your Chappi code is {code}.',
+    },
+  },
+  sale_receipt: {
+    key: 'sale_receipt',
+    timeoutSeconds: NOTIFY_QUEUED_CHANNEL_TIMEOUT_SECONDS,
+    secret: [],
+    bodies: {
+      in_app: 'You earned {points} points at {shop}. Your balance is {balance} points.',
+      push: 'You earned {points} points at {shop}. Your balance is {balance} points.',
     },
   },
   sale_code: {

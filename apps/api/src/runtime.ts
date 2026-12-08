@@ -24,7 +24,7 @@ import {
   SearchIndexer,
   searchSubscriber,
 } from './modules/catalogue/index.js';
-import { ledger, ledgerModule } from './modules/ledger/index.js';
+import { ledger, ledgerModule, LEDGER_RISK_SUBSCRIBER, LEDGER_SALES_SUBSCRIBER, rewards } from './modules/ledger/index.js';
 import { fraud, FRAUD_SUBSCRIBER } from './modules/fraud/index.js';
 import { offers, OFFERS_SALES_SUBSCRIBER, OFFERS_SUBSCRIBER } from './modules/offers/index.js';
 import { FakeSaleCodeSender, qrKeyFrom, verification, type SaleCodeSender } from './modules/verification/index.js';
@@ -74,7 +74,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   const redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1, enableOfflineQueue: false });
   redis.on('error', (error) => log('error', 'Redis connection error', { error: String(error) }));
   // The catalogue's search subscriber queues products for the index on every product event.
-  const subscribers: Record<string, Subscriber[]> = { catalogue: [searchSubscriber], verification: [] };
+  const subscribers: Record<string, Subscriber[]> = { catalogue: [searchSubscriber], verification: [], risk: [] };
   const relay = new RelayLifecycle(pool, subscribers);
   const search = catalogueSearch(process.env, pool);
   const indexer = new SearchIndexer(pool, search);
@@ -126,6 +126,11 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     stores: shops.service,
     shoppers: users.service,
   });
+  // Rewards post after the fraud check and come off when a sale is reversed or clawed back.
+  const posting = rewards({ ledger: books, rates: shops.service, stores: shops.service, receipts: notifications });
+  subscribers.verification.push(posting.salesSubscriber);
+  subscribers.risk.push(posting.riskSubscriber);
+  let delivering: NodeJS.Timeout | undefined;
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
   try {
     await pool.query('SELECT 1');
@@ -138,6 +143,8 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     await registerSubscriber(pool, 'catalogue', OFFERS_SUBSCRIBER);
     await registerSubscriber(pool, 'verification', OFFERS_SALES_SUBSCRIBER);
     await registerSubscriber(pool, 'verification', FRAUD_SUBSCRIBER);
+    await registerSubscriber(pool, 'verification', LEDGER_SALES_SUBSCRIBER);
+    await registerSubscriber(pool, 'risk', LEDGER_RISK_SUBSCRIBER);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -168,8 +175,14 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
       indexer.indexOnce().catch((error: unknown) => log('error', 'Search indexing failed', { error: String(error) }));
     }, 2000);
     indexing.unref();
+    // Sends queued notifications (sale receipts) every few seconds.
+    delivering = setInterval(() => {
+      notifications.sendQueued().catch((error: unknown) => log('error', 'Notification delivery failed', { error: String(error) }));
+    }, 5000);
+    delivering.unref();
     const close = async () => {
       clearInterval(indexing);
+      clearInterval(delivering);
       await relay.stop();
       await app?.close();
       await Promise.all([pool.end(), redis.quit()]);

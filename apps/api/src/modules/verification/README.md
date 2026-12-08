@@ -19,6 +19,8 @@ the shopper. How the shopper pays never decides it.
   payment-confirmed. It never changes whether the sale is verified.
 - `service.verifyByPayment(client, saleId, shopperUserId)`: verifies an open sale whose payment
   is confirmed and whose payer is known; refused otherwise.
+- `service.reverseSale(client, saleId, reason)`: a verified sale is reversed (refunds); it shows
+  as unverified and `sale.reversed` takes its rewards off.
 - `service.expireOffline(client)`: offline sales not confirmed within 24 hours of the sale end
   unverified; a scheduled worker runs it.
 

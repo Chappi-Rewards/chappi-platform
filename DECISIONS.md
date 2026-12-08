@@ -229,3 +229,16 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   the stock rule and the payment-confirmed share over 30 days (evidence only).
 - Every check publishes sale.cleared or sale.flagged, so Campaigns can wait for the outcome.
 
+## Rewards posting (T10)
+- Merchant points rate per store: default 1% (MERCHANT_POINTS_DEFAULT_BPS = 100), allowed 0.5%
+  to 5% (50 to 500 basis points), set by the owner. The rate at posting time applies.
+- Points are whole points rounded down, so a store never pays for a fraction of a point. The
+  0.5% rewards fee is charged only on rewarded sales (points above zero), through the monthly
+  2.5% cap; every verified sale counts towards the cap's sales.
+- Rewards post after Fraud's check, on sale.cleared or sale.flagged: a flagged sale still earns
+  the store's own points (Fraud's outcome decides campaign rewards only).
+- A reversal or claw-back returns unspent points to the store; points the shopper already spent
+  stay spent and the store bears them. The fee is refunded whole.
+- Receipts are queued in the posting transaction and sent by a worker, as event consumers may
+  only write to the database.
+

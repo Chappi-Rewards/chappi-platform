@@ -335,6 +335,18 @@ select test_helpers.expect_error(
   $$update risk.sale_units set outcome = 'flagged' where sale_id = '00000000-0000-7000-8000-0000000000e3'$$,
   '23001', 'risk: the sale history is append-only');
 
+insert into ledger.sale_rewards (sale_id, status, reversed_at, reversal_reason)
+  values ('00000000-0000-7000-8000-0000000000f1', 'reversed', now(), 'reversed before posting');
+select test_helpers.expect_error(
+  $$update ledger.sale_rewards set status = 'posted', reversed_at = null, reversal_reason = null, posted_at = now()
+     where sale_id = '00000000-0000-7000-8000-0000000000f1'$$,
+  '23001', 'ledger: a reversed sale is never posted again');
+select test_helpers.expect_error(
+  $$insert into ledger.sale_rewards (sale_id, store_id, shopper_id, sale_kobo, rate_bps, points, sold_at, status, posted_at)
+    values ('00000000-0000-7000-8000-0000000000f2', '00000000-0000-7000-8000-0000000000f3',
+            '00000000-0000-7000-8000-0000000000f4', 100000, 100, 10, now(), 'posted', now())$$,
+  '23514', 'ledger: posted points cite their transaction');
+
 -- ------------------------------------------------------------- grants
 do $$ begin
   set local role svc_catalogue;

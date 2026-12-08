@@ -1,6 +1,9 @@
 import { HttpException } from '@nestjs/common';
 import type { Pool, PoolClient } from 'pg';
 import {
+  MERCHANT_POINTS_DEFAULT_BPS,
+  MERCHANT_POINTS_MAX_BPS,
+  MERCHANT_POINTS_MIN_BPS,
   MISSED_ORDER_CONFIRMATIONS_BEFORE_HIDE,
   NEARBY_DEFAULT_RADIUS_METRES,
   NEARBY_MAX_RADIUS_METRES,
@@ -591,6 +594,34 @@ export class OffersService {
       });
     }
     return priced;
+  }
+
+  // The points a store gives on each sale, in basis points (the Ledger posts them).
+  async pointsRateOf(db: Db, storeId: string): Promise<number> {
+    const found = await db.query<{ rate: number }>('SELECT points_rate_bps AS rate FROM offers.stores WHERE id = $1', [storeId]);
+    return found.rows[0]?.rate ?? MERCHANT_POINTS_DEFAULT_BPS;
+  }
+
+  // The owner sets the store's points rate within the allowed range. It applies to sales
+  // verified from then on.
+  async setPointsRate(client: PoolClient, caller: Caller, storeId: string, body: Record<string, unknown>): Promise<Store> {
+    await this.store(client, storeId);
+    const role = await this.deps.roleAt(client, caller, storeId);
+    if (!role) throw failure(403, 'not_your_store', 'You do not work at this shop');
+    if (role !== 'owner') throw failure(403, 'not_allowed', 'Only the owner sets the points rate');
+    const rate = body.pointsRateBps;
+    if (!Number.isSafeInteger(rate) || (rate as number) < MERCHANT_POINTS_MIN_BPS || (rate as number) > MERCHANT_POINTS_MAX_BPS) {
+      throw failure(400, 'invalid_rate', `The points rate is ${MERCHANT_POINTS_MIN_BPS} to ${MERCHANT_POINTS_MAX_BPS} basis points`);
+    }
+    const before = await this.pointsRateOf(client, storeId);
+    await client.query('UPDATE offers.stores SET points_rate_bps = $2 WHERE id = $1', [storeId, rate]);
+    if (before !== rate) {
+      await publishEvent(client, {
+        schema: 'offers', aggregateType: 'store', aggregateId: storeId, eventType: 'store.points_rate_changed',
+        payload: { storeId, fromBps: before, toBps: rate, by: caller.id },
+      });
+    }
+    return this.store(client, storeId);
   }
 
   // Recorded stock of each product as it stood before a sale took its units off, whether or not
