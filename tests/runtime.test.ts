@@ -25,7 +25,7 @@ vi.mock('ioredis', () => ({ default: class { constructor() { return mocks.redis;
 vi.mock('@nestjs/core', () => ({ NestFactory: { create: vi.fn().mockResolvedValue(mocks.app) } }));
 vi.mock('../apps/api/src/app.js', () => ({ appModule: vi.fn(() => ({})), configureGateway: vi.fn() }));
 
-import { sendCodeAdapter, startApi } from '../apps/api/src/runtime.js';
+import { saleCodeAdapter, sendCodeAdapter, startApi } from '../apps/api/src/runtime.js';
 
 const key = Buffer.alloc(32, 7).toString('base64');
 
@@ -37,6 +37,7 @@ describe('API startup', () => {
     delete process.env.IDENTITY_FIELD_KEY;
     delete process.env.IDENTITY_LOOKUP_KEY;
     delete process.env.IDENTITY_TOKEN_KEY;
+    delete process.env.VERIFICATION_QR_KEY;
   });
 
   it('starts health and readiness endpoints and drains the relay before closing dependencies', async () => {
@@ -45,6 +46,7 @@ describe('API startup', () => {
     process.env.IDENTITY_FIELD_KEY = key;
     process.env.IDENTITY_LOOKUP_KEY = key;
     process.env.IDENTITY_TOKEN_KEY = key;
+    process.env.VERIFICATION_QR_KEY = key;
     let shutdown: (() => void) | undefined;
     vi.spyOn(process, 'once').mockImplementation((event, listener) => {
       if (event === 'SIGTERM' && typeof listener === 'function') shutdown = listener as () => void;
@@ -86,5 +88,8 @@ describe('API startup', () => {
     expect(sendCodeAdapter({}).send).toBeTypeOf('function');
     expect(() => sendCodeAdapter({ NODE_ENV: 'production' })).toThrow('SEND_CODE_ADAPTER=fake');
     expect(() => sendCodeAdapter({ SEND_CODE_ADAPTER: 'sms' })).toThrow('SEND_CODE_ADAPTER=sms');
+    expect(saleCodeAdapter({}).send).toBeTypeOf('function');
+    expect(() => saleCodeAdapter({ NODE_ENV: 'production' })).toThrow('SEND_CODE_ADAPTER=fake');
+    expect(() => saleCodeAdapter({ SEND_CODE_ADAPTER: 'notifications' })).toThrow('SEND_CODE_ADAPTER=notifications');
   });
 });

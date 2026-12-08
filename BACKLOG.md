@@ -69,3 +69,7 @@ Catalogue seed: synonyms for local product names in English, Pidgin, Yoruba, Hau
 Workers: run offers hideStale daily with the other scheduled jobs.
 Field app: align onboarding shop types with the spec (provisions, pharmacy, bukka, beauty, other) when the field service is built.
 Stores: routes for the owner to change hours, pickup and delivery settings and the points rate (merchant app settings).
+Workers: run verification expireOffline hourly with the other scheduled jobs.
+Verification: paying with points at the QR claim (payWithPoints) with the Ledger's redemption, and the points earned on each sale view from Ledger postings.
+Verification: run the scan-to-verified load test on staging (p95 under 2 seconds at 50 verified sales a second) once staging is up.
+Merchant app: send customerPhone with offline sales and confirm their codes on sync; show paymentConfirmed.

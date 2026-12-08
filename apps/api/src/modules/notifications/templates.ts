@@ -21,6 +21,15 @@ export const TEMPLATES: Record<string, Template> = {
       push: 'Your Chappi code is {code}.',
     },
   },
+  sale_code: {
+    key: 'sale_code',
+    timeoutSeconds: NOTIFY_CODE_CHANNEL_TIMEOUT_SECONDS,
+    secret: ['code'],
+    bodies: {
+      sms: 'Your Chappi code for your purchase at {shop} is {code}. Read it to the cashier to earn your points.',
+      whatsapp: 'Your Chappi code for your purchase at {shop} is {code}. Read it to the cashier to earn your points.',
+    },
+  },
 };
 
 export function render(template: Template, channel: Channel, data: Record<string, string>): string {
