@@ -20,6 +20,7 @@ import { ledgerHandlers } from './ledger.js';
 import { ordersHandlers } from './orders.js';
 import { restockHandlers } from './restock.js';
 import { rewardsHandlers } from './rewards.js';
+import { staffHandlers } from './staff.js';
 import { salesHandlers } from './sales.js';
 import { supportHandlers } from './support.js';
 import { fieldHandlers } from './field.js';
@@ -29,7 +30,13 @@ import { fieldWorkHandlers } from './fieldwork.js';
 const DAY_MS = 86_400_000;
 const WRITE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
 // Routes that work before signing in.
-const PUBLIC = new Set(['sendSignInCode', 'signIn', 'refreshSession']);
+const PUBLIC = new Set([
+  'sendSignInCode',
+  'signIn',
+  'refreshSession',
+  'listDeviceStaff',
+  'staffSignIn',
+]);
 
 function matches(product: S['Product'], words: string | null): boolean {
   if (!words) return true;
@@ -104,6 +111,7 @@ export const handlers: Record<string, Handler> = {
   ...fieldHandlers,
   ...fieldAppHandlers,
   ...fieldWorkHandlers,
+  ...staffHandlers,
   getMe: ({ state, user }) => ok(publicMe(recordOf(state, user))),
 
   // Sign-in for every app. The mock sends no SMS: the code is always SAMPLE_PHONE_CODE, and the

@@ -4,3 +4,4 @@ export { keysFrom, FieldCipher, type IdentityKeys } from './cipher.js';
 export { FakeSendCode, type SendCode } from './send-code.js';
 export { rolesFor } from './roles.js';
 export type { Me, Session } from './identity.service.js';
+export type { StoreRole, StaffMember } from './staff.service.js';

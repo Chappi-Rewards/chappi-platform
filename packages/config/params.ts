@@ -136,6 +136,10 @@ export const SIGN_IN_CODES_PER_PHONE_PER_HOUR = 5;
 export const SIGN_IN_CODES_PER_DEVICE_PER_HOUR = 10;
 export const ACCESS_TOKEN_MINUTES = 15;
 export const REFRESH_TOKEN_DAYS = 30;
+// T03 Identity: shop staff PINs, locked like the shopper transaction PIN (DECISIONS.md, T03).
+export const STAFF_PIN_DIGITS = 4;
+export const STAFF_PIN_MAX_ATTEMPTS = 5;
+export const STAFF_PIN_LOCK_MINUTES = 30;
 
 // docs/spec/players.md and docs/spec/flows/in-store-sale.md: service targets.
 export const POINTS_POSTING_MAX_SECONDS = 10;
