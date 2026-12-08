@@ -1,21 +1,22 @@
 # Handoff
 
 ## What changed
-- T05-3: product search with synonyms. Text search runs through SearchIndex: PostgreSQL by
-  default, OpenSearch when CATALOGUE_SEARCH_ADAPTER=opensearch and OPENSEARCH_URL are set.
-  Both find a product by name, brand, or a synonym for the product or its category.
-- The index follows product events: the catalogue's relay subscriber queues products
-  (migration 0023), and an indexer the API runs every 2 seconds sends them on.
-- The seed file now carries synonyms (en, pcm, yo, ha, ig); seed products publish
-  product.created. T05 Catalogue is complete.
+- T06-1: the Offers and stock module. Stores (owner, independent or Chappi Store, shop type,
+  city and area, landmark, PostGIS location); offers set by the owner or a store manager, with
+  stock moved only by counted movements; offers unconfirmed for 7 days hidden; a store's
+  offers hidden after 3 missed order confirmations until cleared; stock.low at a per-offer
+  threshold; offers moved to the kept product when catalogue products merge.
+- Store names now fill the catalogue review queue.
+- Migration 0024 (store city and area) with a database check; the contract's offer input gains
+  an optional lowStockThreshold.
 
 ## Decisions
-- DECISIONS.md, Catalogue (T05): search behind an interface, synonyms on documents.
+- DECISIONS.md, Offers and stock (T06).
 
 ## Open issues
-- OpenSearch on staging and the 1-second check there wait for T01-2 (BACKLOG.md).
-- Seed content (categories, starter lists, synonyms) awaits the catalogue team.
+- Workers for stale hiding and the other scheduled jobs (BACKLOG.md).
+- Store creation runs inside onboarding, which the field service task wires.
 
 ## Next task
-- T06: Offers and stock (store records, each store's price and stock per product, stock
-  checks, hidden offers), which also answers store names for the catalogue queue.
+- T06-2: nearby query (under 300 ms on 2,000 stores and 400,000 offers, equal ranking for a
+  Chappi Store) and the offline sync endpoint.

@@ -297,6 +297,10 @@ do $$ begin
   end;
 end $$;
 
+select test_helpers.expect_error(
+  $$update offers.stores set status = 'active' where name = 'Mama Tee Provisions'$$,
+  '23514', 'offers: a trading store has a city and an area');
+
 -- ------------------------------------------------------------- grants
 do $$ begin
   set local role svc_catalogue;

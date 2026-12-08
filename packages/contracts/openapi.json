@@ -4861,7 +4861,11 @@
       "StoreOfferInput": {
         "type": "object",
         "required": ["priceKobo", "stock"],
-        "properties": {"priceKobo": {"$ref": "#/components/schemas/Kobo", "minimum": 1}, "stock": {"type": "integer", "minimum": 0}}
+        "properties": {
+          "priceKobo": {"$ref": "#/components/schemas/Kobo", "minimum": 1},
+          "stock": {"type": "integer", "minimum": 0},
+          "lowStockThreshold": {"type": "integer", "minimum": 0, "description": "Raise a low-stock alert when stock falls to this; 0 for none. Kept when left out"}
+        }
       },
       "Bank": {
         "type": "object",
