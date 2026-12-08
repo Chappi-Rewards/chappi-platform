@@ -128,6 +128,13 @@ export class CatalogueService {
     return toProduct(await product(db, productId));
   }
 
+  // A product a store can sell: live, or in review after the store submitted it. Null otherwise.
+  async sellable(db: Db, productId: string): Promise<Product | null> {
+    if (!UUID.test(productId)) return null;
+    const row = await product(db, productId);
+    return row && (row.status === 'active' || row.status === 'pending') ? toProduct(row) : null;
+  }
+
   // Lookup by barcode: the catalogue first, then the GS1 registry. A barcode GS1 knows and the
   // catalogue does not becomes a pending product in the review queue. Text search finds live
   // and pending products by name or brand.

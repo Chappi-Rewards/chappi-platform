@@ -25,6 +25,7 @@ import {
   searchSubscriber,
 } from './modules/catalogue/index.js';
 import { ledger, ledgerModule } from './modules/ledger/index.js';
+import { offers, OFFERS_SUBSCRIBER } from './modules/offers/index.js';
 import { RelayLifecycle, ready } from './lifecycle.js';
 import { JsonLogger, log } from './logging.js';
 
@@ -64,7 +65,8 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   const redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1, enableOfflineQueue: false });
   redis.on('error', (error) => log('error', 'Redis connection error', { error: String(error) }));
   // The catalogue's search subscriber queues products for the index on every product event.
-  const relay = new RelayLifecycle(pool, { catalogue: [searchSubscriber] });
+  const subscribers = { catalogue: [searchSubscriber] };
+  const relay = new RelayLifecycle(pool, subscribers);
   const search = catalogueSearch(process.env, pool);
   const indexer = new SearchIndexer(pool, search);
   let indexing: NodeJS.Timeout | undefined;
@@ -92,12 +94,18 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     pool,
     registry: barcodeRegistry(process.env),
     search,
-    // Store names come from Offers and stock (T06).
-    stores: { nameOf: async () => null },
+    // Store names come from Offers and stock, made just below.
+    stores: { nameOf: (storeId) => shops.service.nameOf(storeId) },
     storeOf: async (caller) => caller.storeId ?? (await users.service.meForRead(caller)).storeIds[0] ?? null,
     brandsOf: (caller) => users.service.brandIdsOf(caller.id),
     ledger: books,
   });
+  const shops = offers({
+    pool,
+    products: products.service,
+    roleAt: (db, caller, storeId) => users.staff.storeRole(db, caller, storeId),
+  });
+  subscribers.catalogue.push(shops.subscriber);
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
   try {
     await pool.query('SELECT 1');
@@ -107,6 +115,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     // catalogue team's seed loads.
     // Registered first, so products the seed adds reach the search index.
     await registerSubscriber(pool, 'catalogue', SEARCH_SUBSCRIBER);
+    await registerSubscriber(pool, 'catalogue', OFFERS_SUBSCRIBER);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -120,7 +129,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };

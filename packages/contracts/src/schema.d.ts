@@ -3536,6 +3536,8 @@ export interface components {
         StoreOfferInput: {
             priceKobo: components["schemas"]["Kobo"];
             stock: number;
+            /** @description Raise a low-stock alert when stock falls to this; 0 for none. Kept when left out */
+            lowStockThreshold?: number;
         };
         Bank: {
             code: string;

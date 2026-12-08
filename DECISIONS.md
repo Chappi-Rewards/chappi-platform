@@ -179,3 +179,15 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   analysers. The index follows product events through the catalogue's own relay subscriber,
   which only queues products; an indexer worker sends the queue. The synonym list is part of
   the catalogue seed file and awaits the catalogue team.
+
+## Offers and stock (T06)
+- T06 is split: 1 stores, offers, stock movements, hiding, low stock and merge handling;
+  2 the nearby query with its performance test, and offline sync.
+- Shop types follow the spec (owner's choice): provisions, pharmacy, bukka, beauty, and other.
+  The field app's onboarding list is left as it is for now and aligned with the field service.
+- Stores carry their city (Abuja, Kaduna or Kano) and area name (migration 0024), as the apps
+  show them; every city is equal in the data.
+- Only the owner or a store manager sets prices and stock; cashiers do not (players.md).
+- A merchant's confirmation brings back an offer hidden as stale, but not one hidden because
+  the store missed order confirmations; that needs the count cleared.
+- When catalogue products merge, a store that sold both keeps one offer holding both stocks.

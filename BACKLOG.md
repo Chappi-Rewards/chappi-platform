@@ -66,3 +66,6 @@ Shop types: the field app's onboarding offers provisions, kiosk, market stall an
 Workers: run claims.expire daily with the other scheduled jobs.
 Infra (T01-2): run OpenSearch on Nobus, set CATALOGUE_SEARCH_ADAPTER=opensearch and OPENSEARCH_URL, run SearchIndexer.rebuild() once, and measure search under 1 second on staging.
 Catalogue seed: synonyms for local product names in English, Pidgin, Yoruba, Hausa and Igbo from the catalogue team.
+Workers: run offers hideStale daily with the other scheduled jobs.
+Field app: align onboarding shop types with the spec (provisions, pharmacy, bukka, beauty, other) when the field service is built.
+Stores: routes for the owner to change hours, pickup and delivery settings and the points rate (merchant app settings).
