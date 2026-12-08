@@ -134,3 +134,12 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   chain, Termii on the DND route then Africa's Talking, inside the SMS channel. WhatsApp sends
   only templates Meta approved; anything else falls through to the next channel. Push tokens
   are stored encrypted, found by a keyed hash, and move with the phone to whoever registers it.
+
+## Ledger (T04)
+- T04 is split: 1 accounts, postings, reversal, idempotency and reads; 2 fee schedules from
+  params.ts and the merchant fee cap; 3 points lots, spending, expiry and the hourly gap check.
+- Amounts are JavaScript numbers checked as safe whole kobo (up to about ₦90 trillion), not
+  bigint, so callers keep plain arithmetic; the database stores bigint.
+- The property test uses a seeded generator in the test, not a property-testing library, as no
+  library is named in the prompt.
+- Vitest holds the Ledger module at 90% line coverage on its own.
