@@ -15,7 +15,7 @@ import {
 } from './modules/identity/index.js';
 import { NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
 import { barcodeRegistry, channelAdapters } from './adapters.js';
-import { catalogue } from './modules/catalogue/index.js';
+import { catalogue, CATALOGUE_SEED, loadCatalogueSeed } from './modules/catalogue/index.js';
 import { ledger, ledgerModule } from './modules/ledger/index.js';
 import { RelayLifecycle, ready } from './lifecycle.js';
 import { JsonLogger, log } from './logging.js';
@@ -75,24 +75,28 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     web: webSignIn(process.env),
   });
   book.contacts = users.service;
+  const books = ledger();
   const products = catalogue({
     pool,
     registry: barcodeRegistry(process.env),
     // Store names come from Offers and stock (T06).
     stores: { nameOf: async () => null },
     storeOf: async (caller) => caller.storeId ?? (await users.service.meForRead(caller)).storeIds[0] ?? null,
+    brandsOf: (caller) => users.service.brandIdsOf(caller.id),
+    ledger: books,
   });
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
   try {
     await pool.query('SELECT 1');
     await redis.connect();
     await redis.ping();
-    // Fee schedules follow params.ts: a changed price opens a new version from now.
-    const books = ledger();
+    // Fee schedules follow params.ts (a changed price opens a new version from now), and the
+    // catalogue team's seed loads.
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       const opened = await books.syncFeeSchedules(client, new Date());
+      await loadCatalogueSeed(client, CATALOGUE_SEED);
       await client.query('COMMIT');
       if (opened.length) log('info', 'Fee schedules updated from params.ts', { opened });
     } catch (error) {

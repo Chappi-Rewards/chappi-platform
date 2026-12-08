@@ -1,15 +1,21 @@
 # Catalogue
 
-Layer 1 of the model: Chappi's master catalogue, one record per product (model rule 1). T05-1
-builds products, barcode lookup, the review queue and merging; starter lists and brand claims
-(T05-2) and search in OpenSearch with the live GS1 adapter (T05-3) follow.
+Layer 1 of the model: Chappi's master catalogue, one record per product (model rule 1). Chappi
+builds and owns this catalogue; an outside registry such as GS1 is optional and off by default.
+T05-1 built products, barcode lookup, the review queue and merging; T05-2 starter lists, the
+seed loader and brand claims. Search in OpenSearch (T05-3) follows.
 
 ## Public interface (`index.ts`)
 
 - `catalogue({ pool, registry, stores, storeOf })` returns the Nest module and the service.
-  `registry` is the GS1 Nigeria lookup (`BarcodeRegistry`; `FakeRegistry` for tests), chosen in
-  src/adapters.ts from `CATALOGUE_REGISTRY_ADAPTER`. `stores` gives store names (Offers, T06);
+  `registry` is an outside barcode registry (`BarcodeRegistry`), chosen in src/adapters.ts from
+  `CATALOGUE_REGISTRY_ADAPTER`: `none` by default (`NoRegistry`), `fake` in tests. `stores` gives store names (Offers, T06);
   `storeOf` gives the store a caller acts for (Identity).
+- `brandsOf` gives the brands a caller works for (Identity); `ledger` charges the claim fee.
+- `loadCatalogueSeed(client, CATALOGUE_SEED)` loads categories, starter-list products and the
+  starter list per shop type from seed/catalogue-seed.ts; the API runs it at startup and it is
+  safe to repeat. The seed is empty until the catalogue team supplies the lists.
+- `claims.expire(client)` lapses claims past their year; a daily worker should run it.
 - `validGtin`, `parseSize`, and the `Product` and `Submission` types.
 - `service.alertOverdue(client)` publishes `catalogue.review_overdue` once per product waiting
   past `CATALOGUE_REVIEW_HOURS`; a scheduled worker should run it.
@@ -23,6 +29,9 @@ builds products, barcode lookup, the review queue and merging; starter lists and
 | POST /v1/catalogue/submissions | shop owner or staff | A product the catalogue lacks, pending review. Repeats of a submission ID return the same product. Unbarcoded products get a Chappi code. |
 | GET /v1/ops/catalogue/submissions | catalogue, support, admin | Waiting products oldest first, with overdue and likely duplicates. |
 | POST .../{id}/approve, .../{id}/reject | catalogue, support, admin | Live under the proposed brand and category, merged into a live product, or rejected with a reason. |
+| GET /v1/catalogue/starter-lists/{shopType} | shops, field team, reviewers | The products a new shop of that type starts with. |
+| GET, POST /v1/brands/{brandId}/claims | that brand's people | Ask to claim a live product; see the brand's claims. |
+| GET /v1/ops/catalogue/claims, POST .../{id}/approve, .../{id}/reject | catalogue, support, admin | Approval draws the claim fee from the brand wallet (refused if short) for one year. |
 
 ## Merging
 
@@ -32,4 +41,5 @@ the kept product. `product.merged` tells other modules to move theirs.
 
 ## Events
 
-`product.created`, `product.updated` (status), `product.merged`, `catalogue.review_overdue`.
+`product.created`, `product.updated` (status), `product.merged`, `product.claimed`,
+`catalogue.review_overdue`.

@@ -289,6 +289,15 @@ const deviceWithCashier = async (mock: Mock) => {
   await addCashier(mock);
   await shopDevice(mock);
 };
+const claimMalt = (mock: Mock) =>
+  call(
+    mock,
+    'post',
+    '/v1/brands/br-sunrise/claims',
+    { productId: 'p-malt' },
+    'claim-setup',
+    BRAND,
+  );
 const EXAMPLES: Record<
   string,
   {
@@ -755,6 +764,34 @@ const EXAMPLES: Record<
     path: '/v1/me/profile',
     body: { name: 'Aisha Bello', homeAreaId: null },
     token: SHOPPER,
+  },
+  getStarterList: { path: '/v1/catalogue/starter-lists/provisions' },
+  listBrandClaims: {
+    path: '/v1/brands/br-sunrise/claims',
+    token: BRAND,
+    setup: claimMalt,
+  },
+  requestBrandClaim: {
+    path: '/v1/brands/br-sunrise/claims',
+    body: { productId: 'p-malt' },
+    token: BRAND,
+    status: 201,
+  },
+  listClaimRequests: {
+    path: '/v1/ops/catalogue/claims',
+    token: ADMIN,
+    setup: claimMalt,
+  },
+  approveBrandClaim: {
+    path: '/v1/ops/catalogue/claims/claim-1/approve',
+    token: ADMIN,
+    setup: claimMalt,
+  },
+  rejectBrandClaim: {
+    path: '/v1/ops/catalogue/claims/claim-1/reject',
+    body: { note: 'Not made by this brand' },
+    token: ADMIN,
+    setup: claimMalt,
   },
   setMyPushToken: {
     path: '/v1/me/push-token',

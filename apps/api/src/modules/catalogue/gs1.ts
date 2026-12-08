@@ -24,3 +24,11 @@ export class FakeRegistry implements BarcodeRegistry {
     return this.known.get(gtin) ?? null;
   }
 }
+
+// No registry: the barcode is looked up in Chappi's own catalogue only. Chappi builds its own
+// catalogue, so this is the setting unless GS1 is switched on.
+export class NoRegistry implements BarcodeRegistry {
+  async lookup(): Promise<null> {
+    return null;
+  }
+}
