@@ -2076,6 +2076,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save the shopper's name and home area */
+        put: operations["setMyProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/transaction-pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the shopper has a transaction PIN, fingerprint approval, and any lock */
+        get: operations["getMyPinState"];
+        /** Set the 4-digit transaction PIN, or change it with the current one. 5 wrong PINs lock it for 30 minutes */
+        put: operations["setMyTransactionPin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/fingerprint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch fingerprint approval on (needs the PIN) or off */
+        put: operations["setMyFingerprint"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The shopper's current consent for each purpose they have answered */
+        get: operations["listMyConsents"];
+        put?: never;
+        /** Record the shopper's answer for one purpose; earlier answers are kept as history */
+        post: operations["recordMyConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2103,6 +2173,8 @@ export interface components {
             storeIds: components["schemas"]["Id"][];
             /** @description The supplier a distributor user works for; absent or null for everyone else */
             supplierId?: string | null;
+            /** @description The shopper's home area, once set */
+            homeAreaId?: string | null;
         };
         LanguageChoice: {
             language: string;
@@ -3433,6 +3505,45 @@ export interface components {
             deviceSecret: string;
             userId: components["schemas"]["Id"];
             pin: string;
+        };
+        ProfileUpdate: {
+            name: string;
+            /** @description An area from the reference list */
+            homeAreaId?: string | null;
+        };
+        PinState: {
+            pinSet: boolean;
+            fingerprintEnabled: boolean;
+            /** Format: date-time */
+            lockedUntil: string | null;
+        };
+        TransactionPinUpdate: {
+            pin: string;
+            /** @description Required to change a PIN already set */
+            currentPin?: string;
+        };
+        FingerprintUpdate: {
+            enabled: boolean;
+            /** @description Required to switch it on */
+            pin?: string;
+        };
+        /** @enum {string} */
+        ConsentPurpose: "terms" | "privacy" | "campaign_data" | "marketing" | "credit_data_share";
+        ConsentChoice: {
+            purpose: components["schemas"]["ConsentPurpose"];
+            granted: boolean;
+            policyVersion: string;
+            /** @enum {string} */
+            source: "shopper_app" | "merchant_app" | "web" | "ussd";
+        };
+        Consent: {
+            purpose: components["schemas"]["ConsentPurpose"];
+            granted: boolean;
+            policyVersion: string;
+            recordedAt: components["schemas"]["Timestamp"];
+        };
+        ConsentList: {
+            items: components["schemas"]["Consent"][];
         };
     };
     responses: {
@@ -7139,6 +7250,173 @@ export interface operations {
             401: components["responses"]["Unauthorised"];
             404: components["responses"]["NotFound"];
             423: components["responses"]["Locked"];
+        };
+    };
+    setMyProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getMyPinState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinState"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setMyTransactionPin: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionPinUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinState"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            423: components["responses"]["Locked"];
+        };
+    };
+    setMyFingerprint: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FingerprintUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinState"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            423: components["responses"]["Locked"];
+        };
+    };
+    listMyConsents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentList"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordMyConsent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Consent"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }

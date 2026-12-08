@@ -751,6 +751,34 @@ const EXAMPLES: Record<
     path: '/v1/auth/sign-out',
     body: { refreshToken: 'refresh:mock-merchant' },
   },
+  setMyProfile: {
+    path: '/v1/me/profile',
+    body: { name: 'Aisha Bello', homeAreaId: null },
+    token: SHOPPER,
+  },
+  getMyPinState: { path: '/v1/me/transaction-pin', token: SHOPPER },
+  setMyTransactionPin: {
+    path: '/v1/me/transaction-pin',
+    body: { pin: '2468', currentPin: SAMPLE_SHOPPER_PIN },
+    token: SHOPPER,
+  },
+  setMyFingerprint: {
+    path: '/v1/me/fingerprint',
+    body: { enabled: true, pin: SAMPLE_SHOPPER_PIN },
+    token: SHOPPER,
+  },
+  listMyConsents: { path: '/v1/me/consents', token: SHOPPER },
+  recordMyConsent: {
+    path: '/v1/me/consents',
+    body: {
+      purpose: 'privacy',
+      granted: true,
+      policyVersion: '2026-12',
+      source: 'shopper_app',
+    },
+    token: SHOPPER,
+    status: 201,
+  },
   registerShopDevice: {
     path: '/v1/stores/st-alhaji-musa/devices',
     body: { platform: 'android' },

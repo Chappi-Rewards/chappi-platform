@@ -1,5 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { Pool } from 'pg';
+import { AccountController } from './account.controller.js';
+import { AccountService } from './account.service.js';
 import { TokenAuthenticator } from './authenticator.js';
 import { FieldCipher, type IdentityKeys } from './cipher.js';
 import { SignInCodes } from './codes.js';
@@ -22,6 +24,7 @@ export interface Identity {
   authenticator: TokenAuthenticator;
   service: IdentityService;
   staff: StaffService;
+  account: AccountService;
 }
 
 @Module({})
@@ -39,17 +42,20 @@ export function identity(options: IdentityOptions): Identity {
     pepper: options.keys.lookup,
     identity: service,
   });
+  const account = new AccountService({ pool: options.pool, cipher, pepper: options.keys.lookup, identity: service });
   return {
     module: {
       module: IdentityModule,
-      controllers: [IdentityController, StaffController],
+      controllers: [IdentityController, StaffController, AccountController],
       providers: [
         { provide: IdentityService, useValue: service },
         { provide: StaffService, useValue: staff },
+        { provide: AccountService, useValue: account },
       ],
     },
     authenticator: new TokenAuthenticator(tokens),
     service,
     staff,
+    account,
   };
 }

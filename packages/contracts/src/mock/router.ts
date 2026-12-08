@@ -21,6 +21,7 @@ import { ordersHandlers } from './orders.js';
 import { restockHandlers } from './restock.js';
 import { rewardsHandlers } from './rewards.js';
 import { staffHandlers } from './staff.js';
+import { accountHandlers } from './account.js';
 import { salesHandlers } from './sales.js';
 import { supportHandlers } from './support.js';
 import { fieldHandlers } from './field.js';
@@ -87,11 +88,19 @@ function userByPhone(state: Seed, phone: string): User | null {
 
 // The shopper record also holds mock-only fields (points, PIN); only contract fields go out.
 // The public profile; a distributor's carries the supplier they work for.
-function publicMe(user: S['Me']): S['Me'] {
-  const { id, phone, name, roles, language, storeIds, supplierId } = user;
-  return supplierId
-    ? { id, phone, name, roles, language, storeIds, supplierId }
-    : { id, phone, name, roles, language, storeIds };
+export function publicMe(user: S['Me']): S['Me'] {
+  const { id, phone, name, roles, language, storeIds, supplierId, homeAreaId } =
+    user;
+  return {
+    id,
+    phone,
+    name,
+    roles,
+    language,
+    storeIds,
+    ...(supplierId ? { supplierId } : {}),
+    ...(homeAreaId ? { homeAreaId } : {}),
+  };
 }
 
 // One handler per operationId in openapi.json. A test fails if any operation lacks one.
@@ -112,6 +121,7 @@ export const handlers: Record<string, Handler> = {
   ...fieldAppHandlers,
   ...fieldWorkHandlers,
   ...staffHandlers,
+  ...accountHandlers,
   getMe: ({ state, user }) => ok(publicMe(recordOf(state, user))),
 
   // Sign-in for every app. The mock sends no SMS: the code is always SAMPLE_PHONE_CODE, and the

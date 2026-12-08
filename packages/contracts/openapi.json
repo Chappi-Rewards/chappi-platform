@@ -2515,6 +2515,113 @@
           "423": {"$ref": "#/components/responses/Locked"}
         }
       }
+    },
+    "/v1/me/profile": {
+      "put": {
+        "tags": ["Identity"],
+        "operationId": "setMyProfile",
+        "summary": "Save the shopper's name and home area",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ProfileUpdate"}}}
+        },
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Me"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/me/transaction-pin": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "getMyPinState",
+        "summary": "Whether the shopper has a transaction PIN, fingerprint approval, and any lock",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PinState"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      },
+      "put": {
+        "tags": ["Identity"],
+        "operationId": "setMyTransactionPin",
+        "summary": "Set the 4-digit transaction PIN, or change it with the current one. 5 wrong PINs lock it for 30 minutes",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TransactionPinUpdate"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PinState"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "423": {"$ref": "#/components/responses/Locked"}
+        }
+      }
+    },
+    "/v1/me/fingerprint": {
+      "put": {
+        "tags": ["Identity"],
+        "operationId": "setMyFingerprint",
+        "summary": "Switch fingerprint approval on (needs the PIN) or off",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FingerprintUpdate"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PinState"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "409": {"$ref": "#/components/responses/Conflict"},
+          "423": {"$ref": "#/components/responses/Locked"}
+        }
+      }
+    },
+    "/v1/me/consents": {
+      "get": {
+        "tags": ["Identity"],
+        "operationId": "listMyConsents",
+        "summary": "The shopper's current consent for each purpose they have answered",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsentList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      },
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "recordMyConsent",
+        "summary": "Record the shopper's answer for one purpose; earlier answers are kept as history",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ConsentChoice"}}}
+        },
+        "responses": {
+          "201": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Consent"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
     }
   },
   "components": {
@@ -2581,7 +2688,8 @@
           "supplierId": {
             "type": ["string", "null"],
             "description": "The supplier a distributor user works for; absent or null for everyone else"
-          }
+          },
+          "homeAreaId": {"type": ["string", "null"], "description": "The shopper's home area, once set"}
         }
       },
       "LanguageChoice": {
@@ -4696,6 +4804,65 @@
           "userId": {"$ref": "#/components/schemas/Id"},
           "pin": {"type": "string", "pattern": "^[0-9]{4}$"}
         }
+      },
+      "ProfileUpdate": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 80},
+          "homeAreaId": {"type": ["string", "null"], "description": "An area from the reference list"}
+        }
+      },
+      "PinState": {
+        "type": "object",
+        "required": ["pinSet", "fingerprintEnabled", "lockedUntil"],
+        "properties": {
+          "pinSet": {"type": "boolean"},
+          "fingerprintEnabled": {"type": "boolean"},
+          "lockedUntil": {"type": ["string", "null"], "format": "date-time"}
+        }
+      },
+      "TransactionPinUpdate": {
+        "type": "object",
+        "required": ["pin"],
+        "properties": {
+          "pin": {"type": "string", "pattern": "^[0-9]{4}$"},
+          "currentPin": {"type": "string", "pattern": "^[0-9]{4}$", "description": "Required to change a PIN already set"}
+        }
+      },
+      "FingerprintUpdate": {
+        "type": "object",
+        "required": ["enabled"],
+        "properties": {
+          "enabled": {"type": "boolean"},
+          "pin": {"type": "string", "pattern": "^[0-9]{4}$", "description": "Required to switch it on"}
+        }
+      },
+      "ConsentPurpose": {"type": "string", "enum": ["terms", "privacy", "campaign_data", "marketing", "credit_data_share"]},
+      "ConsentChoice": {
+        "type": "object",
+        "required": ["purpose", "granted", "policyVersion", "source"],
+        "properties": {
+          "purpose": {"$ref": "#/components/schemas/ConsentPurpose"},
+          "granted": {"type": "boolean"},
+          "policyVersion": {"type": "string", "minLength": 1, "maxLength": 40},
+          "source": {"type": "string", "enum": ["shopper_app", "merchant_app", "web", "ussd"]}
+        }
+      },
+      "Consent": {
+        "type": "object",
+        "required": ["purpose", "granted", "policyVersion", "recordedAt"],
+        "properties": {
+          "purpose": {"$ref": "#/components/schemas/ConsentPurpose"},
+          "granted": {"type": "boolean"},
+          "policyVersion": {"type": "string"},
+          "recordedAt": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "ConsentList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/Consent"}}}
       }
     }
   }
