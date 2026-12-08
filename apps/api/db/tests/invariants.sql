@@ -273,6 +273,21 @@ select test_helpers.expect_error(
             values (%L, '96385074', 'Malt', 'rejected', now(), ' ')$f$, (select shopper from fx)),
   '23514', 'catalogue: a rejected submission says why');
 
+do $$
+declare b uuid; p uuid;
+begin
+  insert into catalogue.brands (name) values ('Claim check brand') returning id into b;
+  insert into catalogue.products (gtin, brand_id, category_id, name, status, source)
+    select '96385074', b, id, 'Claim check product', 'active', 'ops'
+      from catalogue.categories where slug = 'uncategorised' returning id into p;
+  begin
+    insert into catalogue.brand_claims (brand_id, product_id, status, valid_from, valid_until)
+      values (b, p, 'approved', current_date, current_date + 365);
+    raise exception 'FAIL  catalogue: an approved claim without its fee';
+  exception when check_violation then raise notice 'PASS  catalogue: an approved brand claim cites the fee it paid';
+  end;
+end $$;
+
 -- ------------------------------------------------------------- grants
 do $$ begin
   set local role svc_catalogue;

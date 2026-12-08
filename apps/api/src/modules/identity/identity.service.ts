@@ -230,6 +230,15 @@ export class IdentityService {
     return { deviceId: saved.rows[0].id };
   }
 
+  // The brands a person works for, for Brand Hub routes.
+  async brandIdsOf(userId: string): Promise<string[]> {
+    const found = await this.deps.pool.query<{ org_id: string }>(
+      `SELECT org_id FROM identity.memberships WHERE user_id = $1 AND org_type = 'brand' AND revoked_at IS NULL`,
+      [userId],
+    );
+    return found.rows.map((row) => row.org_id);
+  }
+
   // A staff session sees only its store and the staff role.
   async meForRead(caller: Caller): Promise<Me> {
     const me = await this.me(this.deps.pool, caller.id);

@@ -53,8 +53,12 @@ describe('adapter choice at startup', () => {
     ).toThrow();
   });
 
-  it('uses the fake GS1 registry outside production only', () => {
-    expect(barcodeRegistry({})).toBeDefined();
-    expect(() => barcodeRegistry({ NODE_ENV: 'production' })).toThrow('CATALOGUE_REGISTRY_ADAPTER=fake');
+  it('looks up no outside registry unless one is chosen, and uses the fake only in tests', () => {
+    expect(barcodeRegistry({}).constructor.name).toBe('NoRegistry');
+    expect(barcodeRegistry({ NODE_ENV: 'production' }).constructor.name).toBe('NoRegistry');
+    expect(barcodeRegistry({ CATALOGUE_REGISTRY_ADAPTER: 'fake' }).constructor.name).toBe('FakeRegistry');
+    expect(() => barcodeRegistry({ CATALOGUE_REGISTRY_ADAPTER: 'fake', NODE_ENV: 'production' })).toThrow('fake');
+    expect(() => barcodeRegistry({ CATALOGUE_REGISTRY_ADAPTER: 'gs1' })).toThrow('gs1');
   });
+
 });

@@ -2642,6 +2642,128 @@
           "401": {"$ref": "#/components/responses/Unauthorised"}
         }
       }
+    },
+    "/v1/catalogue/starter-lists/{shopType}": {
+      "get": {
+        "tags": ["Catalogue"],
+        "operationId": "getStarterList",
+        "summary": "The products a new shop of this type starts with, in order",
+        "parameters": [
+          {
+            "name": "shopType",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "enum": ["provisions", "pharmacy", "bukka", "beauty", "other"]}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StarterList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/brands/{brandId}/claims": {
+      "get": {
+        "tags": ["Catalogue"],
+        "operationId": "listBrandClaims",
+        "summary": "The brand's product claims, newest first",
+        "parameters": [{"name": "brandId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BrandClaimList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      },
+      "post": {
+        "tags": ["Catalogue"],
+        "operationId": "requestBrandClaim",
+        "summary": "Ask to claim a live product the brand makes; ops review it, and the claim fee is drawn from the wallet on approval",
+        "parameters": [
+          {"name": "brandId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BrandClaimRequest"}}}
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BrandClaim"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/catalogue/claims": {
+      "get": {
+        "tags": ["Catalogue"],
+        "operationId": "listClaimRequests",
+        "summary": "Brand claims waiting for a decision, oldest first",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BrandClaimList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/ops/catalogue/claims/{claimId}/approve": {
+      "post": {
+        "tags": ["Catalogue"],
+        "operationId": "approveBrandClaim",
+        "summary": "Approve a claim for one year, drawing the claim fee from the brand's wallet",
+        "parameters": [
+          {"name": "claimId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BrandClaim"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
+    "/v1/ops/catalogue/claims/{claimId}/reject": {
+      "post": {
+        "tags": ["Catalogue"],
+        "operationId": "rejectBrandClaim",
+        "summary": "Turn down a claim with a reason the brand sees",
+        "parameters": [
+          {"name": "claimId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OpsNote"}}}},
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BrandClaim"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
     }
   },
   "components": {
@@ -4895,7 +5017,35 @@
           "app": {"type": "string", "enum": ["shopper", "merchant", "field"]}
         }
       },
-      "PushTokenSaved": {"type": "object", "required": ["deviceId"], "properties": {"deviceId": {"$ref": "#/components/schemas/Id"}}}
+      "PushTokenSaved": {"type": "object", "required": ["deviceId"], "properties": {"deviceId": {"$ref": "#/components/schemas/Id"}}},
+      "StarterList": {
+        "type": "object",
+        "required": ["shopType", "items"],
+        "properties": {
+          "shopType": {"type": "string"},
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/Product"}}
+        }
+      },
+      "BrandClaimRequest": {"type": "object", "required": ["productId"], "properties": {"productId": {"$ref": "#/components/schemas/Id"}}},
+      "BrandClaim": {
+        "type": "object",
+        "required": ["id", "brandId", "productId", "product", "status", "validFrom", "validUntil", "reason"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "brandId": {"$ref": "#/components/schemas/Id"},
+          "productId": {"$ref": "#/components/schemas/Id"},
+          "product": {"$ref": "#/components/schemas/Product"},
+          "status": {"type": "string", "enum": ["requested", "approved", "rejected", "expired"]},
+          "validFrom": {"type": ["string", "null"], "format": "date"},
+          "validUntil": {"type": ["string", "null"], "format": "date"},
+          "reason": {"type": ["string", "null"]}
+        }
+      },
+      "BrandClaimList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/BrandClaim"}}}
+      }
     }
   }
 }

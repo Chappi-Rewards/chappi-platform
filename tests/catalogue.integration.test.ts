@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { appModule, configureGateway } from '../apps/api/src/app.js';
+import { ledger } from '../apps/api/src/modules/ledger/index.js';
 import {
   catalogue,
   FakeRegistry,
@@ -44,6 +45,8 @@ describe.skipIf(!enabled)('the master catalogue', () => {
   const ownerId = randomUUID();
   const products = catalogue({
     pool,
+    brandsOf: async () => [],
+    ledger: ledger(),
     registry,
     stores: {
       nameOf: async (id) => (id === store ? 'Alhaji Musa Provisions' : null),

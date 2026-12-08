@@ -116,6 +116,11 @@ export class CatalogueService {
     });
   }
 
+  // One product as the apps see it.
+  async view(db: Db, productId: string): Promise<Product> {
+    return toProduct(await product(db, productId));
+  }
+
   // Lookup by barcode: the catalogue first, then the GS1 registry. A barcode GS1 knows and the
   // catalogue does not becomes a pending product in the review queue. Text search finds live
   // and pending products by name or brand.

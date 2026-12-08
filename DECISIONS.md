@@ -163,3 +163,12 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
 - Barcodes need a right GTIN check digit, so misreads and typos never become records.
 - Duplicate detection uses trigram similarity of names (pg_trgm), with weight for the same
   brand and the same size.
+- Own catalogue first (T05-2, owner's direction): Chappi builds its own catalogue and depends
+  on GS1 as little as possible. No outside registry is asked by default
+  (CATALOGUE_REGISTRY_ADAPTER=none); an unknown barcode goes to the review queue as a store
+  submission. A live GS1 adapter is no longer planned for T05-3; it can be added later behind
+  the same interface. Barcodes still need a valid check digit.
+- Brand claims: the fee is drawn from the brand's prepaid wallet when ops approve, through the
+  ledger with the fee version; a wallet that cannot cover it is refused. One claim in force per
+  product; a claim lapses after a year.
+- The seed is a typed file (seed/catalogue-seed.ts), loaded at startup and safe to repeat.

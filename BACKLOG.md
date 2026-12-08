@@ -61,3 +61,6 @@ Ledger: publish an event for each expiry ledger.expire_points posts, so shoppers
 Catalogue: a worker that runs alertOverdue (the 24-hour review alert) every few minutes, with ledger expiry and the gap check.
 Merchant app: take a photo for an unbarcoded product, and say when a barcode's check digit is wrong (invalid_barcode).
 Ops console: show overdue and possible duplicates in the catalogue queue, and edit a pending product's size before approving.
+Catalogue seed: the catalogue team's category list and the starter lists (about 200 products each for provisions, pharmacy, bukka and beauty, with real barcodes) go into seed/catalogue-seed.ts.
+Shop types: the field app's onboarding offers provisions, kiosk, market stall and pharmacy; the spec and the starter lists use provisions, pharmacy, bukka and beauty. Settle one list with Offers and stock (T06).
+Workers: run claims.expire daily with the other scheduled jobs.

@@ -22,6 +22,7 @@ import { restockHandlers } from './restock.js';
 import { rewardsHandlers } from './rewards.js';
 import { staffHandlers } from './staff.js';
 import { accountHandlers } from './account.js';
+import { claimHandlers } from './claims.js';
 import { salesHandlers } from './sales.js';
 import { supportHandlers } from './support.js';
 import { fieldHandlers } from './field.js';
@@ -122,6 +123,7 @@ export const handlers: Record<string, Handler> = {
   ...fieldWorkHandlers,
   ...staffHandlers,
   ...accountHandlers,
+  ...claimHandlers,
   getMe: ({ state, user }) => ok(publicMe(recordOf(state, user))),
 
   // Sign-in for every app. The mock sends no SMS: the code is always SAMPLE_PHONE_CODE, and the
