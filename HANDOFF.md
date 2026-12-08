@@ -1,26 +1,24 @@
 # Handoff
 
 ## What changed
-- T02A: the current shopper app is in apps/shopper-app (Expo SDK 58), from
-  Chappi-Rewards/mobile-app at commit 86d90cb, with the app ID store.chappi.app.
-- Flags (all off) hide check-in earning, Missions and the placeholder Security, Support,
-  Privacy and Terms pages. The old "10 points = ₦1" and "₦10 earns 1 point" texts are gone;
-  the point value comes from POINT_VALUE_KOBO.
-- docs/spec/current-backend-map.md maps every old route and table to its new module and task,
-  and gives the balance conversion from the stored half points.
+- T03-1: the Identity module (apps/api/src/modules/identity) with phone sign-in: codes in
+  Redis (5 minutes, 5 tries, limits per phone and per device), a new phone becomes a shopper
+  (user.created), signed 15-minute access tokens, 30-day single-use refresh tokens, sign-out,
+  GET /v1/me and PUT /v1/me/language.
+- The gateway uses Identity's tokens; PublicWrite() lets sign-in write without a caller.
+- Phone numbers are stored only encrypted; migration 0017 adds the user's language.
+- Contract: refreshSession, signOut, Session.expiresIn and refreshToken, 429 on code requests.
 
 ## Decisions
-- The backend is JavaScript, so it is ported in T03 and T08, not moved (DECISIONS.md).
-- App.tsx is exempt from the language-pack lint rule until T20 rewrites it.
+- See DECISIONS.md, Identity (T03): split, no 404 for unknown phones, self-signed tokens,
+  adapter choice only at startup.
 
 ## Open issues
-- The brought-in app has no Lottie moments, reduced-motion support or tests, which the spec
-  says exist; built new in T20 unless the developer has a newer copy.
-- The database export from the original developer is still needed for T10A.
-- Not done in T02A, in BACKLOG.md: moving shared parts into mobile-core, and linking the
-  Chappi Expo project and installing a development build (needs the Expo organisation owner).
-- eas.json reads the API address per environment; staging waits for T01-2.
-- mobile-app branch dev1 holds a committed Firebase admin key; it must be rotated.
+- The API now needs IDENTITY_FIELD_KEY, IDENTITY_LOOKUP_KEY and IDENTITY_TOKEN_KEY to start;
+  staging needs them in its secrets (T01-2).
+- Codes are not sent for real until T07; the fake keeps them in memory.
+- Roles field_supervisor and city_manager have no membership role yet (T03-2).
 
 ## Next task
-- T03: Identity (sign-in, sessions, roles), porting the current sign-in rules.
+- T03-2: staff with roles and a 4-digit PIN on a registered device, and a test of every role
+  pair against owner-only endpoints.

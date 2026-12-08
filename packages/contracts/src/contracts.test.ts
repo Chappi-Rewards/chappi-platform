@@ -722,6 +722,15 @@ const EXAMPLES: Record<
     body: { phone: '+2348030000001', code: SAMPLE_PHONE_CODE },
     status: 201,
   },
+  refreshSession: {
+    path: '/v1/auth/refresh',
+    body: { refreshToken: 'refresh:mock-merchant' },
+    status: 201,
+  },
+  signOut: {
+    path: '/v1/auth/sign-out',
+    body: { refreshToken: 'refresh:mock-merchant' },
+  },
   setStoreOffer: {
     path: '/v1/stores/st-alhaji-musa/offers/p-malt',
     body: { priceKobo: 65000, stock: 40 },

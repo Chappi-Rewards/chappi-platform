@@ -1,0 +1,198 @@
+import { HttpException } from '@nestjs/common';
+import type { Pool, PoolClient } from 'pg';
+import { REFRESH_TOKEN_DAYS } from '../../../../../packages/config/params.js';
+import { publishEvent } from '../../events.js';
+import { FieldCipher } from './cipher.js';
+import { SignInCodes } from './codes.js';
+import { rolesFor } from './roles.js';
+import type { SendCode } from './send-code.js';
+import { AccessTokens, newRefreshToken, refreshTokenHash } from './tokens.js';
+
+export interface Me {
+  id: string;
+  phone: string;
+  name: string;
+  roles: string[];
+  language: string | null;
+  storeIds: string[];
+  supplierId?: string | null;
+}
+
+export interface Session {
+  token: string;
+  expiresIn: number;
+  refreshToken: string;
+  me: Me;
+}
+
+const PHONE = /^\+234[0-9]{10}$/;
+const CODE = /^[0-9]{6}$/;
+const LANGUAGE = /^[a-z]{2,3}(-[A-Z]{2})?$/;
+
+export function failure(status: number, error: string, message: string): HttpException {
+  return new HttpException({ error, message }, status);
+}
+
+export function maskPhone(phone: string): string {
+  return `${phone.slice(0, 7)}****${phone.slice(-3)}`;
+}
+
+export interface IdentityDependencies {
+  pool: Pool;
+  cipher: FieldCipher;
+  codes: SignInCodes;
+  sendCode: SendCode;
+  tokens: AccessTokens;
+}
+
+// Provided to Nest as a ready-made value by identity() in identity.module.ts.
+export class IdentityService {
+  constructor(private readonly deps: IdentityDependencies) {}
+
+  private phoneKey(phone: string): string {
+    return this.deps.cipher.lookup(phone).toString('hex');
+  }
+
+  async sendCode(phone: unknown, device: string): Promise<{ sentTo: string }> {
+    if (typeof phone !== 'string' || !PHONE.test(phone)) {
+      throw failure(400, 'invalid_phone', 'Give the phone as +234 and 10 digits');
+    }
+    const deviceKey = this.deps.cipher.lookup(`device:${device}`).toString('hex');
+    const issued = await this.deps.codes.issue(this.phoneKey(phone), deviceKey);
+    if ('retryAfter' in issued) {
+      throw new HttpException(
+        { error: 'too_many_codes', message: 'Wait before asking for another code', retryAfter: issued.retryAfter },
+        429,
+      );
+    }
+    await this.deps.sendCode.send(phone, issued.code);
+    return { sentTo: maskPhone(phone) };
+  }
+
+  // A phone that has never signed in becomes a shopper account here.
+  async signIn(client: PoolClient, phone: unknown, code: unknown): Promise<Session> {
+    if (typeof phone !== 'string' || !PHONE.test(phone)) {
+      throw failure(400, 'invalid_phone', 'Give the phone as +234 and 10 digits');
+    }
+    if (typeof code !== 'string' || !CODE.test(code)) {
+      throw failure(400, 'wrong_code', 'That code is not right');
+    }
+    const checked = await this.deps.codes.check(this.phoneKey(phone), code);
+    if (checked === 'none') throw failure(400, 'code_expired', 'Ask for a new code');
+    if (checked === 'wrong') throw failure(400, 'wrong_code', 'That code is not right');
+
+    const lookup = this.deps.cipher.lookup(phone);
+    const found = await client.query<{ id: string; status: string }>(
+      'SELECT id, status FROM identity.users WHERE phone_hash = $1 FOR UPDATE',
+      [lookup],
+    );
+    let userId = found.rows[0]?.id;
+    if (found.rows[0] && found.rows[0].status !== 'active') {
+      throw failure(403, 'account_closed', 'This account cannot sign in');
+    }
+    if (!userId) {
+      const created = await client.query<{ id: string }>(
+        'INSERT INTO identity.users (phone_hash, phone_enc) VALUES ($1, $2) RETURNING id',
+        [lookup, this.deps.cipher.encrypt(phone)],
+      );
+      userId = created.rows[0].id;
+      await publishEvent(client, {
+        schema: 'identity',
+        aggregateType: 'user',
+        aggregateId: userId,
+        eventType: 'user.created',
+        payload: { userId },
+      });
+    }
+    return this.startSession(client, userId);
+  }
+
+  // Swaps a refresh token for a new pair. A token used twice signals theft: every session of
+  // that user ends.
+  async refresh(client: PoolClient, refreshToken: unknown): Promise<Session> {
+    if (typeof refreshToken !== 'string' || refreshToken.length === 0) {
+      throw failure(401, 'signed_out', 'Sign in again');
+    }
+    const row = await client.query<{ id: string; user_id: string; revoked: boolean; expired: boolean }>(
+      `SELECT id, user_id, revoked_at IS NOT NULL AS revoked, expires_at <= now() AS expired
+       FROM identity.refresh_tokens WHERE token_hash = $1 FOR UPDATE`,
+      [refreshTokenHash(refreshToken)],
+    );
+    const token = row.rows[0];
+    if (!token) throw failure(401, 'signed_out', 'Sign in again');
+    if (token.revoked) {
+      // Outside the request's transaction, which rolls back with the error below.
+      await this.deps.pool.query(
+        'UPDATE identity.refresh_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL',
+        [token.user_id],
+      );
+      throw failure(401, 'signed_out', 'Sign in again');
+    }
+    if (token.expired) throw failure(401, 'signed_out', 'Sign in again');
+    await client.query('UPDATE identity.refresh_tokens SET revoked_at = now() WHERE id = $1', [token.id]);
+    const user = await client.query<{ status: string }>('SELECT status FROM identity.users WHERE id = $1', [
+      token.user_id,
+    ]);
+    if (user.rows[0]?.status !== 'active') throw failure(401, 'signed_out', 'Sign in again');
+    return this.startSession(client, token.user_id);
+  }
+
+  async signOut(client: PoolClient, userId: string, refreshToken: unknown): Promise<{ signedOut: true }> {
+    if (typeof refreshToken === 'string') {
+      await client.query(
+        'UPDATE identity.refresh_tokens SET revoked_at = now() WHERE token_hash = $1 AND user_id = $2 AND revoked_at IS NULL',
+        [refreshTokenHash(refreshToken), userId],
+      );
+    }
+    return { signedOut: true };
+  }
+
+  async setLanguage(client: PoolClient, userId: string, language: unknown): Promise<Me> {
+    if (typeof language !== 'string' || !LANGUAGE.test(language)) {
+      throw failure(400, 'invalid_language', 'Give a language pack code such as en or ha');
+    }
+    await client.query('UPDATE identity.users SET language = $2 WHERE id = $1', [userId, language]);
+    return this.me(client, userId);
+  }
+
+  meForRead(userId: string): Promise<Me> {
+    return this.me(this.deps.pool, userId);
+  }
+
+  async me(db: Pool | PoolClient, userId: string): Promise<Me> {
+    const user = await db.query<{ phone_enc: Buffer | null; language: string | null; name_enc: Buffer | null }>(
+      `SELECT u.phone_enc, u.language, p.name_enc
+       FROM identity.users u LEFT JOIN identity.shopper_profiles p ON p.user_id = u.id
+       WHERE u.id = $1 AND u.status = 'active'`,
+      [userId],
+    );
+    const row = user.rows[0];
+    if (!row) throw failure(401, 'signed_out', 'Sign in again');
+    const memberships = await db.query<{ org_type: string; org_id: string; role: string }>(
+      'SELECT org_type, org_id, role FROM identity.memberships WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at',
+      [userId],
+    );
+    const supplier = memberships.rows.find((m) => m.org_type === 'supplier');
+    return {
+      id: userId,
+      phone: row.phone_enc ? this.deps.cipher.decrypt(row.phone_enc) : '',
+      name: row.name_enc ? this.deps.cipher.decrypt(row.name_enc) : '',
+      roles: rolesFor(row.phone_enc !== null, memberships.rows),
+      language: row.language,
+      storeIds: memberships.rows.filter((m) => m.org_type === 'store').map((m) => m.org_id),
+      ...(supplier ? { supplierId: supplier.org_id } : {}),
+    };
+  }
+
+  private async startSession(client: PoolClient, userId: string): Promise<Session> {
+    const me = await this.me(client, userId);
+    const refresh = newRefreshToken();
+    await client.query(
+      `INSERT INTO identity.refresh_tokens (user_id, token_hash, expires_at)
+       VALUES ($1, $2, now() + make_interval(days => $3))`,
+      [userId, refresh.hash, REFRESH_TOKEN_DAYS],
+    );
+    const access = this.deps.tokens.issue(userId, me.roles);
+    return { token: access.token, expiresIn: access.expiresIn, refreshToken: refresh.token, me };
+  }
+}

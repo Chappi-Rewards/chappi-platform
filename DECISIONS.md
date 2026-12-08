@@ -80,3 +80,19 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
 - App.tsx keeps its text in the component until T20, so it alone is exempt from the
   language-pack lint rule. lucide-react-native moves to 0.545.0, the first release that
   supports React 19.
+
+## Identity (T03)
+- T03 is split: 1 phone sign-in and sessions, 2 staff PINs and the role matrix, 3 shopper
+  profile, transaction PIN, consent and deletion, 4 Keycloak for web users.
+- Any valid Nigerian phone can ask for a code; one new to Chappi becomes a shopper when it signs
+  in. Answering 404 for unknown phones would tell anyone which numbers use Chappi.
+- Access tokens are signed by the API itself (HMAC-SHA256, 15 minutes, roles inside), so the
+  gateway checks them without a database call; no new dependency. A role change reaches the
+  token at the next refresh. Refresh tokens last 30 days, work once, and a reused one ends
+  every session of that user.
+- Code limits not given by the spec, now in params.ts: 60 seconds between codes, 5 codes an hour
+  per phone, 10 an hour per device.
+- Partner adapters are chosen only in src/runtime.ts from environment settings; modules see the
+  interface. The fake code sender is refused when NODE_ENV is production.
+- The gateway gains PublicWrite(): an anonymous write's Idempotency-Key is scoped to a UUID
+  derived from the network address.

@@ -29,7 +29,7 @@ import { fieldWorkHandlers } from './fieldwork.js';
 const DAY_MS = 86_400_000;
 const WRITE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
 // Routes that work before signing in.
-const PUBLIC = new Set(['sendSignInCode', 'signIn']);
+const PUBLIC = new Set(['sendSignInCode', 'signIn', 'refreshSession']);
 
 function matches(product: S['Product'], words: string | null): boolean {
   if (!words) return true;
@@ -129,8 +129,36 @@ export const handlers: Record<string, Handler> = {
     if (code !== SAMPLE_PHONE_CODE)
       return error(400, 'wrong_code', 'That code is not right');
     const token = Object.keys(TOKENS).find((t) => TOKENS[t] === user)!;
-    return ok({ token, me: publicMe(recordOf(state, user)) }, 201);
+    return ok(
+      {
+        token,
+        expiresIn: 900,
+        refreshToken: `refresh:${token}`,
+        me: publicMe(recordOf(state, user)),
+      },
+      201,
+    );
   },
+
+  // The mock's refresh token is "refresh:" and the sample token; it never runs out.
+  refreshSession: ({ state, body }) => {
+    const refresh = (body as { refreshToken?: unknown } | null)?.refreshToken;
+    const token =
+      typeof refresh === 'string' ? refresh.replace(/^refresh:/, '') : '';
+    const user = TOKENS[token];
+    if (!refresh || !user) return error(401, 'signed_out', 'Sign in again');
+    return ok(
+      {
+        token,
+        expiresIn: 900,
+        refreshToken: `refresh:${token}`,
+        me: publicMe(recordOf(state, user)),
+      },
+      201,
+    );
+  },
+
+  signOut: () => ok({ signedOut: true }),
 
   setMyLanguage: ({ state, body, user }) => {
     const language = (body as { language?: unknown } | null)?.language;

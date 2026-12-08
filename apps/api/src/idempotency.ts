@@ -43,8 +43,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
     if (typeof key !== 'string' || key.length < 8 || key.length > 200 || key.includes(',')) {
       throw new BadRequestException('A single Idempotency-Key of 8 to 200 characters is required');
     }
-    if (!request.caller) throw new UnauthorizedException('Writes require an authenticated caller');
-    const { id } = request.caller;
+    const id = request.caller?.id ?? request.anonymousId;
+    if (!id) throw new UnauthorizedException('Writes require an authenticated caller');
     const method = request.method;
     const path = request.originalUrl;
     const hash = createHash('sha256')

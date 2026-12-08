@@ -1,12 +1,14 @@
 # API
 
 T02-1 provides the NestJS application shell and gateway; there are no business endpoints yet.
-Install dependencies from the workspace root, set `DATABASE_URL` and `REDIS_URL`, then run
+Install dependencies from the workspace root, set `DATABASE_URL`, `REDIS_URL` and the identity keys, then run
 `pnpm build:api` and `pnpm start:api`. Both services must be reachable at startup.
 
-Authentication is deliberately fail-closed until T03. Controllers are protected by default;
-`Public()` permits anonymous reads, and `Roles(...)` restricts access to verified callers.
-Anonymous writes are rejected. The gateway counts requests in Redis at the fixed limits in
+Callers sign in through the Identity module (src/modules/identity) and send its access token as
+`Authorization: Bearer`. Controllers are protected by default; `Public()` permits anonymous
+reads, `PublicWrite()` permits an anonymous write (sign-in only), and `Roles(...)` restricts
+access to verified callers. Other anonymous writes are rejected. Startup needs the identity
+keys and the code sender; see the module README. The gateway counts requests in Redis at the fixed limits in
 `packages/config/params.ts` and returns 429 with `Retry-After` when exceeded. By default the
 network address is the direct peer. Behind edge proxies, set `TRUSTED_PROXY_CIDRS` to a
 comma-separated list of their explicitly trusted IP addresses or CIDRs. Invalid entries stop

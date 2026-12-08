@@ -2230,9 +2230,9 @@
       "post": {
         "tags": ["Identity"],
         "operationId": "sendSignInCode",
-        "summary": "Send a 6-digit sign-in code by SMS to a registered phone",
+        "summary": "Send a 6-digit sign-in code by SMS; a phone new to Chappi becomes a shopper account when it signs in. The mock knows only its sample phones and answers 404 for others",
         "security": [],
-        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}, {"name": "X-Device-Id", "in": "header", "required": false, "description": "The app install's own ID; sign-in codes are limited per phone and per device", "schema": {"type": "string", "maxLength": 200}}],
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignInCodeRequest"}}}
@@ -2243,7 +2243,8 @@
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignInCodeSent"}}}
           },
           "400": {"$ref": "#/components/responses/BadRequest"},
-          "404": {"$ref": "#/components/responses/NotFound"}
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "429": {"$ref": "#/components/responses/TooManyRequests"}
         }
       }
     },
@@ -2261,6 +2262,7 @@
         "responses": {
           "201": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Session"}}}},
           "400": {"$ref": "#/components/responses/BadRequest"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
           "404": {"$ref": "#/components/responses/NotFound"}
         }
       }
@@ -2319,6 +2321,42 @@
           "403": {"$ref": "#/components/responses/Forbidden"}
         }
       }
+    },
+    "/v1/auth/refresh": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "refreshSession",
+        "summary": "Swap a refresh token for a new access token and refresh token; a refresh token works once",
+        "security": [],
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RefreshRequest"}}}
+        },
+        "responses": {
+          "201": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Session"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorised"}
+        }
+      }
+    },
+    "/v1/auth/sign-out": {
+      "post": {
+        "tags": ["Identity"],
+        "operationId": "signOut",
+        "summary": "End this device's session by ending its refresh token",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RefreshRequest"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignedOut"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"}
+        }
+      }
     }
   },
   "components": {
@@ -2349,6 +2387,10 @@
       "Gone": {"description": "Expired", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
       "Locked": {
         "description": "Locked after too many wrong attempts",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      },
+      "TooManyRequests": {
+        "description": "Too many requests; wait the seconds in Retry-After or retryAfter",
         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
       }
     },
@@ -4396,6 +4438,8 @@
         "required": ["token", "me"],
         "properties": {
           "token": {"type": "string", "description": "Bearer token for every later call"},
+          "expiresIn": {"type": "integer", "description": "Seconds until the token ends; then call refreshSession"},
+          "refreshToken": {"type": "string", "description": "Kept on the device to get a new token; works once"},
           "me": {"$ref": "#/components/schemas/Me"}
         }
       },
@@ -4431,7 +4475,9 @@
         "type": "object",
         "required": ["url", "bytes"],
         "properties": {"url": {"type": "string"}, "bytes": {"type": "integer", "minimum": 1}}
-      }
+      },
+      "RefreshRequest": {"type": "object", "required": ["refreshToken"], "properties": {"refreshToken": {"type": "string"}}},
+      "SignedOut": {"type": "object", "required": ["signedOut"], "properties": {"signedOut": {"type": "boolean", "const": true}}}
     }
   }
 }
