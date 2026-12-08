@@ -2,7 +2,7 @@
 
 Double-entry books for points, fees, wallets and payouts. The only module that changes balances
 (rule 14); others post through its public interface inside their own database transaction.
-T04-1 built postings, T04-2 fee schedules and the merchant fee cap; points (T04-3) follow.
+T04-1 built postings, T04-2 fee schedules and the merchant fee cap, T04-3 points.
 
 ## Public interface (`index.ts`)
 
@@ -22,6 +22,17 @@ T04-1 built postings, T04-2 fee schedules and the merchant fee cap; points (T04-
   charges up to 2.5% of that month's sales and posts the rest to the cap rebate account. Revenue
   takes the whole fee; every entry cites the schedule version. `merchantMonth(db, storeId, at)`
   gives sales, charged, rebated and the cap.
+- Points (whole points, 1 point = 100 kobo, which the database functions assume):
+  `issuePoints(client, { shopperId, points, funder, idempotencyKey })` debits the funder (a
+  merchant's payable, a brand's wallet or the launch budget), credits the shopper's points
+  account for that funder, and adds a lot expiring after `POINT_EXPIRY_MONTHS`.
+  `spendPoints(client, { shopperId, points, idempotencyKey, to })` goes only through
+  `ledger.spend_points`: soonest-expiring first, lots locked, an overspend refused. Each funder's
+  points account is debited for what it gave; `to` is credited. `expirePoints(client, asOf)`
+  calls `ledger.expire_points`, which returns each lot to its funder. `pointsOf(db, shopperId)`.
+- `checkPointsGap(client, fundedCashKobo)` records points outstanding against the funded cash
+  the payment partner holds and publishes `ledger.points_gap` on any difference.
+- Route: `GET /v1/me/points` (shopper) gives `{ points, valueKobo }`.
 - An account is named by party and purpose (`AccountRef`); it opens the first time it is used.
   Chappi and partner accounts have no owner; revenue accounts name their revenue line.
 
@@ -33,4 +44,5 @@ first, with plain errors.
 
 ## Events
 
-`ledger.transaction_posted` with `{ transactionId, kind, sourceType, sourceId }`.
+`ledger.transaction_posted` with `{ transactionId, kind, sourceType, sourceId }`;
+`ledger.points_gap` with `{ checkId, gapKobo, outstandingKobo, fundedCashKobo }`.

@@ -56,3 +56,5 @@ Infra (T01-2): run Keycloak 26 on Nobus with PostgreSQL, import infra/keycloak/r
 Notifications: in-app notification centre routes (list, mark read) for the shopper and merchant apps.
 Notifications: delivery receipt webhooks (Termii, Africa's Talking, WhatsApp statuses) that mark deliveries delivered or failed; needs a gateway rule for provider callbacks, which carry no Idempotency-Key.
 Shopper, merchant and field apps: get the FCM token with expo-notifications and call setMyPushToken after sign-in.
+Ledger: run checkPointsGap every hour against the payment partner's points reserve (T11), and expirePoints daily; both need a scheduled worker.
+Ledger: publish an event for each expiry ledger.expire_points posts, so shoppers can be told.

@@ -15,7 +15,7 @@ import {
 } from './modules/identity/index.js';
 import { NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
 import { channelAdapters } from './adapters.js';
-import { ledger } from './modules/ledger/index.js';
+import { ledger, ledgerModule } from './modules/ledger/index.js';
 import { RelayLifecycle, ready } from './lifecycle.js';
 import { JsonLogger, log } from './logging.js';
 
@@ -93,7 +93,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool)]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };

@@ -3,6 +3,16 @@ import { publishEvent } from '../../events.js';
 import { Accounts, type AccountRef, type RevenueLine } from './accounts.js';
 import { merchantMonth, recordMerchantSales, splitAtCap, type MerchantMonth } from './cap.js';
 import { feeFor, feeSchedule, syncFeeSchedules, type FeeSchedule, type Price } from './fees.js';
+import {
+  addLot,
+  issueAccounts,
+  pointsOf,
+  pointsOutstanding,
+  takePoints,
+  wholePoints,
+  type Funder,
+  type SpentLot,
+} from './points.js';
 
 export type TransactionKind =
   | 'sale_rewards'
@@ -52,6 +62,17 @@ export interface MerchantFee extends Posted {
   scheduleVersion: number;
 }
 
+export interface PointsSpent extends Posted {
+  lots: SpentLot[];
+}
+
+export interface PointsGapCheck {
+  checkId: string;
+  outstandingKobo: number;
+  fundedCashKobo: number;
+  gapKobo: number;
+}
+
 export interface LedgerEntry {
   transactionId: string;
   kind: string;
@@ -76,7 +97,7 @@ const signature = (rows: { account: string; amount: number }[]) =>
 // The only module that changes balances (rule 14). Callers pass their own database
 // transaction, so a posting commits or rolls back with the change that caused it.
 export class LedgerService {
-  private readonly accounts = new Accounts();
+  protected readonly accounts = new Accounts();
 
   private validate(posting: Posting): void {
     if (!posting.idempotencyKey || posting.idempotencyKey.length > 200) {
@@ -283,6 +304,135 @@ export class LedgerService {
       memo: `${request.line} v${schedule.version}`,
     });
     return { ...posted, feeKobo, chargedKobo, rebatedKobo, scheduleVersion: schedule.version };
+  }
+
+  // Points. Issued as a lot that matches its ledger credit (the database proves it), funded by
+  // whoever pays for them, expiring after POINT_EXPIRY_MONTHS.
+  async issuePoints(
+    client: PoolClient,
+    request: { shopperId: string; points: number; funder: Funder; idempotencyKey: string; source?: Posting['source']; at?: Date },
+  ): Promise<Posted> {
+    wholePoints(request.points);
+    const at = request.at ?? new Date();
+    const { from, to } = issueAccounts(request.shopperId, request.funder);
+    const kobo = request.points * 100;
+    const posted = await this.post(client, {
+      kind: request.funder.type === 'brand' ? 'campaign_reward' : request.funder.type === 'chappi_launch' ? 'migration' : 'sale_rewards',
+      idempotencyKey: request.idempotencyKey,
+      entries: [
+        { account: from, amountKobo: kobo },
+        { account: to, amountKobo: -kobo },
+      ],
+      source: request.source,
+      occurredAt: at,
+    });
+    if (!posted.replayed) {
+      await addLot(client, {
+        shopperId: request.shopperId,
+        accountId: await this.accounts.idOf(client, to),
+        funder: request.funder,
+        transactionId: posted.transactionId,
+        points: request.points,
+        at,
+      });
+    }
+    return posted;
+  }
+
+  // Spends points only through ledger.spend_points, then debits each funder's points account
+  // for what it gave and credits where the value goes (the store, or a bills float).
+  async spendPoints(
+    client: PoolClient,
+    request: {
+      shopperId: string;
+      points: number;
+      idempotencyKey: string;
+      to: AccountRef;
+      kind?: 'redemption' | 'bill_purchase';
+      source?: Posting['source'];
+    },
+  ): Promise<PointsSpent> {
+    wholePoints(request.points);
+    const done = await client.query<{ id: string }>('SELECT id FROM ledger.transactions WHERE idempotency_key = $1', [
+      request.idempotencyKey,
+    ]);
+    if (done.rows[0]) {
+      const lots = await client.query<{ lot_id: string; funder_type: string; funder_id: string | null; points: string }>(
+        `SELECT c.lot_id, l.funder_type, l.funder_id, c.points FROM ledger.point_lot_consumptions c
+         JOIN ledger.point_lots l ON l.id = c.lot_id WHERE c.transaction_id = $1`,
+        [done.rows[0].id],
+      );
+      return {
+        transactionId: done.rows[0].id,
+        replayed: true,
+        lots: lots.rows.map((l) => ({ lotId: l.lot_id, funderType: l.funder_type, funderId: l.funder_id, points: Number(l.points) })),
+      };
+    }
+    const to = await this.accounts.idOf(client, request.to);
+    const kind = request.kind ?? 'redemption';
+    const inserted = await client.query<{ id: string }>(
+      `INSERT INTO ledger.transactions (kind, idempotency_key, source_type, source_id, source_event_id, occurred_at)
+       VALUES ($1, $2, $3, $4, $5, now()) RETURNING id`,
+      [kind, request.idempotencyKey, request.source?.type ?? null, request.source?.id ?? null, request.source?.eventId ?? null],
+    );
+    const transactionId = inserted.rows[0].id;
+    const lots = await takePoints(client, request.shopperId, request.points, transactionId);
+    const byAccount = new Map<string, number>();
+    for (const lot of lots) byAccount.set(lot.accountId, (byAccount.get(lot.accountId) ?? 0) + lot.points * 100);
+    for (const [accountId, kobo] of byAccount) {
+      await client.query('INSERT INTO ledger.entries (transaction_id, account_id, amount_kobo) VALUES ($1, $2, $3)', [
+        transactionId,
+        accountId,
+        kobo,
+      ]);
+    }
+    await client.query('INSERT INTO ledger.entries (transaction_id, account_id, amount_kobo) VALUES ($1, $2, $3)', [
+      transactionId,
+      to,
+      -request.points * 100,
+    ]);
+    await this.announce(client, transactionId, kind, request.source);
+    return {
+      transactionId,
+      replayed: false,
+      lots: lots.map((lot) => ({ lotId: lot.lotId, funderType: lot.funderType, funderId: lot.funderId, points: lot.points })),
+    };
+  }
+
+  // Expires points through ledger.expire_points: each returns to whoever funded it.
+  async expirePoints(client: PoolClient, asOf: Date = new Date()): Promise<number> {
+    const found = await client.query<{ expired: number }>('SELECT ledger.expire_points($1) AS expired', [asOf]);
+    return found.rows[0].expired;
+  }
+
+  pointsOf(db: Pool | PoolClient, shopperId: string, at: Date = new Date()): Promise<number> {
+    return pointsOf(db, shopperId, at);
+  }
+
+  pointsOutstanding(db: Pool | PoolClient): Promise<number> {
+    return pointsOutstanding(db);
+  }
+
+  // Ledger rule 6: points outstanding must equal the funded cash the payment partner holds for
+  // them. Every check is kept; a difference publishes ledger.points_gap for finance.
+  async checkPointsGap(client: PoolClient, fundedCashKobo: number): Promise<PointsGapCheck> {
+    const outstandingKobo = await pointsOutstanding(client);
+    const saved = await client.query<{ id: string; gap_kobo: string }>(
+      `INSERT INTO ledger.points_gap_checks (points_outstanding_kobo, funded_cash_kobo) VALUES ($1, $2)
+       RETURNING id, gap_kobo`,
+      [outstandingKobo, fundedCashKobo],
+    );
+    const check = { checkId: saved.rows[0].id, outstandingKobo, fundedCashKobo, gapKobo: Number(saved.rows[0].gap_kobo) };
+    if (check.gapKobo !== 0) {
+      await publishEvent(client, {
+        schema: 'ledger',
+        aggregateType: 'points_gap_check',
+        aggregateId: check.checkId,
+        eventType: 'ledger.points_gap',
+        payload: { checkId: check.checkId, gapKobo: check.gapKobo, outstandingKobo, fundedCashKobo },
+      });
+    }
+    return check;
   }
 
   // Read APIs. A balance is signed like an entry: credit balances are negative.

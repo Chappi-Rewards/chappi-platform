@@ -1,21 +1,23 @@
 # Handoff
 
 ## What changed
-- T04-2: fee schedules and the merchant fee cap in the Ledger module. Every revenue line with
-  a price in params.ts has a versioned schedule; the API syncs them at startup, closing the old
-  version when a price changes. Fees round down to whole kobo; each fee entry cites its version.
-- The monthly cap: a merchant's Chappi sales and fees are kept per Lagos month, locked while a
-  fee is charged. Fees stop exactly at 2.5% of the month's sales; the rest posts to cap rebate,
-  and revenue still records the whole fee. A replayed fee changes nothing.
-- Ledger coverage stays at 100% of lines.
+- T04-3: points in the Ledger module. issuePoints() debits the funder (merchant payable,
+  brand wallet or launch budget), credits the shopper's points account for that funder and adds
+  a lot that matches the credit, expiring in 12 months. spendPoints() goes only through
+  ledger.spend_points (soonest-expiring first, locked, overspend refused) and debits each
+  funder's points account. expirePoints() returns expired points to their funders.
+- checkPointsGap() records points outstanding against funded cash and publishes
+  ledger.points_gap on a difference. GET /v1/me/points gives the shopper points and value.
+- T04 Ledger is complete: postings, fees and cap, points. Coverage 100% of lines.
+- Tested: five spends racing for 100 points, three succeed and none overspends.
 
 ## Decisions
-- DECISIONS.md, Ledger (T04).
+- DECISIONS.md, Ledger (T04): the gap check waits for the partner's reserve figure (T11).
 
 ## Open issues
-- Nothing records merchant sales or charges fees yet; Verification (T08) and Orders call these.
+- No worker runs the hourly gap check or daily expiry yet (BACKLOG.md).
+- On a database used for many local runs, events.integration's replay from 1970 can exceed its
+  1,000 relay rounds; CI uses a fresh database, where everything passes.
 
 ## Next task
-- T04-3: points issued as lots with their ledger credit, spent only through
-  ledger.spend_points, expired through ledger.expire_points, the hourly points gap check,
-  and GET /v1/me/points.
+- T05: Catalogue (master catalogue, barcode lookup, submissions and review).
