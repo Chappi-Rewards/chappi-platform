@@ -2249,6 +2249,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/catalogue/products/{productId}/nearby": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** In-stock, confirmed offers for a product near a point, nearest first, then cheapest; the store type plays no part in the rank */
+        get: operations["listNearbyOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stores/{storeId}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply a batch of offline offer and stock changes; changes to offers changed since the phone last saw them come back as conflicts. The same batch sent again gets the same answer and changes nothing */
+        post: operations["syncStoreOffers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2326,6 +2360,8 @@ export interface components {
             lastConfirmedAt: components["schemas"]["Timestamp"];
             /** @description True once the offer goes unconfirmed past the limit */
             hidden: boolean;
+            /** @description Goes up with every change; an offline phone sends back the version it last saw */
+            version?: number;
         };
         OfferPage: {
             items: components["schemas"]["Offer"][];
@@ -3687,6 +3723,42 @@ export interface components {
         };
         BrandClaimList: {
             items: components["schemas"]["BrandClaim"][];
+        };
+        NearbyOffer: {
+            store: components["schemas"]["Store"];
+            priceKobo: components["schemas"]["Kobo"];
+            stock: number;
+            distanceM: number;
+            /** @description Equal distance to the metre and equal price give equal rank */
+            rank: number;
+        };
+        NearbyOfferList: {
+            items: components["schemas"]["NearbyOffer"][];
+        };
+        SyncChange: {
+            clientId: components["schemas"]["Id"];
+            productId: components["schemas"]["Id"];
+            /** @description The offer version the phone last saw; null for a product the shop did not stock */
+            knownVersion: number | null;
+            priceKobo: components["schemas"]["Kobo"];
+            stock: number;
+            lowStockThreshold?: number;
+        };
+        SyncBatch: {
+            clientBatchId: components["schemas"]["Id"];
+            changes: components["schemas"]["SyncChange"][];
+        };
+        SyncConflict: {
+            clientId: components["schemas"]["Id"];
+            productId: components["schemas"]["Id"];
+            /** @enum {string} */
+            reason: "changed_since" | "no_product";
+            current: components["schemas"]["Offer"] | null;
+        };
+        SyncResult: {
+            clientBatchId: components["schemas"]["Id"];
+            applied: components["schemas"]["Id"][];
+            conflicts: components["schemas"]["SyncConflict"][];
         };
     };
     responses: {
@@ -7756,6 +7828,69 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listNearbyOffers: {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+                /** @description Search radius in metres; NEARBY_DEFAULT_RADIUS_METRES when left out */
+                radiusM?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                productId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NearbyOfferList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+        };
+    };
+    syncStoreOffers: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                storeId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncBatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

@@ -867,6 +867,25 @@ const EXAMPLES: Record<
     body: { priceKobo: 65000, stock: 40 },
   },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
+  listNearbyOffers: {
+    path: '/v1/catalogue/products/p-malt/nearby?lat=6.5&lng=3.35&radiusM=50000',
+    token: SHOPPER,
+  },
+  syncStoreOffers: {
+    path: '/v1/stores/st-alhaji-musa/sync',
+    body: {
+      clientBatchId: 'batch-1',
+      changes: [
+        {
+          clientId: 'c-1',
+          productId: 'p-malt',
+          knownVersion: 1,
+          priceKobo: 66000,
+          stock: 30,
+        },
+      ],
+    },
+  },
 };
 
 type Operation = {

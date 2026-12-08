@@ -191,3 +191,10 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
 - A merchant's confirmation brings back an offer hidden as stale, but not one hidden because
   the store missed order confirmations; that needs the count cleared.
 - When catalogue products merge, a store that sold both keeps one offer holding both stocks.
+- Nearby ranks by distance rounded to the metre, then price, as a dense rank, so a Chappi Store
+  and an independent store at the same distance and price share a rank. Default radius 3 km,
+  100 m to 50 km allowed (params). On 2,000 stores and 400,000 offers the query takes about
+  10 ms in the database.
+- Offline sync is optimistic: each change carries the offer version the phone last saw; a
+  mismatch is returned with the current offer, never merged. The batch's answer is stored
+  (migration 0025), so a resent batch returns it unchanged. Up to 500 changes a batch.

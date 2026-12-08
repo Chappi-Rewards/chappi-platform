@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Inject, Param, Put, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
 import { Roles, type Caller, type GatewayRequest } from '../../gateway.js';
 import { currentTransaction } from '../../idempotency.js';
 import { OffersService } from './offers.service.js';
@@ -22,7 +33,28 @@ export class OffersController {
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.offers.list(storeId, { q, includeHidden: includeHidden === 'true', cursor, limit: limit ? Number(limit) : undefined });
+    return this.offers.list(storeId, {
+      q,
+      includeHidden: includeHidden === 'true',
+      cursor,
+      limit: limit ? Number(limit) : undefined,
+    });
+  }
+
+  @Post(':storeId/sync')
+  @Roles('merchant_owner', 'merchant_staff')
+  @HttpCode(200)
+  syncStoreOffers(
+    @Req() request: Signed,
+    @Param('storeId') storeId: string,
+    @Body() body: Record<string, unknown> | null,
+  ) {
+    return this.offers.sync(
+      currentTransaction(),
+      request.caller,
+      storeId,
+      body ?? {},
+    );
   }
 
   @Put(':storeId/offers/:productId')
@@ -33,6 +65,33 @@ export class OffersController {
     @Param('productId') productId: string,
     @Body() body: Record<string, unknown> | null,
   ) {
-    return this.offers.setOffer(currentTransaction(), request.caller, storeId, productId, body ?? {});
+    return this.offers.setOffer(
+      currentTransaction(),
+      request.caller,
+      storeId,
+      productId,
+      body ?? {},
+    );
+  }
+}
+
+@Controller('v1/catalogue/products')
+export class NearbyController {
+  constructor(@Inject(OffersService) private readonly offers: OffersService) {}
+
+  @Get(':productId/nearby')
+  nearbyOffers(
+    @Param('productId') productId: string,
+    @Query('lat') lat: string,
+    @Query('lng') lng: string,
+    @Query('radiusM') radiusM?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.offers.nearby(productId, {
+      lat,
+      lng,
+      radiusM,
+      limit: limit ? Number(limit) || undefined : undefined,
+    });
   }
 }
