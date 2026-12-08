@@ -15,6 +15,16 @@ import { ClaimsService } from './claims.service.js';
 export { FakeRegistry, NoRegistry, type BarcodeRegistry, type RegistryProduct } from './gs1.js';
 export { parseSize, validGtin } from './packs.js';
 export { loadCatalogueSeed, type CatalogueSeed } from './seed.js';
+export {
+  OpenSearchIndex,
+  PostgresSearch,
+  SEARCH_SUBSCRIBER,
+  SearchIndexer,
+  searchSubscriber,
+  type OpenSearchSettings,
+  type SearchDocument,
+  type SearchIndex,
+} from './search.js';
 export type { BrandClaim } from './claims.service.js';
 export type { Product, StoreDirectory, Submission } from './catalogue.service.js';
 export { CatalogueService, ClaimsService, type BrandsOf, type StoreOf };

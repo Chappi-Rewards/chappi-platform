@@ -1,4 +1,12 @@
-import { FakeRegistry, NoRegistry, type BarcodeRegistry } from './modules/catalogue/index.js';
+import type { Pool } from 'pg';
+import {
+  FakeRegistry,
+  NoRegistry,
+  OpenSearchIndex,
+  PostgresSearch,
+  type BarcodeRegistry,
+  type SearchIndex,
+} from './modules/catalogue/index.js';
 import {
   AfricasTalkingSms,
   FakeChannel,
@@ -101,4 +109,19 @@ export function barcodeRegistry(env: Env): BarcodeRegistry {
   if (choice === 'none') return new NoRegistry();
   if (choice === 'fake' && env.NODE_ENV !== 'production') return new FakeRegistry();
   throw new Error(`CATALOGUE_REGISTRY_ADAPTER=${choice} is not available`);
+}
+
+// Where product search runs: PostgreSQL by default, OpenSearch when chosen with its address.
+export function catalogueSearch(env: Env, pool: Pool): SearchIndex {
+  const choice = env.CATALOGUE_SEARCH_ADAPTER ?? 'postgres';
+  if (choice === 'postgres') return new PostgresSearch(pool);
+  if (choice === 'opensearch') {
+    return new OpenSearchIndex({
+      url: need(env, 'OPENSEARCH_URL'),
+      index: env.OPENSEARCH_INDEX ?? 'products',
+      username: env.OPENSEARCH_USERNAME,
+      password: env.OPENSEARCH_PASSWORD,
+    });
+  }
+  throw new Error(`CATALOGUE_SEARCH_ADAPTER=${choice} is not available`);
 }

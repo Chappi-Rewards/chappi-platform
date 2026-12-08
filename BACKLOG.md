@@ -64,3 +64,5 @@ Ops console: show overdue and possible duplicates in the catalogue queue, and ed
 Catalogue seed: the catalogue team's category list and the starter lists (about 200 products each for provisions, pharmacy, bukka and beauty, with real barcodes) go into seed/catalogue-seed.ts.
 Shop types: the field app's onboarding offers provisions, kiosk, market stall and pharmacy; the spec and the starter lists use provisions, pharmacy, bukka and beauty. Settle one list with Offers and stock (T06).
 Workers: run claims.expire daily with the other scheduled jobs.
+Infra (T01-2): run OpenSearch on Nobus, set CATALOGUE_SEARCH_ADAPTER=opensearch and OPENSEARCH_URL, run SearchIndexer.rebuild() once, and measure search under 1 second on staging.
+Catalogue seed: synonyms for local product names in English, Pidgin, Yoruba, Hausa and Igbo from the catalogue team.

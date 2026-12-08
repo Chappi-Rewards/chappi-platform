@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { publishEvent } from '../../events.js';
 import { parseSize, slug, validGtin } from './packs.js';
 
 // The catalogue team's seed: categories, the products on the starter lists, and the starter list
@@ -8,13 +9,18 @@ export interface CatalogueSeed {
   categories: { name: string; parent?: string }[];
   products: { gtin: string | null; brand: string | null; name: string; size: string; category: string }[];
   starterLists: Partial<Record<'provisions' | 'pharmacy' | 'bukka' | 'beauty' | 'other', string[]>>;
+  // Names people use for a product (by barcode, or name when unbarcoded) or a whole category.
+  synonyms?: { term: string; language: 'en' | 'pcm' | 'yo' | 'ha' | 'ig'; product?: string; category?: string }[];
 }
+
+// The aggregate for catalogue-wide events, such as a change to the synonyms.
+export const CATALOGUE_AGGREGATE = '00000000-0000-7000-8000-00000000ca7a';
 
 export async function loadCatalogueSeed(
   client: PoolClient,
   seed: CatalogueSeed,
-): Promise<{ categories: number; products: number; listItems: number }> {
-  const counts = { categories: 0, products: 0, listItems: 0 };
+): Promise<{ categories: number; products: number; listItems: number; synonyms: number }> {
+  const counts = { categories: 0, products: 0, listItems: 0, synonyms: 0 };
   const categoryId = async (name: string, parent?: string): Promise<string> => {
     const parentId = parent ? await categoryId(parent) : null;
     const made = await client.query(
@@ -57,6 +63,13 @@ export async function loadCatalogueSeed(
         )
       ).rows[0].id;
       counts.products++;
+      await publishEvent(client, {
+        schema: 'catalogue',
+        aggregateType: 'product',
+        aggregateId: id,
+        eventType: 'product.created',
+        payload: { productId: id, status: 'active', source: 'seed' },
+      });
     }
     ids.set(product.gtin ?? product.name, id);
   }
@@ -81,6 +94,43 @@ export async function loadCatalogueSeed(
       );
       counts.listItems++;
     }
+  }
+  for (const synonym of seed.synonyms ?? []) {
+    let productId: string | null = null;
+    let categoryRef: string | null = null;
+    if (synonym.product) {
+      productId =
+        ids.get(synonym.product) ??
+        (
+          await client.query<{ id: string }>(
+            `SELECT id FROM catalogue.products WHERE (gtin = $1 OR (gtin IS NULL AND lower(name) = lower($1))) AND status = 'active'`,
+            [synonym.product],
+          )
+        ).rows[0]?.id ??
+        null;
+      if (!productId) throw new Error(`Synonym ${synonym.term} names ${synonym.product}, which is not in the catalogue`);
+    } else if (synonym.category) {
+      categoryRef = await categoryId(synonym.category);
+    } else {
+      throw new Error(`Synonym ${synonym.term} names neither a product nor a category`);
+    }
+    const added = await client.query(
+      `INSERT INTO catalogue.synonyms (term, language, product_id, category_id)
+       SELECT $1, $2, $3, $4 WHERE NOT EXISTS (
+         SELECT 1 FROM catalogue.synonyms WHERE lower(term) = lower($1) AND language = $2
+           AND product_id IS NOT DISTINCT FROM $3 AND category_id IS NOT DISTINCT FROM $4)`,
+      [synonym.term.trim(), synonym.language, productId, categoryRef],
+    );
+    counts.synonyms += added.rowCount ?? 0;
+  }
+  if (counts.synonyms > 0) {
+    await publishEvent(client, {
+      schema: 'catalogue',
+      aggregateType: 'catalogue',
+      aggregateId: CATALOGUE_AGGREGATE,
+      eventType: 'catalogue.synonyms_changed',
+      payload: { added: counts.synonyms },
+    });
   }
   return counts;
 }
