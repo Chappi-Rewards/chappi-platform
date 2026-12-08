@@ -45,6 +45,15 @@ export interface NearbyOffer {
   rank: number;
 }
 
+// A sale line priced from the store's own offer (Verification records the sale).
+export interface PricedLine {
+  offerId: string;
+  productId: string;
+  name: string;
+  gtin: string | null;
+  priceKobo: number;
+}
+
 export interface SyncResult {
   clientBatchId: string;
   applied: string[];
@@ -215,9 +224,13 @@ export class OffersService {
     return this.store(this.deps.pool, storeId);
   }
 
-  // Store names for other modules (the catalogue review queue).
-  async nameOf(storeId: string): Promise<string | null> {
-    const found = await this.deps.pool.query<{ name: string }>(
+  // Store names for other modules (the catalogue review queue, the sale code), on the caller's
+  // connection when it has a transaction open.
+  async nameOf(
+    storeId: string,
+    db: Db = this.deps.pool,
+  ): Promise<string | null> {
+    const found = await db.query<{ name: string }>(
       'SELECT name FROM offers.stores WHERE id = $1',
       [storeId],
     );
@@ -548,6 +561,75 @@ export class OffersService {
       ],
     );
     return result;
+  }
+
+  // The store's offers for the products of a sale, keyed by product. A product the store has no
+  // offer for is left out, so the caller can refuse the line.
+  async priceLines(
+    db: Db,
+    storeId: string,
+    productIds: string[],
+  ): Promise<Map<string, PricedLine>> {
+    const ids = productIds.filter((id) => UUID.test(id));
+    const found = await db.query<{
+      id: string;
+      product_id: string;
+      price_kobo: string;
+    }>(
+      'SELECT id, product_id, price_kobo FROM offers.offers WHERE store_id = $1 AND product_id = ANY($2::uuid[])',
+      [storeId, ids],
+    );
+    const priced = new Map<string, PricedLine>();
+    for (const row of found.rows) {
+      const product = await this.deps.products.view(db, row.product_id);
+      priced.set(row.product_id, {
+        offerId: row.id,
+        productId: row.product_id,
+        name: product.size ? `${product.name} ${product.size}` : product.name,
+        gtin: product.gtin ?? null,
+        priceKobo: Number(row.price_kobo),
+      });
+    }
+    return priced;
+  }
+
+  // A verified sale takes its units off the store's stock, never below zero: a shop that sells
+  // more than it recorded has its count corrected at the next stock take. Read from
+  // sale.verified; a sale already applied is skipped.
+  async takeSaleStock(
+    client: PoolClient,
+    sale: {
+      saleId: string;
+      storeId: string;
+      verifiedAt: string;
+      lines: { productId: string; quantity: number }[];
+    },
+  ): Promise<void> {
+    for (const line of sale.lines) {
+      const found = await client.query<OfferRow>(
+        `SELECT ${OFFER_COLUMNS} FROM offers.offers WHERE store_id = $1 AND product_id = $2 FOR UPDATE`,
+        [sale.storeId, line.productId],
+      );
+      const before = found.rows[0];
+      if (!before) continue;
+      const applied = await client.query(
+        `SELECT 1 FROM offers.stock_movements WHERE offer_id = $1 AND reason = 'sale' AND source_ref = $2`,
+        [before.id, sale.saleId],
+      );
+      const take = Math.min(line.quantity, before.stock_qty);
+      if (applied.rows[0] || take === 0) continue;
+      await client.query(
+        `INSERT INTO offers.stock_movements (offer_id, delta, reason, source_ref, occurred_at) VALUES ($1, $2, 'sale', $3, $4)`,
+        [before.id, -take, sale.saleId, sale.verifiedAt],
+      );
+      const after = (
+        await client.query<OfferRow>(
+          `SELECT ${OFFER_COLUMNS} FROM offers.offers WHERE id = $1`,
+          [before.id],
+        )
+      ).rows[0];
+      await this.lowStock(client, before, after);
+    }
   }
 
   private async lowStock(

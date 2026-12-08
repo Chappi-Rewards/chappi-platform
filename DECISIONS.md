@@ -198,3 +198,20 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
 - Offline sync is optimistic: each change carries the offer version the phone last saw; a
   mismatch is returned with the current offer, never merged. The batch's answer is stored
   (migration 0025), so a resent batch returns it unchanged. Up to 500 changes a batch.
+
+## Verification (T08)
+- The sale QR text is the QR record's ID, its expiry and an HMAC over both and the sale, keyed by
+  `VERIFICATION_QR_KEY`. Only its hash is stored; the till redraws it from the record.
+- A sale is verified only with proof, enforced by a database trigger (migration 0026): a QR
+  claimed by the same shopper, a confirmed code for that shopper, or a confirmed payment.
+- The phone code is 4 digits, lives 15 minutes (as the QR) and ends after 5 wrong tries
+  (params). It is stored as a keyed hash in Postgres rather than Redis, so the claim and the
+  code check run in one transaction. A shopper without the app gets an account for the number
+  (Identity), so the points can follow when they sign in.
+- An offline sale is one sent with `recordedAt`; it is priced from the store's offers at sync,
+  gets no QR, and its code is good until 24 hours after the sale. Older sales are refused.
+- Stock comes off when Offers reads `sale.verified`, never below zero.
+- Sale views carry zero points until the Ledger posts them from `sale.verified` (T11).
+- The scan-to-verified test runs locally (40 claims, well under 2 seconds); the staging load
+  test waits for staging (T01-2).
+

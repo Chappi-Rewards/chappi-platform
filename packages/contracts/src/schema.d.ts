@@ -2378,6 +2378,8 @@ export interface components {
             /** @description When the sale happened, for sales made offline */
             recordedAt?: components["schemas"]["Timestamp"];
             paymentMethod?: components["schemas"]["PaymentMethod"];
+            /** @description For an offline sale: the shopper's number, which gets a code to confirm within 24 hours */
+            customerPhone?: string;
         };
         SaleLine: {
             productId: components["schemas"]["Id"];
@@ -2400,7 +2402,7 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "verified" | "unverified" | "flagged";
             /** @enum {string|null} */
-            verification: "qr" | "phone_code" | "order_handover" | null;
+            verification: "qr" | "phone_code" | "payment" | "order_handover" | null;
             qr: components["schemas"]["SaleQr"] | null;
             shopperId: string | null;
             /** @description Points the shopper earns once the sale is verified, on the part not paid with points */
@@ -2413,6 +2415,8 @@ export interface components {
             amountDueKobo: components["schemas"]["Kobo"];
             recordedAt: components["schemas"]["Timestamp"];
             paymentMethod: null | components["schemas"]["PaymentMethod"];
+            /** @description Set when a linked terminal or a matched transfer confirms the payment; never needed for verification */
+            paymentConfirmed: boolean;
         };
         SalePage: {
             items: components["schemas"]["Sale"][];

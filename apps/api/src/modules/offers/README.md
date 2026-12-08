@@ -11,7 +11,6 @@ stock; T06-2 adds the nearby query and offline sync.
 - `service.createStore(client, store)`: a trading store with owner, store type (independent or
   Chappi Store), shop type (provisions, pharmacy, bukka, beauty, other), city, area, landmark
   and location. Onboarding (field service) calls it; it publishes `store.created`.
-- `service.nameOf(storeId)` for other modules.
 - `service.hideStale(client)`: hides offers unconfirmed for `OFFER_CONFIRMATION_EXPIRY_DAYS`;
   a scheduled worker runs it. Listing already treats such offers as hidden.
 - `service.recordMissedConfirmation(client, storeId)` and `clearMissedConfirmations`: Orders
@@ -22,6 +21,12 @@ stock; T06-2 adds the nearby query and offline sync.
   rank; the store type plays no part.
 - `service.sync(client, caller, storeId, batch)`: applies offline changes whose known version
   still matches and returns the rest as conflicts with the offer as it is now.
+- `service.priceLines(db, storeId, productIds)`: the store's offer, price, name and barcode for
+  each product of a sale (Verification).
+- `service.takeSaleStock(client, sale)`: a verified sale's units come off stock by `sale`
+  movements, never below zero; a sale already applied is skipped. The subscriber
+  `offers.verification` runs it on `sale.verified`.
+- `service.nameOf(storeId, db?)` reads on the caller's connection when given one.
 - The subscriber `offers.catalogue` moves offers to the product kept when products merge.
 
 ## Routes

@@ -13,9 +13,9 @@ import {
   type IdentityOptions,
   type SendCode,
 } from './modules/identity/index.js';
-import { NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
+import { NotificationsSaleCode, NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
 import { barcodeRegistry, catalogueSearch, channelAdapters } from './adapters.js';
-import { registerSubscriber } from './events.js';
+import { registerSubscriber, type Subscriber } from './events.js';
 import {
   catalogue,
   CATALOGUE_SEED,
@@ -25,7 +25,8 @@ import {
   searchSubscriber,
 } from './modules/catalogue/index.js';
 import { ledger, ledgerModule } from './modules/ledger/index.js';
-import { offers, OFFERS_SUBSCRIBER } from './modules/offers/index.js';
+import { offers, OFFERS_SALES_SUBSCRIBER, OFFERS_SUBSCRIBER } from './modules/offers/index.js';
+import { FakeSaleCodeSender, qrKeyFrom, verification, type SaleCodeSender } from './modules/verification/index.js';
 import { RelayLifecycle, ready } from './lifecycle.js';
 import { JsonLogger, log } from './logging.js';
 
@@ -41,6 +42,13 @@ export function sendCodeAdapter(
   throw new Error(`SEND_CODE_ADAPTER=${choice} is not available`);
 }
 
+// The till's sale codes go the same way as sign-in codes (SEND_CODE_ADAPTER).
+export function saleCodeAdapter(env: Record<string, string | undefined>, notifications?: NotificationsService): SaleCodeSender {
+  const choice = env.SEND_CODE_ADAPTER ?? 'fake';
+  if (choice === 'notifications' && notifications) return new NotificationsSaleCode(notifications);
+  if (choice === 'fake' && env.NODE_ENV !== 'production') return new FakeSaleCodeSender();
+  throw new Error(`SEND_CODE_ADAPTER=${choice} is not available`);
+}
 
 // Keycloak signs web users' tokens. Without KEYCLOAK_ISSUER (the realm's URL) only phone
 // sign-in is accepted.
@@ -65,7 +73,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   const redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1, enableOfflineQueue: false });
   redis.on('error', (error) => log('error', 'Redis connection error', { error: String(error) }));
   // The catalogue's search subscriber queues products for the index on every product event.
-  const subscribers = { catalogue: [searchSubscriber] };
+  const subscribers: Record<string, Subscriber[]> = { catalogue: [searchSubscriber], verification: [] };
   const relay = new RelayLifecycle(pool, subscribers);
   const search = catalogueSearch(process.env, pool);
   const indexer = new SearchIndexer(pool, search);
@@ -106,6 +114,16 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     roleAt: (db, caller, storeId) => users.staff.storeRole(db, caller, storeId),
   });
   subscribers.catalogue.push(shops.subscriber);
+  subscribers.verification.push(shops.salesSubscriber);
+  const sales = verification({
+    pool,
+    qrKey: qrKeyFrom(process.env),
+    codes: saleCodeAdapter(process.env, notifications),
+    roleAt: (db, caller, storeId) => users.staff.storeRole(db, caller, storeId),
+    pricing: shops.service,
+    stores: shops.service,
+    shoppers: users.service,
+  });
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
   try {
     await pool.query('SELECT 1');
@@ -116,6 +134,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     // Registered first, so products the seed adds reach the search index.
     await registerSubscriber(pool, 'catalogue', SEARCH_SUBSCRIBER);
     await registerSubscriber(pool, 'catalogue', OFFERS_SUBSCRIBER);
+    await registerSubscriber(pool, 'verification', OFFERS_SALES_SUBSCRIBER);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -129,7 +148,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };

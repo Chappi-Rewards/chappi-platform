@@ -8,6 +8,7 @@ export type {
   NearbyOffer,
   NewStore,
   Offer,
+  PricedLine,
   Store,
   SyncResult,
 } from './offers.service.js';
@@ -33,15 +34,38 @@ export function offersSubscriberFor(service: OffersService): Subscriber {
   };
 }
 
+// Offers' subscriber to verification events: a verified sale takes its units off the stock.
+export const OFFERS_SALES_SUBSCRIBER = 'offers.verification';
+
+export function salesSubscriberFor(service: OffersService): Subscriber {
+  return {
+    name: OFFERS_SALES_SUBSCRIBER,
+    async handle(event: EventRecord, client) {
+      if (event.event_type !== 'sale.verified') return;
+      await service.takeSaleStock(
+        client,
+        event.payload as {
+          saleId: string;
+          storeId: string;
+          verifiedAt: string;
+          lines: { productId: string; quantity: number }[];
+        },
+      );
+    },
+  };
+}
+
 export function offers(deps: OffersDependencies): {
   module: DynamicModule;
   service: OffersService;
   subscriber: Subscriber;
+  salesSubscriber: Subscriber;
 } {
   const service = new OffersService(deps);
   return {
     service,
     subscriber: offersSubscriberFor(service),
+    salesSubscriber: salesSubscriberFor(service),
     module: {
       module: OffersModule,
       controllers: [OffersController, NearbyController],

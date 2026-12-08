@@ -368,6 +368,7 @@ export const salesHandlers: Record<string, Handler> = {
       amountDueKobo: totalKobo,
       recordedAt: input.recordedAt ?? ctx.now.toISOString(),
       paymentMethod: input.paymentMethod ?? null,
+      paymentConfirmed: false,
     };
     ctx.state.sales.push(sale);
     return ok(sale, 201);

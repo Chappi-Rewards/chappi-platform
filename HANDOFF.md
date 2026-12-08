@@ -1,25 +1,26 @@
 # Handoff
 
 ## What changed
-- T06-2: the nearby query and offline sync in the Offers and stock module.
-- GET /v1/catalogue/products/{id}/nearby: in-stock, confirmed offers within a radius, nearest
-  first, then cheapest; equal distance and price rank equally whatever the store type.
-- POST /v1/stores/{id}/sync: applies changes whose known version matches, returns the rest as
-  conflicts with the current offer; a resent batch returns its first answer and changes nothing.
-- Offers now carry a version. Migration 0025 keeps each batch's answer, with a database check.
-- Params: nearby default, minimum and maximum radius; sync batch size. Contract and mocks updated.
+- T08: the Verification module. Sales recorded at the till with lines priced from the store's
+  offers; the till's sale ID makes a resend the same sale.
+- Sale QR: signed, single use, 15 minutes; the signed-in shopper's claim verifies the sale.
+- Phone code: 4 digits through Notifications (`sale_code`), five tries; confirmed, it verifies
+  the sale for the number's account. Offline sales get the code on sync, good for 24 hours;
+  expireOffline ends the rest unverified.
+- payment_confirmed flag and verifyByPayment for Payments (T11).
+- Offers takes stock off on sale.verified. Identity gains userForPhone and phoneHash.
+- Migration 0026 (proof rule, client sale ID, payment flag, code hash, line names) with
+  database checks; params for the phone code; contract and mocks updated.
 
 ## Acceptance
-- 2,000 stores and 400,000 offers: under 300 ms in the test (about 10 ms in the database).
-- Chappi Store and independent store at the same price and distance share rank 1.
-- The same sync batch twice changes nothing the second time.
-
-## Decisions
-- DECISIONS.md, Offers and stock (T06).
+- A QR claimed twice, claimed after 15 minutes, or with an altered signature is refused.
+- The same sale ID submitted twice is recorded once.
+- No sale.verified without a matching code or payment: tested, and refused by the database.
+- Scan to verified: well under 2 s locally; the staging load test waits for staging.
 
 ## Open issues
-- Workers for stale hiding and the other scheduled jobs (BACKLOG.md).
-- The merchant app does not yet send versions; it adopts the sync route with its offline queue.
+- New secret: VERIFICATION_QR_KEY (32 random bytes, base64) in the secrets store.
+- Workers, points on sale views and paying with points (BACKLOG.md).
 
 ## Next task
-- T08, per the combined order.
+- T09, per the combined order.

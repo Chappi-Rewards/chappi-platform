@@ -150,6 +150,15 @@ select test_helpers.expect_error(
          (select shopper from fx), (select sale from fx)),
   '23514', 'verification: sale total must equal its lines');
 
+select test_helpers.expect_error(
+  format($f$update verification.sales set status = 'verified', method = 'phone_code', customer_user_id = %L, verified_at = now() where id = %L$f$,
+         (select shopper from fx), (select sale from fx)),
+  '23514', 'verification: no sale is verified without a confirmed code');
+select test_helpers.expect_error(
+  format($f$update verification.sales set status = 'verified', method = 'sale_qr', customer_user_id = %L, verified_at = now() where id = %L$f$,
+         (select owner from fx), (select sale from fx)),
+  '23514', 'verification: only the shopper who claimed the QR verifies the sale');
+
 update verification.sales set status = 'verified', method = 'sale_qr', customer_user_id = (select shopper from fx), verified_at = now()
  where id = (select sale from fx);
 select test_helpers.ok(true, 'verification: sale verified when total matches lines');

@@ -94,30 +94,42 @@ export class IdentityService {
     if (checked === 'none') throw failure(400, 'code_expired', 'Ask for a new code');
     if (checked === 'wrong') throw failure(400, 'wrong_code', 'That code is not right');
 
+    const userId = await this.userForPhone(client, phone);
+    return this.startSession(client, userId);
+  }
+
+  // The keyed hash of a phone, for other modules that must match a number without keeping it.
+  phoneHash(phone: string): Buffer {
+    return this.deps.cipher.lookup(phone);
+  }
+
+  // The account for a phone number, made if the number has none (a shopper verified at the till
+  // without the app). A closed account is refused.
+  async userForPhone(client: PoolClient, phone: string): Promise<string> {
+    if (!PHONE.test(phone)) throw failure(400, 'invalid_phone', 'Give the phone as +234 and 10 digits');
     const lookup = this.deps.cipher.lookup(phone);
     const found = await client.query<{ id: string; status: string }>(
       'SELECT id, status FROM identity.users WHERE phone_hash = $1 FOR UPDATE',
       [lookup],
     );
-    let userId = found.rows[0]?.id;
     if (found.rows[0] && found.rows[0].status !== 'active') {
       throw failure(403, 'account_closed', 'This account cannot sign in');
     }
-    if (!userId) {
-      const created = await client.query<{ id: string }>(
-        'INSERT INTO identity.users (phone_hash, phone_enc) VALUES ($1, $2) RETURNING id',
-        [lookup, this.deps.cipher.encrypt(phone)],
-      );
-      userId = created.rows[0].id;
-      await publishEvent(client, {
-        schema: 'identity',
-        aggregateType: 'user',
-        aggregateId: userId,
-        eventType: 'user.created',
-        payload: { userId },
-      });
-    }
-    return this.startSession(client, userId);
+    if (found.rows[0]) return found.rows[0].id;
+    const created = await client.query<{ id: string }>(
+      'INSERT INTO identity.users (phone_hash, phone_enc) VALUES ($1, $2) ON CONFLICT (phone_hash) DO NOTHING RETURNING id',
+      [lookup, this.deps.cipher.encrypt(phone)],
+    );
+    if (!created.rows[0]) return this.userForPhone(client, phone);
+    const userId = created.rows[0].id;
+    await publishEvent(client, {
+      schema: 'identity',
+      aggregateType: 'user',
+      aggregateId: userId,
+      eventType: 'user.created',
+      payload: { userId },
+    });
+    return userId;
   }
 
   // Swaps a refresh token for a new pair. A token used twice signals theft: every session of

@@ -262,6 +262,7 @@ export const ordersHandlers: Record<string, Handler> = {
         recordedAt: ctx.now.toISOString(),
         // Paid through Chappi when the order was placed.
         paymentMethod: null,
+        paymentConfirmed: true,
       };
       ctx.state.sales.push(sale);
       applyCampaigns(ctx, sale);

@@ -19,6 +19,9 @@ through Keycloak (infra/keycloak).
 - `staff.storeRole(db, caller, storeId)`: the caller's role at a store (`owner`,
   `store_manager`, `cashier` or null). Other modules use it for store-scoped checks; a staff
   session counts only for its own store.
+- `service.userForPhone(client, phone)`: the account for a number, made (with `user.created`) if
+  it has none. Verification uses it for shoppers confirmed by a code at the till.
+- `service.phoneHash(phone)`: the keyed hash of a number, for matching without keeping it.
 - `account.approveSpending(db, userId, approval)`: Verification, Orders and Bills call it before
   spending points. It refuses unless the PIN is right, or fingerprint is switched on; wrong PINs
   are counted even when the caller's transaction rolls back.

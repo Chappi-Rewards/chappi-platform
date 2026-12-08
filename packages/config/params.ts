@@ -24,6 +24,11 @@ export const ORDER_ACCEPTANCE_MINUTES = 10;
 export const CATALOGUE_REVIEW_HOURS = 24;
 export const SALE_QR_EXPIRY_MINUTES = 15;
 export const SALE_QR_SINGLE_USE = true;
+// T08 Verification: the till's one-time code for a shopper without the app (in-store-sale.md,
+// step 4). It lives as long as the sale QR; five wrong tries end it, as sign-in codes do.
+export const SALE_PHONE_CODE_DIGITS = 4;
+export const SALE_PHONE_CODE_TTL_MINUTES = 15;
+export const SALE_PHONE_CODE_MAX_ATTEMPTS = 5;
 export const TRANSACTION_PIN_DIGITS = 4;
 // docs/spec/params.md: spending points.
 export const TRANSACTION_PIN_MAX_ATTEMPTS = 5;

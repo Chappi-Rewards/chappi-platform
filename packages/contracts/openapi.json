@@ -2984,7 +2984,12 @@
           },
           "lines": {"type": "array", "items": {"$ref": "#/components/schemas/NewSaleLine"}},
           "recordedAt": {"$ref": "#/components/schemas/Timestamp", "description": "When the sale happened, for sales made offline"},
-          "paymentMethod": {"$ref": "#/components/schemas/PaymentMethod"}
+          "paymentMethod": {"$ref": "#/components/schemas/PaymentMethod"},
+          "customerPhone": {
+            "type": "string",
+            "pattern": "^\\+234[0-9]{10}$",
+            "description": "For an offline sale: the shopper's number, which gets a code to confirm within 24 hours"
+          }
         }
       },
       "SaleLine": {
@@ -3024,7 +3029,8 @@
           "redeemedKobo",
           "amountDueKobo",
           "recordedAt",
-          "paymentMethod"
+          "paymentMethod",
+          "paymentConfirmed"
         ],
         "properties": {
           "id": {"$ref": "#/components/schemas/Id"},
@@ -3033,7 +3039,7 @@
           "lines": {"type": "array", "items": {"$ref": "#/components/schemas/SaleLine"}},
           "totalKobo": {"$ref": "#/components/schemas/Kobo"},
           "status": {"type": "string", "enum": ["pending", "verified", "unverified", "flagged"]},
-          "verification": {"type": ["string", "null"], "enum": ["qr", "phone_code", "order_handover", null]},
+          "verification": {"type": ["string", "null"], "enum": ["qr", "phone_code", "payment", "order_handover", null]},
           "qr": {"oneOf": [{"$ref": "#/components/schemas/SaleQr"}, {"type": "null"}]},
           "shopperId": {"type": ["string", "null"]},
           "pointsEarned": {"type": "integer", "minimum": 0, "description": "Points the shopper earns once the sale is verified, on the part not paid with points"},
@@ -3042,7 +3048,11 @@
           "redeemedKobo": {"$ref": "#/components/schemas/Kobo"},
           "amountDueKobo": {"$ref": "#/components/schemas/Kobo", "description": "What the shopper still pays after points"},
           "recordedAt": {"$ref": "#/components/schemas/Timestamp"},
-          "paymentMethod": {"oneOf": [{"type": "null"}, {"$ref": "#/components/schemas/PaymentMethod"}]}
+          "paymentMethod": {"oneOf": [{"type": "null"}, {"$ref": "#/components/schemas/PaymentMethod"}]},
+          "paymentConfirmed": {
+            "type": "boolean",
+            "description": "Set when a linked terminal or a matched transfer confirms the payment; never needed for verification"
+          }
         }
       },
       "SalePage": {

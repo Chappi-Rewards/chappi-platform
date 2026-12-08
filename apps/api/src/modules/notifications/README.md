@@ -16,6 +16,8 @@ log and sign-in codes; T07-2 the live providers and push tokens. Delivery receip
 - `ContactBook` finds a user's phone and push tokens; Identity provides it.
 - `NotificationsSendCode` is Identity's `SendCode` over this service: SMS, then WhatsApp. Turn
   it on with `SEND_CODE_ADAPTER=notifications`.
+- `NotificationsSaleCode` is Verification's `SaleCodeSender`: the `sale_code` template (the
+  code and the shop's name), SMS then WhatsApp, on the same `SEND_CODE_ADAPTER` setting.
 - `TEMPLATES`: English text per channel with `{placeholders}`; fields marked secret (the code)
   are stored masked.
 

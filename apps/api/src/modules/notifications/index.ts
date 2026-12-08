@@ -12,5 +12,5 @@ export {
   type Recipient,
   type SendResult,
 } from './notifications.service.js';
-export { NotificationsSendCode } from './send-code.js';
+export { NotificationsSaleCode, NotificationsSendCode } from './send-code.js';
 export { TEMPLATES, type Template } from './templates.js';
