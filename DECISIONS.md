@@ -257,3 +257,15 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   shop accounts at Payrep and Chappi's account at Sterling for fees and points spent. Sterling
   stays the fallback for shop accounts.
 
+## App downloads before the stores (D01, 16 December 2026)
+- The project owner asked for the app on the website until Google Play and the App Store are
+  ready (the D-U-N-S number gates both accounts). chappi.store/download/ offers the Android
+  file and the web app for iPhone; both are this shopper app, so one codebase serves all three.
+- The Android file is signed with the release key that the Play Store build will use, so the
+  store version updates it in place. Files are released on the public Website repository with
+  their SHA-256 shown; website builds check chappi.store/downloads.json for updates.
+- The web app is hosted at chappi.store/app/ on the existing GitHub Pages site, with no new
+  hosting. It moves to Nobus with the rest if Pages limits it.
+- Public release waits for the production API. The brought-in shopper app still calls the old
+  development backend; it reaches the new API with U06 and T20.
+

@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import * as SecureStore from 'expo-secure-store';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { api, Account, ApiError, LedgerEntry, StoreInfo, Product, ShoppingList, AppNotification } from './src/api';
 import { isOn } from './src/flags';
 import { pointsFor, POINT_VALUE_TEXT } from './src/points';
-import { View, Text, ScrollView, TouchableOpacity, TextInput, StatusBar, StyleSheet, Alert, BackHandler, type StyleProp, type ViewStyle } from 'react-native';
+import { notify, session } from './src/platform';
+import { checkForUpdate, fromWebsite, type UpdateOffer } from './src/updates';
+import { View, Text, ScrollView, TouchableOpacity, TextInput, StatusBar, StyleSheet, BackHandler, Linking, Platform, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Home, Store, ScanLine, Gift, UserRound, Bell, ChevronRight, Clock3, ShoppingBasket, Flame, CircleHelp, Shield, FileText, X, Phone, Globe, Zap, Check, ArrowLeft, History, Plus, Minus, TicketPercent } from 'lucide-react-native';
@@ -37,6 +38,7 @@ function AppContent() {
   const [screen,setScreen] = useState<Screen>('main');
   const [token, setToken] = useState<string | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
+  const [update, setUpdate] = useState<UpdateOffer | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [sessionError, setSessionError] = useState('');
   const [sessionAttempt, setSessionAttempt] = useState(0);
@@ -84,7 +86,15 @@ function AppContent() {
   const openTab = (t:Tab) => { setScanning(false); setScreen('main'); setTab(t); };
   const back = () => { if (screen !== 'main') setScreen('main'); else setTab('Home'); };
 
+  // The Android app from chappi.store checks once per launch for a newer build.
   useEffect(() => {
+    if (!fromWebsite()) return;
+    void checkForUpdate().then(setUpdate);
+  }, []);
+
+  useEffect(() => {
+    // Android's back button; browsers have their own.
+    if (Platform.OS === 'web') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (redemptionModal) {
         setRedemptionModal(null);
@@ -115,13 +125,13 @@ function AppContent() {
       setSessionLoading(true);
       setSessionError('');
       try {
-        const saved = await SecureStore.getItemAsync(SESSION_STORAGE_KEY);
+        const saved = await session.get(SESSION_STORAGE_KEY);
         if (saved) {
           try {
             const result = await api.account(saved);
             if (mounted) { setToken(saved); setAccount(result); }
           } catch (error) {
-            if (error instanceof ApiError && error.status === 401) await SecureStore.deleteItemAsync(SESSION_STORAGE_KEY);
+            if (error instanceof ApiError && error.status === 401) await session.remove(SESSION_STORAGE_KEY);
             else throw error;
           }
         }
@@ -195,7 +205,7 @@ function AppContent() {
       setAccount(result.account);
       setNotificationsAttempt(value => value + 1);
     } catch (error) {
-      Alert.alert('Could not update notifications', errorMessage(error));
+      notify('Could not update notifications', errorMessage(error));
     } finally {
       setNotificationsBusy(false);
     }
@@ -207,7 +217,7 @@ function AppContent() {
     setShoppingBusy(true);
     try { setShoppingList(await api.updateShoppingItem(token, id, quantity)); }
     catch (error) {
-      Alert.alert('Could not update shopping list', `${errorMessage(error)} Refresh your list before retrying.`);
+      notify('Could not update shopping list', `${errorMessage(error)} Refresh your list before retrying.`);
     } finally {
       shoppingInFlight.current = false;
       setShoppingBusy(false);
@@ -221,13 +231,13 @@ function AppContent() {
     try {
       const result = await api.checkIn(token);
       setAccount(result.account);
-      Alert.alert('Check-in recorded', `You earned ${result.awarded} points.`);
+      notify('Check-in recorded', `You earned ${result.awarded} points.`);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         try { setAccount(await api.account(token)); }
-        catch (refreshError) { Alert.alert('Could not refresh account', errorMessage(refreshError)); return; }
+        catch (refreshError) { notify('Could not refresh account', errorMessage(refreshError)); return; }
       }
-      Alert.alert('Check-in unavailable', errorMessage(error));
+      notify('Check-in unavailable', errorMessage(error));
     } finally {
       checkinInFlight.current = false;
       setCheckinBusy(false);
@@ -237,20 +247,20 @@ function AppContent() {
   const refreshAccount = async () => {
     if (!token) return;
     try { setAccount(await api.account(token)); }
-    catch (error) { Alert.alert('Could not refresh account', errorMessage(error)); }
+    catch (error) { notify('Could not refresh account', errorMessage(error)); }
   };
 
   const startScan = async () => {
     try {
       const permission = cameraPermission?.granted ? cameraPermission : await requestCameraPermission();
       if (!permission.granted) {
-        Alert.alert('Camera permission required', 'Allow camera access in your device settings to scan a QR code.');
+        notify('Camera permission required', 'Allow camera access in your device settings to scan a QR code.');
         return;
       }
       scanHandled.current = false;
       setScanning(true);
     } catch (error) {
-      Alert.alert('Camera unavailable', errorMessage(error));
+      notify('Camera unavailable', errorMessage(error));
     }
   };
 
@@ -262,9 +272,9 @@ function AppContent() {
     try {
       const result = await api.claimPurchase(token, qrPayload);
       setAccount(result.account);
-      Alert.alert('Purchase verified', `${result.awarded} points earned at ${result.merchantName}.`);
+      notify('Purchase verified', `${result.awarded} points earned at ${result.merchantName}.`);
     } catch (error) {
-      Alert.alert('Could not confirm purchase', `${errorMessage(error)} Refresh your points and history before retrying.`);
+      notify('Could not confirm purchase', `${errorMessage(error)} Refresh your points and history before retrying.`);
     } finally {
       setScanBusy(false);
     }
@@ -277,17 +287,17 @@ function AppContent() {
       if (!codeRequested) {
         await api.requestCode(loginPhone);
         setCodeRequested(true);
-        Alert.alert('Code requested', 'Enter your verification code.');
+        notify('Code requested', 'Enter your verification code.');
       } else {
         const result = await api.verifyCode(loginPhone, loginCode);
         const nextAccount = await api.account(result.token);
-        await SecureStore.setItemAsync(SESSION_STORAGE_KEY, result.token);
+        await session.set(SESSION_STORAGE_KEY, result.token);
         setToken(result.token);
         setAccount(nextAccount);
         setLoginCode('');
       }
     } catch (error) {
-      Alert.alert('Sign-in unavailable', errorMessage(error));
+      notify('Sign-in unavailable', errorMessage(error));
     } finally {
       setAuthBusy(false);
     }
@@ -299,7 +309,7 @@ function AppContent() {
     try {
       try { await api.logout(token); }
       catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error; }
-      await SecureStore.deleteItemAsync(SESSION_STORAGE_KEY);
+      await session.remove(SESSION_STORAGE_KEY);
       setToken(null);
       setAccount(null);
       setHistory([]);
@@ -311,7 +321,7 @@ function AppContent() {
       setTab('Home');
       setScreen('main');
     } catch (error) {
-      Alert.alert('Could not sign out', errorMessage(error));
+      notify('Could not sign out', errorMessage(error));
     } finally {
       setAuthBusy(false);
     }
@@ -419,6 +429,14 @@ function AppContent() {
       showsVerticalScrollIndicator={false}
       contentContainerStyle={s.scrollContent}
     >
+      {update ? (
+        <TouchableOpacity accessibilityRole="link" onPress={() => void Linking.openURL(update.url)}>
+          <Card>
+            <Text style={s.cardTitle}>A new version of Chappi is ready</Text>
+            <Text style={s.smallMuted}>Tap to download version {update.version}.</Text>
+          </Card>
+        </TouchableOpacity>
+      ) : null}
       <View style={s.sectionHead}>
         <View>
           <Text style={s.sectionTitle}>Explore Chappi</Text>
@@ -604,7 +622,7 @@ function AppContent() {
           onBarcodeScanned={({data}) => { void handleScan(data); }}
           onMountError={event => {
             setScanning(false);
-            Alert.alert('Camera unavailable', event.message);
+            notify('Camera unavailable', event.message);
           }}
         />
         <AppButton title="Cancel scan" onPress={() => setScanning(false)} />
