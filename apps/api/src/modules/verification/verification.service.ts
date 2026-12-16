@@ -522,6 +522,17 @@ export class VerificationService {
     );
   }
 
+  // How a store's day is going, for support: its last verified sale and today's count.
+  async storeActivity(db: Db, storeId: string): Promise<{ lastSaleAt: string | null; salesToday: number }> {
+    const found = await db.query<{ last: Date | null; today: string }>(
+      `SELECT max(verified_at) AS last,
+              count(*) FILTER (WHERE platform.lagos_date(verified_at) = platform.lagos_date(now())) AS today
+       FROM verification.sales WHERE store_id = $1 AND status = 'verified'`,
+      [storeId],
+    );
+    return { lastSaleAt: found.rows[0]?.last?.toISOString() ?? null, salesToday: Number(found.rows[0]?.today ?? 0) };
+  }
+
   // Payments (T11) reports a terminal result or a matched transfer for the sale. It never
   // changes whether the sale is verified.
   async confirmPayment(

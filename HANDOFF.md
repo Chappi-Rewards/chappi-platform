@@ -12,6 +12,8 @@
   the PIN, settlement less commission at handover, refunds on cancel; migration 0031.
 - T13 bills: billers, purchases with points and the PIN or from a store's payout, Chappi's 1%,
   electricity tokens, fake aggregator; migration 0032.
+- Support tickets: open, reply, my tickets, ops inbox and detail, resolve into the audit log
+  (shared `recordAudit`); migration 0033.
 
 ## Gate
 - T10 staging flow and sign-off still open (needs Nobus, T01-2). Work continues past it on the
@@ -22,4 +24,4 @@
 - 93 contract routes had no API before T19; the build order is in DECISIONS.md and BACKLOG.md.
 
 ## Next task
-- Support tickets, offers and campaigns, data requests, then paying a sale with points.
+- Offers and campaigns, data requests, paying a sale with points, then merchant money.
