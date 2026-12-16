@@ -75,6 +75,46 @@ export type Order = {
   placedAt: string;
 };
 
+export type BrandOffer = {
+  campaignId: string;
+  brandName: string;
+  name: string;
+  productName: string;
+  pointsPerUnit: number;
+  endsOn: string;
+  storeIds: string[];
+};
+export type BillKind = 'airtime' | 'data' | 'electricity' | 'tv';
+export type Biller = {
+  id: string;
+  name: string;
+  kind: BillKind;
+  minKobo: number;
+  maxKobo: number;
+  customerIdFormat: 'phone' | 'meter' | 'smartcard';
+};
+export type BillPurchase = {
+  id: string;
+  billerName: string;
+  kind: BillKind;
+  customerId: string;
+  amountKobo: number;
+  pointsUsed: number;
+  status: 'successful' | 'refunded';
+  token: string | null;
+};
+export type PinState = {
+  pinSet: boolean;
+  fingerprintEnabled: boolean;
+  lockedUntil: string | null;
+};
+export type SupportTicket = {
+  id: string;
+  subject: string;
+  status: 'open' | 'resolved';
+  messages: { from: 'customer' | 'support'; text: string; at: string }[];
+};
+
 export type AppNotification = {
   id: string;
   title: string;
@@ -470,6 +510,83 @@ export const api = {
     signed<Order>(session, `/v1/orders/${orderId}/cancel`, {
       method: 'POST',
       body: { reason: 'shopper_request' },
+    }),
+  offers: async (session: Session): Promise<BrandOffer[]> => {
+    const list = await signed<{
+      items: {
+        campaignId: string;
+        brandName: string;
+        name: string;
+        product: { name: string; size: string };
+        shopperPointsPerUnit: number;
+        endsOn: string;
+        storeIds: string[];
+      }[];
+    }>(session, '/v1/offers');
+    return list.items.map((o) => ({
+      campaignId: o.campaignId,
+      brandName: o.brandName,
+      name: o.name,
+      productName: o.product.size
+        ? `${o.product.name} ${o.product.size}`
+        : o.product.name,
+      pointsPerUnit: o.shopperPointsPerUnit,
+      endsOn: o.endsOn,
+      storeIds: o.storeIds,
+    }));
+  },
+  billers: async (session: Session, kind: BillKind): Promise<Biller[]> =>
+    (
+      await signed<{ items: Biller[] }>(
+        session,
+        `/v1/bills/billers?kind=${kind}`,
+      )
+    ).items,
+  // Shoppers pay bills with points, approved with their transaction PIN.
+  buyBill: (
+    session: Session,
+    input: {
+      billerId: string;
+      customerId: string;
+      amountKobo: number;
+      pin: string;
+    },
+  ) =>
+    signed<BillPurchase>(session, '/v1/bill-purchases', {
+      method: 'POST',
+      body: {
+        clientPurchaseId: idempotencyKey(),
+        billerId: input.billerId,
+        customerId: input.customerId,
+        amountKobo: input.amountKobo,
+        payWith: 'points',
+        approval: { method: 'pin', pin: input.pin },
+      },
+    }),
+  pinState: (session: Session) =>
+    signed<PinState>(session, '/v1/me/transaction-pin'),
+  setPin: (session: Session, pin: string, currentPin?: string) =>
+    signed<PinState>(session, '/v1/me/transaction-pin', {
+      method: 'PUT',
+      body: currentPin ? { pin, currentPin } : { pin },
+    }),
+  requestData: (session: Session, kind: 'access' | 'deletion') =>
+    signed<{ id: string; status: string }>(session, '/v1/me/data-requests', {
+      method: 'POST',
+      body: { kind },
+    }),
+  tickets: async (session: Session): Promise<SupportTicket[]> =>
+    (await signed<{ items: SupportTicket[] }>(session, '/v1/support/tickets'))
+      .items,
+  openTicket: (session: Session, subject: string, text: string) =>
+    signed<SupportTicket>(session, '/v1/support/tickets', {
+      method: 'POST',
+      body: { subject, text },
+    }),
+  replyToTicket: (session: Session, ticketId: string, text: string) =>
+    signed<SupportTicket>(session, `/v1/support/tickets/${ticketId}/messages`, {
+      method: 'POST',
+      body: { text },
     }),
   claimSale: async (
     session: Session,

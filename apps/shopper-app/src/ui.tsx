@@ -427,6 +427,42 @@ export function ItemRow({
   );
 }
 
+// One choice of a few, as tiles: the bill kinds and the networks.
+export function Choices<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: { value: T; label: string }[];
+  value: T | null;
+  onChange: (value: T) => void;
+  label: string;
+}) {
+  return (
+    <View
+      style={styles.choices}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+    >
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            onPress={() => onChange(o.value)}
+            style={[styles.choice, on && styles.choiceOn]}
+          >
+            <Text style={styles.choiceText}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { padding: 20, gap: space[4], flexGrow: 1 },
@@ -499,6 +535,23 @@ const styles = StyleSheet.create({
     minHeight: touchTargetMin,
   },
   rowText: { flex: 1 },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  choice: {
+    flexGrow: 1,
+    minWidth: 96,
+    minHeight: 50,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: color.line,
+    paddingHorizontal: space[3],
+    justifyContent: 'center',
+  },
+  choiceOn: { borderColor: color.blue, backgroundColor: color['blue-tint'] },
+  choiceText: {
+    ...fontStyle('text', 900),
+    fontSize: 14,
+    color: color['blue-deep'],
+  },
   struck: { textDecorationLine: 'line-through', color: color.muted },
   search: {
     flexDirection: 'row',

@@ -24,7 +24,12 @@ import {
   type Account,
   type AppNotification,
   type CheckInState,
+  type BillKind,
+  type Biller,
+  type BillPurchase,
+  type BrandOffer,
   type LedgerEntry,
+  type SupportTicket,
   type Order,
   type Product,
   type Session,
@@ -54,6 +59,17 @@ import {
   OrderStatus,
 } from './screens/Orders.js';
 import { Shop, Shops } from './screens/Shops.js';
+import { OfferCard, OfferDetail, Offers } from './screens/Offers.js';
+import { BillDone, Bills, type BillRequest } from './screens/Bills.js';
+import {
+  DataDone,
+  Help,
+  HelpAnswer,
+  HelpChat,
+  Pin,
+  YourData,
+  type Question,
+} from './screens/Account.js';
 import { CheckIn } from './screens/CheckIn.js';
 import { Home, type HomeAction } from './screens/Home.js';
 import { Me } from './screens/Me.js';
@@ -87,9 +103,19 @@ export type Place =
   | 'orders'
   | 'list'
   | 'walkIn'
+  | 'offers'
+  | 'offer'
+  | 'bills'
+  | 'billDone'
+  | 'pin'
+  | 'help'
+  | 'helpAnswer'
+  | 'helpChat'
+  | 'yourData'
+  | 'dataDone'
   | 'me';
 
-type Tab = 'home' | 'shops' | 'scan' | 'me';
+type Tab = 'home' | 'shops' | 'scan' | 'offers' | 'me';
 const TABS: {
   place: Tab;
   icon: IconName;
@@ -97,11 +123,13 @@ const TABS: {
     | 'shopper.tab.home'
     | 'shopper.tab.shops'
     | 'shopper.tab.scan'
+    | 'shopper.tab.offers'
     | 'shopper.tab.me';
 }[] = [
   { place: 'home', icon: 'home', key: 'shopper.tab.home' },
   { place: 'shops', icon: 'pin', key: 'shopper.tab.shops' },
   { place: 'scan', icon: 'scan', key: 'shopper.tab.scan' },
+  { place: 'offers', icon: 'tag', key: 'shopper.tab.offers' },
   { place: 'me', icon: 'user', key: 'shopper.tab.me' },
 ];
 
@@ -124,6 +152,15 @@ const PARENT: Record<Exclude<Place, Tab | 'signIn'>, Place> = {
   orders: 'me',
   list: 'home',
   walkIn: 'list',
+  offer: 'offers',
+  bills: 'home',
+  billDone: 'home',
+  pin: 'me',
+  help: 'me',
+  helpAnswer: 'help',
+  helpChat: 'help',
+  yourData: 'me',
+  dataDone: 'me',
 };
 
 function isTab(place: Place): place is Tab {
@@ -208,6 +245,21 @@ function Shell({
   const [list, setList] = useState<ShoppingList | null>(null);
   const [results, setResults] = useState<Product[]>([]);
   const [listBusy, setListBusy] = useState(false);
+  const [brandOffers, setBrandOffers] = useState<BrandOffer[]>([]);
+  const [offer, setOffer] = useState<BrandOffer | null>(null);
+  const [billKind, setBillKind] = useState<BillKind>('airtime');
+  const [billers, setBillers] = useState<Biller[]>([]);
+  const [billBusy, setBillBusy] = useState(false);
+  const [billProblem, setBillProblem] = useState<string | null>(null);
+  const [bill, setBill] = useState<BillPurchase | null>(null);
+  const [pinSet, setPinSet] = useState(false);
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinProblem, setPinProblem] = useState<string | null>(null);
+  const [question, setQuestion] = useState<Question>('missing');
+  const [ticket, setTicket] = useState<SupportTicket | null>(null);
+  const [chatBusy, setChatBusy] = useState(false);
+  const [dataKind, setDataKind] = useState<'access' | 'deletion'>('access');
+  const [dataBusy, setDataBusy] = useState(false);
   const [update, setUpdate] = useState<UpdateOffer | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -333,8 +385,27 @@ function Shell({
         const { stores: found } = await api.stores(token);
         if (active) setStoreList(found);
       } else if (place === 'list' || place === 'home') {
-        const next = await api.shoppingList(token);
-        if (active) setList(next);
+        const [next, found] = await Promise.all([
+          api.shoppingList(token),
+          api.offers(token),
+        ]);
+        if (active) {
+          setList(next);
+          setBrandOffers(found);
+        }
+      } else if (place === 'offers') {
+        setLoading(true);
+        const found = await api.offers(token);
+        if (active) setBrandOffers(found);
+      } else if (place === 'offer') {
+        const { stores: found } = await api.stores(token);
+        if (active) setStoreList(found);
+      } else if (place === 'bills' || place === 'pin') {
+        const state = await api.pinState(token);
+        if (active) setPinSet(state.pinSet);
+      } else if (place === 'helpChat') {
+        const [latest] = await api.tickets(token);
+        if (active) setTicket(latest?.status === 'open' ? latest : null);
       } else if (place === 'orders') {
         setLoading(true);
         const next = await api.orders(token);
@@ -549,6 +620,79 @@ function Shell({
     }
   };
 
+  useEffect(() => {
+    if (!token || place !== 'bills') return;
+    let active = true;
+    setBillers([]);
+    api
+      .billers(token, billKind)
+      .then((found) => active && setBillers(found))
+      .catch((error) => active && setProblem(explain(error)));
+    return () => {
+      active = false;
+    };
+  }, [token, place, billKind, explain]);
+
+  const buyBill = async (request: BillRequest) => {
+    if (!token) return;
+    setBillBusy(true);
+    setBillProblem(null);
+    try {
+      setBill(await api.buyBill(token, request));
+      setAccount(await api.account(token));
+      go('billDone');
+    } catch (error) {
+      setBillProblem(explain(error));
+    } finally {
+      setBillBusy(false);
+    }
+  };
+
+  const savePin = async (pin: string, current?: string) => {
+    if (!token) return;
+    setPinBusy(true);
+    setPinProblem(null);
+    try {
+      const state = await api.setPin(token, pin, current);
+      setPinSet(state.pinSet);
+      back();
+    } catch (error) {
+      setPinProblem(explain(error));
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
+  const sendHelp = async (text: string) => {
+    if (!token) return;
+    setChatBusy(true);
+    try {
+      setTicket(
+        ticket
+          ? await api.replyToTicket(token, ticket.id, text)
+          : await api.openTicket(token, t('shopper.help.subject'), text),
+      );
+    } catch (error) {
+      setProblem(explain(error));
+    } finally {
+      setChatBusy(false);
+    }
+  };
+
+  const requestData = async (kind: 'access' | 'deletion') => {
+    if (!token) return;
+    setDataBusy(true);
+    try {
+      await api.requestData(token, kind);
+      setDataKind(kind);
+      go('dataDone');
+    } catch (error) {
+      setProblem(explain(error));
+    } finally {
+      setDataBusy(false);
+    }
+  };
+
   const openNotices = async () => {
     go('notices');
     if (!token || unread === 0) return;
@@ -591,7 +735,13 @@ function Shell({
       label: t('shopper.list.title'),
       onPress: () => go('list'),
     },
+    {
+      icon: 'phone',
+      label: t('shopper.bills.title'),
+      onPress: () => go('bills'),
+    },
   ];
+  const topOffer = brandOffers[0];
 
   const listCard = (
     <Panel>
@@ -803,6 +953,98 @@ function Shell({
         return list ? (
           <WalkIn list={list} onScan={() => go('scan')} onBack={back} />
         ) : null;
+      case 'offers':
+        return (
+          <Offers
+            offers={brandOffers}
+            loading={loading}
+            onOpen={(next) => {
+              setOffer(next);
+              go('offer');
+            }}
+          />
+        );
+      case 'offer':
+        return offer ? (
+          <OfferDetail
+            offer={offer}
+            shopNames={storeList
+              .filter((s) => offer.storeIds.includes(s.id))
+              .map((s) => s.name)}
+            onShops={() => go('shops')}
+            onBack={back}
+          />
+        ) : null;
+      case 'bills':
+        return (
+          <Bills
+            kind={billKind}
+            setKind={setBillKind}
+            billers={billers}
+            points={account.points}
+            pinSet={pinSet}
+            ownPhone={account.phone}
+            busy={billBusy}
+            problem={billProblem}
+            onBuy={(request) => void buyBill(request)}
+            onSetPin={() => go('pin')}
+            onBack={back}
+          />
+        );
+      case 'billDone':
+        return bill ? (
+          <BillDone purchase={bill} onHome={() => go('home')} />
+        ) : null;
+      case 'pin':
+        return (
+          <Pin
+            pinSet={pinSet}
+            busy={pinBusy}
+            problem={pinProblem}
+            onSave={(pin, current) => void savePin(pin, current)}
+            onBack={back}
+          />
+        );
+      case 'help':
+        return (
+          <Help
+            onChat={() => go('helpChat')}
+            onAnswer={(q) => {
+              setQuestion(q);
+              go('helpAnswer');
+            }}
+            onBack={back}
+          />
+        );
+      case 'helpAnswer':
+        return (
+          <HelpAnswer
+            question={question}
+            onChat={() => go('helpChat')}
+            onBack={back}
+          />
+        );
+      case 'helpChat':
+        return (
+          <HelpChat
+            ticket={ticket}
+            busy={chatBusy}
+            onSend={(text) => void sendHelp(text)}
+            onBack={back}
+          />
+        );
+      case 'yourData':
+        return (
+          <YourData
+            points={account.points}
+            busy={dataBusy}
+            onDownload={() => void requestData('access')}
+            onDelete={() => void requestData('deletion')}
+            onBack={back}
+          />
+        );
+      case 'dataDone':
+        return <DataDone kind={dataKind} onBack={() => go('me')} />;
       case 'me':
         return (
           <Me
@@ -814,6 +1056,27 @@ function Shell({
                 detail: t('shopper.orders.detail'),
                 action: t('shopper.orders.open'),
                 onPress: () => go('orders'),
+              },
+              {
+                icon: 'lock',
+                title: t('shopper.pin.row'),
+                detail: t('shopper.pin.rowDetail'),
+                action: t('shopper.me.change'),
+                onPress: () => go('pin'),
+              },
+              {
+                icon: 'shield',
+                title: t('shopper.data.title'),
+                detail: t('shopper.data.rowDetail'),
+                action: t('shopper.orders.open'),
+                onPress: () => go('yourData'),
+              },
+              {
+                icon: 'chat',
+                title: t('shopper.help.title'),
+                detail: t('shopper.help.rowDetail'),
+                action: t('shopper.orders.open'),
+                onPress: () => go('help'),
               },
             ]}
             onLanguage={() => {
@@ -837,7 +1100,20 @@ function Shell({
             onNotices={() => void openNotices()}
             actions={homeActions}
             banner={banner}
-            after={listCard}
+            after={
+              <>
+                {listCard}
+                {topOffer ? (
+                  <OfferCard
+                    offer={topOffer}
+                    onPress={() => {
+                      setOffer(topOffer);
+                      go('offer');
+                    }}
+                  />
+                ) : null}
+              </>
+            }
           />
         );
     }

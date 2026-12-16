@@ -12,6 +12,8 @@ import {
   totalKobo,
 } from './basket';
 import { displayPhone, internationalPhone } from './phone';
+import { customerIdFor } from './bills';
+import { daysLeft } from './offers';
 
 describe('points', () => {
   it('values one point at one naira', () => {
@@ -164,5 +166,22 @@ describe('pickup basket', () => {
     );
     expect(basket.lines).toEqual([{ ...malt, quantity: 3 }]);
     expect(missing).toBe(2);
+  });
+});
+
+describe('bills and offers', () => {
+  it('turn what the shopper types into the number the biller wants', () => {
+    expect(customerIdFor('phone', '0806 551 4410')).toBe('+2348065514410');
+    expect(customerIdFor('meter', '4512 3456 789')).toBe('45123456789');
+    expect(customerIdFor('meter', '1234')).toBeNull();
+    expect(customerIdFor('smartcard', '70 1234 5678')).toBe('7012345678');
+    expect(customerIdFor('smartcard', '701234567890')).toBeNull();
+  });
+
+  it('count an offer down to its last day in Lagos', () => {
+    const now = new Date('2026-12-16T10:00:00+01:00');
+    expect(daysLeft('2026-12-25', now)).toBe(9);
+    expect(daysLeft('2026-12-16', now)).toBe(0);
+    expect(daysLeft('2026-12-01', now)).toBe(0);
   });
 });

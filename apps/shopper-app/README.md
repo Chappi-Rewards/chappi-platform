@@ -33,9 +33,14 @@ carries an `Idempotency-Key`.
 - Basket, order placed, order status with the pickup code and steps, cancel, and My orders.
 - Shopping list: search to add, quantities, the estimate at today's lowest prices; walk in with
   a tick list, or order the list for pickup from a chosen shop.
-- Me: the person, language, My orders and sign-out.
+- Offers tab and an offer's page (brand campaigns live at Chappi shops), and the top offer on
+  Home.
+- Airtime, data, electricity and TV paid with points, approved with the transaction PIN.
+- Me: the person, language, My orders, PIN (set or change), your data (a copy, or deleting the
+  account), help answers and a chat with Chappi support, and sign-out.
 
-Offers, airtime and bills, and the rest of Me come in U06d (HANDOFF.md).
+The test version (`EXPO_PUBLIC_TEST_SERVER=1`) signs in with 0803 000 0002 and code 246810; its
+sample PIN is 1357.
 
 ## Builds
 

@@ -4,8 +4,7 @@
 - T10: rewards posting. After Fraud checks a verified sale, the Ledger posts the store's own
   points to the shopper (paid from the store) and the 0.5% rewards fee to the store, both
   citing the sale, once per sale (ledger.sale_rewards, migration 0028 with database checks).
-- Points rate per store: default 1%, 0.5% to 5% (params), set by the owner with
-  PUT /v1/stores/{id}/points-rate.
+- Points rate per store: default 1%, 0.5% to 5% (params), PUT /v1/stores/{id}/points-rate.
 - Receipt: queued in the posting transaction (in-app at once, push by the delivery worker).
 - Reversal: Verification.reverseSale publishes sale.reversed; it and a fraud claw-back undo
   the points (unspent ones), the fee and the month's cap figures, once.
@@ -24,7 +23,8 @@
   code, language, home, check-in, notifications, points, scan, give number, Me.
 - U06b: shops, shop page, basket, pickup orders (status, code, cancel, My orders), and the
   shopping list (walk in, or order it from a chosen shop).
-- Next: U06d offers, bills, Me pages; then republish the test version. EXPO_TOKEN pending.
+- U06d: offers, airtime and bills with points and PIN, PIN, your data, help and chat.
+  The rest of the design waits on routes or counsel (BACKLOG.md). EXPO_TOKEN pending.
 
 ## Next task
 - Held at the T10 gate. Next after sign-off: T11, per the combined order.
