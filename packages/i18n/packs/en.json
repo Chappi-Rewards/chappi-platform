@@ -1086,6 +1086,92 @@
     "shopper.number.body": "Tell the shop your number. You get a code by SMS to read back to them, and the points come to this account.",
     "shopper.me.title": "Me",
     "shopper.me.change": "Change",
-    "shopper.me.signOut": "Sign out"
+    "shopper.me.signOut": "Sign out",
+    "shopper.tab.shops": "Shops",
+    "shopper.shops.title": "Chappi shops near you",
+    "shopper.shops.open": "Shop",
+    "shopper.shops.none": "No Chappi shops to show yet.",
+    "shopper.shops.metres": "{metres} m",
+    "shopper.shops.km": "{km} km",
+    "shopper.shop.about": "{place}. Order for pickup.",
+    "shopper.shop.search": "Search this shop",
+    "shopper.shop.none": "Nothing found at this shop.",
+    "shopper.shop.add": "Add",
+    "shopper.shop.out": "{amount}, out of stock",
+    "shopper.basket.view": {
+      "one": "View basket, {count} item, {amount}",
+      "other": "View basket, {count} items, {amount}"
+    },
+    "shopper.basket.less": "One less {name}",
+    "shopper.basket.more": "One more {name}",
+    "shopper.basket.title": "Your basket",
+    "shopper.basket.from": "From {shop}, for pickup",
+    "shopper.basket.each": {
+      "one": "{count} x {amount}",
+      "other": "{count} x {amount}"
+    },
+    "shopper.basket.earn": "You earn when you collect",
+    "shopper.basket.place": "Place order, {amount}",
+    "shopper.basket.pickup": "The shop confirms what it has, then packs your order. You get your points when you collect it.",
+    "shopper.order.sentTitle": "Order sent to the shop",
+    "shopper.order.sentBody": "{shop} will confirm it by {time}. We tell you when it is ready.",
+    "shopper.order.see": "See my order",
+    "shopper.order.title": "Order {id}",
+    "shopper.order.placed": "Sent",
+    "shopper.order.accepted": "Accepted",
+    "shopper.order.ready": "Ready",
+    "shopper.order.collected": "Collected",
+    "shopper.order.cancelled": "Cancelled",
+    "shopper.order.code": "Your pickup code",
+    "shopper.order.codeHint": "Show this to the shop when you collect",
+    "shopper.order.line": {
+      "one": "{count} x {name}",
+      "other": "{count} x {name}"
+    },
+    "shopper.order.cancel": "Cancel order",
+    "shopper.order.cancelledTitle": "Order cancelled",
+    "shopper.order.cancelledBody": "Nothing more to do. Any payment of {amount} comes back to you.",
+    "shopper.orders.title": "My orders",
+    "shopper.orders.detail": "Pickup orders and their codes",
+    "shopper.orders.open": "Open",
+    "shopper.orders.none": "No orders yet. Open a shop to order for pickup.",
+    "shopper.list.title": "Shopping list",
+    "shopper.list.summary": {
+      "one": "Shopping list, {count} item",
+      "other": "Shopping list, {count} items"
+    },
+    "shopper.list.plan": "Plan your shopping and see the points",
+    "shopper.list.open": "Open",
+    "shopper.list.add": "Add an item",
+    "shopper.list.search": "Search products",
+    "shopper.list.empty": "Your list is empty. Search for a product to add it.",
+    "shopper.list.from": "From {amount} at a Chappi shop",
+    "shopper.list.notNearby": "No Chappi shop has it in stock today",
+    "shopper.list.about": "About {amount}",
+    "shopper.list.earns": {
+      "one": "Earns about {count} point",
+      "other": "Earns about {count} points"
+    },
+    "shopper.list.estimateNote": "At today's lowest shop prices. The shop confirms prices and points when you pay.",
+    "shopper.list.walkIn": "I'll walk in",
+    "shopper.list.order": "Order for pickup",
+    "shopper.list.pickShop": "Order from which shop?",
+    "shopper.list.choose": "Choose",
+    "shopper.list.missing": {
+      "one": "{count} item on your list is not in stock at this shop.",
+      "other": "{count} items on your list are not in stock at this shop."
+    },
+    "shopper.list.walkInTitle": "At the shop",
+    "shopper.list.inBasket": "{done} of {total} in your basket",
+    "shopper.list.tick": "Tick each item as you pick it up",
+    "shopper.list.quantity": {
+      "one": "{count} on your list",
+      "other": "{count} on your list"
+    },
+    "shopper.list.scanToEarn": {
+      "one": "Scan the sale's QR at the till to earn about {count} point.",
+      "other": "Scan the sale's QR at the till to earn about {count} points."
+    },
+    "shopper.list.scan": "Scan the sale QR"
   }
 }

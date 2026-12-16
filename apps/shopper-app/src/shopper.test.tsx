@@ -2,6 +2,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { pointsFor, POINT_VALUE_TEXT } from './points';
 import { streakFor } from './checkin';
+import {
+  basketFromList,
+  emptyBasket,
+  itemCount,
+  pointsFor as basketPoints,
+  quantityOf,
+  setQuantity,
+  totalKobo,
+} from './basket';
 import { displayPhone, internationalPhone } from './phone';
 
 describe('points', () => {
@@ -110,5 +119,50 @@ describe('phone numbers', () => {
   it('refuse what is not a Nigerian mobile number', () => {
     for (const typed of ['', '0806 551', '01 234 5678', '0606 551 4410'])
       expect(internationalPhone(typed)).toBeNull();
+  });
+});
+
+describe('pickup basket', () => {
+  const malt = { productId: 'p-malt', name: 'Sunrise Malt', priceKobo: 60_000 };
+  const rice = { productId: 'p-rice', name: 'Rice', priceKobo: 150_000 };
+
+  it('adds, changes and removes products, keeping the order they came in', () => {
+    let basket = emptyBasket('st-1', 'Alhaji Musa Stores', 100);
+    basket = setQuantity(basket, malt, 2);
+    basket = setQuantity(basket, rice, 1);
+    basket = setQuantity(basket, malt, 4);
+    expect(basket.lines.map((l) => [l.productId, l.quantity])).toEqual([
+      ['p-malt', 4],
+      ['p-rice', 1],
+    ]);
+    expect(itemCount(basket)).toBe(5);
+    expect(totalKobo(basket)).toBe(390_000);
+    expect(quantityOf(basket, 'p-rice')).toBe(1);
+    basket = setQuantity(basket, rice, 0);
+    expect(quantityOf(basket, 'p-rice')).toBe(0);
+    expect(itemCount(null)).toBe(0);
+  });
+
+  it('estimates the shop points in whole points at its rate', () => {
+    expect(basketPoints(390_000, 100)).toBe(39);
+    expect(basketPoints(390_000, 50)).toBe(19);
+    expect(basketPoints(0, 100)).toBe(0);
+  });
+
+  it('fills from the shopping list with what the shop has in stock', () => {
+    const { basket, missing } = basketFromList(
+      emptyBasket('st-1', 'Alhaji Musa Stores', 100),
+      [
+        { id: 'p-malt', quantity: 3 },
+        { id: 'p-rice', quantity: 1 },
+        { id: 'p-soap', quantity: 2 },
+      ],
+      [
+        { ...malt, inStock: true },
+        { ...rice, inStock: false },
+      ],
+    );
+    expect(basket.lines).toEqual([{ ...malt, quantity: 3 }]);
+    expect(missing).toBe(2);
   });
 });

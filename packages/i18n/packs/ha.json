@@ -1086,6 +1086,92 @@
     "shopper.number.body": "",
     "shopper.me.title": "",
     "shopper.me.change": "",
-    "shopper.me.signOut": ""
+    "shopper.me.signOut": "",
+    "shopper.tab.shops": "",
+    "shopper.shops.title": "",
+    "shopper.shops.open": "",
+    "shopper.shops.none": "",
+    "shopper.shops.metres": "",
+    "shopper.shops.km": "",
+    "shopper.shop.about": "",
+    "shopper.shop.search": "",
+    "shopper.shop.none": "",
+    "shopper.shop.add": "",
+    "shopper.shop.out": "",
+    "shopper.basket.view": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.basket.less": "",
+    "shopper.basket.more": "",
+    "shopper.basket.title": "",
+    "shopper.basket.from": "",
+    "shopper.basket.each": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.basket.earn": "",
+    "shopper.basket.place": "",
+    "shopper.basket.pickup": "",
+    "shopper.order.sentTitle": "",
+    "shopper.order.sentBody": "",
+    "shopper.order.see": "",
+    "shopper.order.title": "",
+    "shopper.order.placed": "",
+    "shopper.order.accepted": "",
+    "shopper.order.ready": "",
+    "shopper.order.collected": "",
+    "shopper.order.cancelled": "",
+    "shopper.order.code": "",
+    "shopper.order.codeHint": "",
+    "shopper.order.line": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.order.cancel": "",
+    "shopper.order.cancelledTitle": "",
+    "shopper.order.cancelledBody": "",
+    "shopper.orders.title": "",
+    "shopper.orders.detail": "",
+    "shopper.orders.open": "",
+    "shopper.orders.none": "",
+    "shopper.list.title": "",
+    "shopper.list.summary": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.list.plan": "",
+    "shopper.list.open": "",
+    "shopper.list.add": "",
+    "shopper.list.search": "",
+    "shopper.list.empty": "",
+    "shopper.list.from": "",
+    "shopper.list.notNearby": "",
+    "shopper.list.about": "",
+    "shopper.list.earns": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.list.estimateNote": "",
+    "shopper.list.walkIn": "",
+    "shopper.list.order": "",
+    "shopper.list.pickShop": "",
+    "shopper.list.choose": "",
+    "shopper.list.missing": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.list.walkInTitle": "",
+    "shopper.list.inBasket": "",
+    "shopper.list.tick": "",
+    "shopper.list.quantity": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.list.scanToEarn": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.list.scan": ""
   }
 }

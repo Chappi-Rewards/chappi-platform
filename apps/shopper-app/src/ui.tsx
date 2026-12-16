@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type StyleProp,
   type ViewStyle,
@@ -319,6 +320,113 @@ export function Notice({ children }: { children: ReactNode }) {
   );
 }
 
+// A search field with the magnifier, as on the shop and shopping list screens.
+export function SearchBox({
+  value,
+  onChange,
+  onSubmit,
+  placeholder,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  placeholder: string;
+}) {
+  return (
+    <View style={styles.search}>
+      <Icon name="search" size={20} tint={color.muted} />
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        onSubmitEditing={onSubmit}
+        placeholder={placeholder}
+        placeholderTextColor={color.muted}
+        accessibilityLabel={placeholder}
+        returnKeyType="search"
+        style={styles.searchInput}
+      />
+    </View>
+  );
+}
+
+// Add, or minus, the count and plus once something is in.
+export function Stepper({
+  quantity,
+  onChange,
+  addLabel,
+  name,
+  disabled = false,
+}: {
+  quantity: number;
+  onChange: (quantity: number) => void;
+  addLabel: string;
+  name: string;
+  disabled?: boolean;
+}) {
+  const t = useT();
+  if (quantity === 0)
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${addLabel}, ${name}`}
+        disabled={disabled}
+        onPress={() => onChange(1)}
+        style={styles.add}
+      >
+        <Text style={styles.rowNote}>{addLabel}</Text>
+      </Pressable>
+    );
+  return (
+    <View style={styles.stepper}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('shopper.basket.less', { name })}
+        disabled={disabled}
+        onPress={() => onChange(quantity - 1)}
+        style={styles.step}
+      >
+        <Text style={styles.stepText}>{'−'}</Text>
+      </Pressable>
+      <Text style={styles.count}>{quantity}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('shopper.basket.more', { name })}
+        disabled={disabled}
+        onPress={() => onChange(quantity + 1)}
+        style={styles.step}
+      >
+        <Text style={styles.stepText}>{'+'}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+// A row with a trailing control, such as a stepper or a tick box.
+export function ItemRow({
+  title,
+  detail,
+  children,
+  leading,
+  struck = false,
+}: {
+  title: string;
+  detail?: string;
+  children?: ReactNode;
+  leading?: ReactNode;
+  struck?: boolean;
+}) {
+  return (
+    <View style={styles.row}>
+      {leading}
+      <View style={styles.rowText}>
+        <Text style={[styles.rowTitle, struck && styles.struck]}>{title}</Text>
+        {detail ? <Text style={styles.rowDetail}>{detail}</Text> : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { padding: 20, gap: space[4], flexGrow: 1 },
@@ -391,6 +499,45 @@ const styles = StyleSheet.create({
     minHeight: touchTargetMin,
   },
   rowText: { flex: 1 },
+  struck: { textDecorationLine: 'line-through', color: color.muted },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    height: 50,
+    borderWidth: 1.5,
+    borderColor: color.line,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+  },
+  searchInput: {
+    flex: 1,
+    height: '100%',
+    ...fontStyle('text', 400),
+    fontSize: 15,
+    color: color.ink,
+  },
+  add: {
+    minHeight: touchTargetMin,
+    minWidth: touchTargetMin,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+  },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
+  step: {
+    width: 36,
+    height: touchTargetMin,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepText: { ...fontStyle('text', 900), fontSize: 20, color: color.blue },
+  count: {
+    ...fontStyle('text', 900),
+    fontSize: 15,
+    minWidth: 20,
+    textAlign: 'center',
+    color: color.ink,
+  },
   rowTitle: { ...fontStyle('text', 700), fontSize: 15, color: color.ink },
   rowDetail: { ...textStyle('small'), fontSize: 13, color: color.muted },
   rowNote: { ...fontStyle('text', 900), fontSize: 15, color: color.blue },

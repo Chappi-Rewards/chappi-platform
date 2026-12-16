@@ -45,6 +45,36 @@ export type ShoppingList = {
   items: ShoppingItem[];
   estimate: { totalKobo: number; points: number } | null;
 };
+// A shop's live offer of one catalogue product.
+export type ShopOffer = {
+  productId: string;
+  name: string;
+  priceKobo: number;
+  inStock: boolean;
+};
+export type ShopDetail = StoreInfo & { pointsRateBps: number };
+export type OrderLine = {
+  productId: string;
+  name: string;
+  quantity: number;
+  unitPriceKobo: number;
+  lineTotalKobo: number;
+};
+export type Order = {
+  id: string;
+  storeId: string;
+  storeName: string;
+  lines: OrderLine[];
+  totalKobo: number;
+  status: 'placed' | 'accepted' | 'ready' | 'handed_over' | 'cancelled';
+  paymentStatus: 'held' | 'released' | 'refunded';
+  acceptBy: string;
+  handoverCode: string | null;
+  cancelReason: string | null;
+  pointsEarned: number;
+  placedAt: string;
+};
+
 export type AppNotification = {
   id: string;
   title: string;
@@ -377,6 +407,69 @@ export const api = {
   markNotificationsRead: (session: Session) =>
     signed<{ unread: number }>(session, '/v1/me/notifications/read', {
       method: 'POST',
+    }),
+  store: async (session: Session, storeId: string): Promise<ShopDetail> => {
+    const store = await signed<{
+      id: string;
+      name: string;
+      area: string;
+      landmark: string;
+      pointsRateBps: number;
+    }>(session, `/v1/stores/${storeId}`);
+    return {
+      id: store.id,
+      name: store.name,
+      area: store.area,
+      landmark: store.landmark,
+      distanceM: null,
+      pointsRateBps: store.pointsRateBps,
+    };
+  },
+  storeOffers: async (
+    session: Session,
+    storeId: string,
+    words = '',
+  ): Promise<ShopOffer[]> => {
+    const query = words.trim() ? `?q=${encodeURIComponent(words.trim())}` : '';
+    const page = await signed<{
+      items: {
+        product: { id: string; name: string; size: string };
+        priceKobo: number;
+        stock: number;
+      }[];
+    }>(session, `/v1/stores/${storeId}/offers${query}`);
+    return page.items.map((o) => ({
+      productId: o.product.id,
+      name: o.product.size
+        ? `${o.product.name} ${o.product.size}`
+        : o.product.name,
+      priceKobo: o.priceKobo,
+      inStock: o.stock > 0,
+    }));
+  },
+  // A pickup order from one shop. The payment is held until the shopper collects.
+  placeOrder: (
+    session: Session,
+    storeId: string,
+    lines: { productId: string; quantity: number }[],
+  ) =>
+    signed<Order>(session, '/v1/orders', {
+      method: 'POST',
+      body: {
+        clientOrderId: idempotencyKey(),
+        storeId,
+        lines,
+        fulfilment: 'pickup',
+      },
+    }),
+  orders: async (session: Session): Promise<Order[]> =>
+    (await signed<{ items: Order[] }>(session, '/v1/me/orders')).items,
+  order: (session: Session, orderId: string) =>
+    signed<Order>(session, `/v1/orders/${orderId}`),
+  cancelOrder: (session: Session, orderId: string) =>
+    signed<Order>(session, `/v1/orders/${orderId}/cancel`, {
+      method: 'POST',
+      body: { reason: 'shopper_request' },
     }),
   claimSale: async (
     session: Session,

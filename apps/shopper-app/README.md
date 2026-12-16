@@ -28,10 +28,14 @@ carries an `Idempotency-Key`.
 - Check-in rules, notifications, points history and its detail.
 - Scan: the sale's single-use QR from the cashier (the shopper scans, DECISIONS.md, Till), or
   the phone number for the shop's SMS code.
-- Me: the person, language and sign-out.
+- Shops and a shop's page: its offers, search, and a pickup basket (`src/basket.ts`, one shop at
+  a time, the shop's points estimated at its own rate).
+- Basket, order placed, order status with the pickup code and steps, cancel, and My orders.
+- Shopping list: search to add, quantities, the estimate at today's lowest prices; walk in with
+  a tick list, or order the list for pickup from a chosen shop.
+- Me: the person, language, My orders and sign-out.
 
-Shops, the shopping list and pickup orders, offers, airtime and bills, and the rest of Me come in
-the next U06 parts (HANDOFF.md).
+Offers, airtime and bills, and the rest of Me come in U06d (HANDOFF.md).
 
 ## Builds
 
