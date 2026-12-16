@@ -257,6 +257,17 @@ do $$ declare o uuid := gen_random_uuid(); begin
     '23505', 'payments: one live checkout per order');
 end $$;
 
+select test_helpers.expect_error(
+  $$insert into bills.purchases (buyer_user_id, product_type, provider, recipient_enc, amount_kobo, paid_with, aggregator,
+           client_reference, status, points_used)
+    values (gen_random_uuid(), 'airtime', 'MTN airtime', '\x01', 50000, 'points', 'fake', gen_random_uuid(), 'failed', 500)$$,
+  '23514', 'bills: a failed purchase spent no points');
+select test_helpers.expect_error(
+  $$insert into bills.purchases (sold_by_store_id, product_type, provider, recipient_enc, amount_kobo, paid_with, aggregator,
+           client_reference, status, points_used)
+    values (gen_random_uuid(), 'airtime', 'MTN airtime', '\x01', 50000, 'store_payout', 'fake', gen_random_uuid(), 'success', 500)$$,
+  '23514', 'bills: only a points purchase uses points');
+
 -- ------------------------------------------------------------- supply
 select test_helpers.expect_error(
   $$insert into supply.restock_orders (store_id, supplier_id, status, total_kobo, routing_fee_kobo, routing_fee_transaction_id)

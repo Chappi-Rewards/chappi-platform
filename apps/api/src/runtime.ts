@@ -16,6 +16,7 @@ import {
 } from './modules/identity/index.js';
 import { inboxModule, NotificationsSaleCode, NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
 import { orders } from './modules/orders/index.js';
+import { bills, FakeBillsPartner, type BillsPartner } from './modules/bills/index.js';
 import { FakePaymentPartner, payments, PAYMENTS_ORDERS_SUBSCRIBER, type PaymentPartner } from './modules/payments/index.js';
 import { barcodeRegistry, catalogueSearch, channelAdapters } from './adapters.js';
 import { registerSubscriber, type Subscriber } from './events.js';
@@ -56,6 +57,14 @@ export function paymentPartner(env: Record<string, string | undefined>): Payment
     return new FakePaymentPartner(secret);
   }
   throw new Error(`PAYMENT_PARTNER=${choice} is not available`);
+}
+
+// The bills aggregator. BILLS_PARTNER names a live adapter once the aggregator's API
+// documentation and keys arrive; until then the fake runs outside production.
+export function billsPartner(env: Record<string, string | undefined>): BillsPartner {
+  const choice = env.BILLS_PARTNER ?? 'fake';
+  if (choice === 'fake' && env.NODE_ENV !== 'production') return new FakeBillsPartner();
+  throw new Error(`BILLS_PARTNER=${choice} is not available`);
 }
 
 // The till's sale codes go the same way as sign-in codes (SEND_CODE_ADAPTER).
@@ -167,6 +176,16 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     ledger: books,
   });
   subscribers.orders = [pay.ordersSubscriber];
+  // Airtime, data, electricity and TV, paid with points or from a store's payout.
+  const billing = bills({
+    pool,
+    partner: billsPartner(process.env),
+    cipher: lookup,
+    approve: (db, userId, approval) => users.account.approveSpending(db, userId, approval as Parameters<typeof users.account.approveSpending>[2]),
+    storeOf: async (caller) => caller.storeId ?? (await users.service.meForRead(caller)).storeIds[0] ?? null,
+    roleAt: (db, caller, storeId) => users.staff.storeRole(db, caller, storeId),
+    ledger: books,
+  });
   let delivering: NodeJS.Timeout | undefined;
   let expiring: NodeJS.Timeout | undefined;
   let refunding: NodeJS.Timeout | undefined;
@@ -198,7 +217,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };
