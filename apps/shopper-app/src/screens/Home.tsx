@@ -43,6 +43,7 @@ export function Home({
   onNotices,
   actions,
   banner,
+  after,
 }: {
   account: Account;
   checkIn: CheckInState | null;
@@ -54,6 +55,8 @@ export function Home({
   onNotices: () => void;
   actions: HomeAction[];
   banner?: React.ReactNode;
+  // Cards under the shortcuts: the shopping list now, offers later.
+  after?: React.ReactNode;
 }) {
   const t = useT();
   const streak = streakFor(checkIn);
@@ -171,6 +174,7 @@ export function Home({
           ))}
         </View>
       ) : null}
+      {after}
     </ScrollView>
   );
 }

@@ -22,8 +22,9 @@
   version at chappi.store/app/ (08030000002, code 246810).
 - U06a: shopper app rebuilt on the pilot design (owner's decision, DECISIONS.md): sign-in,
   code, language, home, check-in, notifications, points, scan, give number, Me.
-- Next: U06b shops and shop page; U06c list, basket, pickup orders; U06d offers, bills, Me
-  pages. Then republish the test version. The Android file needs EXPO_TOKEN.
+- U06b: shops, shop page, basket, pickup orders (status, code, cancel, My orders), and the
+  shopping list (walk in, or order it from a chosen shop).
+- Next: U06d offers, bills, Me pages; then republish the test version. EXPO_TOKEN pending.
 
 ## Next task
 - Held at the T10 gate. Next after sign-off: T11, per the combined order.

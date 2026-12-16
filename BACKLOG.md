@@ -87,3 +87,6 @@ Shopper app: ask for location in the Stores tab and pass lat and lng, so nearby 
 App downloads: an EXPO_TOKEN for the Chappi Expo organisation in Actions secrets, then a workflow that builds the Android file.
 Notifications: give each inbox message its template key, so the app can show it in the shopper's language (titles are English from the API today).
 Contract mock: record check-ins and claimed sales in the shopper's points history, so the test version's History matches its balance.
+Pickup orders: paying for the order in the app (design SOrderPay, bank transfer to a one-time account) needs a payment route for orders in Payments; today the order is placed and paid at the shop.
+Shops tab: the map of nearby shops (design SShops) needs the phone's location and a map component.
+Shopping list: points per item and prices at a chosen shop (design SList, Change) need a shop-priced list route; the list shows today's lowest prices across shops.

@@ -25,13 +25,35 @@ import {
   type AppNotification,
   type CheckInState,
   type LedgerEntry,
+  type Order,
+  type Product,
   type Session,
+  type ShopDetail,
+  type ShopOffer,
+  type ShoppingList,
+  type StoreInfo,
 } from './api.js';
+import {
+  basketFromList,
+  emptyBasket,
+  itemCount,
+  setQuantity,
+  type Basket,
+} from './basket.js';
 import { Icon, type IconName } from './icons.js';
 import { internationalPhone } from './phone.js';
 import { session as storage } from './platform.js';
 import { checkForUpdate, fromWebsite, type UpdateOffer } from './updates.js';
-import { Notice } from './ui.js';
+import { Notice, Panel, Row } from './ui.js';
+import { List, WalkIn } from './screens/List.js';
+import {
+  Cart,
+  OrderCancelled,
+  OrderPlaced,
+  Orders,
+  OrderStatus,
+} from './screens/Orders.js';
+import { Shop, Shops } from './screens/Shops.js';
 import { CheckIn } from './screens/CheckIn.js';
 import { Home, type HomeAction } from './screens/Home.js';
 import { Me } from './screens/Me.js';
@@ -55,15 +77,30 @@ export type Place =
   | 'scan'
   | 'giveNumber'
   | 'scanDone'
+  | 'shops'
+  | 'shop'
+  | 'pickShop'
+  | 'basket'
+  | 'orderPlaced'
+  | 'order'
+  | 'orderCancelled'
+  | 'orders'
+  | 'list'
+  | 'walkIn'
   | 'me';
 
-type Tab = 'home' | 'scan' | 'me';
+type Tab = 'home' | 'shops' | 'scan' | 'me';
 const TABS: {
   place: Tab;
   icon: IconName;
-  key: 'shopper.tab.home' | 'shopper.tab.scan' | 'shopper.tab.me';
+  key:
+    | 'shopper.tab.home'
+    | 'shopper.tab.shops'
+    | 'shopper.tab.scan'
+    | 'shopper.tab.me';
 }[] = [
   { place: 'home', icon: 'home', key: 'shopper.tab.home' },
+  { place: 'shops', icon: 'pin', key: 'shopper.tab.shops' },
   { place: 'scan', icon: 'scan', key: 'shopper.tab.scan' },
   { place: 'me', icon: 'user', key: 'shopper.tab.me' },
 ];
@@ -78,6 +115,15 @@ const PARENT: Record<Exclude<Place, Tab | 'signIn'>, Place> = {
   pointsDetail: 'points',
   giveNumber: 'scan',
   scanDone: 'home',
+  shop: 'shops',
+  pickShop: 'list',
+  basket: 'shop',
+  orderPlaced: 'home',
+  order: 'orders',
+  orderCancelled: 'home',
+  orders: 'me',
+  list: 'home',
+  walkIn: 'list',
 };
 
 function isTab(place: Place): place is Tab {
@@ -151,6 +197,17 @@ function Shell({
     points: number;
   } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [storeList, setStoreList] = useState<StoreInfo[]>([]);
+  const [shop, setShop] = useState<ShopDetail | null>(null);
+  const [offers, setOffers] = useState<ShopOffer[]>([]);
+  const [basket, setBasket] = useState<Basket | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const [order, setOrder] = useState<Order | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [cancelling, setCancelling] = useState(false);
+  const [list, setList] = useState<ShoppingList | null>(null);
+  const [results, setResults] = useState<Product[]>([]);
+  const [listBusy, setListBusy] = useState(false);
   const [update, setUpdate] = useState<UpdateOffer | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -264,6 +321,37 @@ function Shell({
     };
   }, [token, place === 'points', explain]);
 
+  // Each screen loads what it shows when it opens. The open order is reloaded when its screen
+  // opens, not each time it changes.
+  const orderId = order?.id;
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    const load = async () => {
+      if (place === 'shops' || place === 'pickShop') {
+        setLoading(true);
+        const { stores: found } = await api.stores(token);
+        if (active) setStoreList(found);
+      } else if (place === 'list' || place === 'home') {
+        const next = await api.shoppingList(token);
+        if (active) setList(next);
+      } else if (place === 'orders') {
+        setLoading(true);
+        const next = await api.orders(token);
+        if (active) setOrders(next);
+      } else if (place === 'order' && orderId) {
+        const next = await api.order(token, orderId);
+        if (active) setOrder(next);
+      }
+    };
+    load()
+      .catch((error) => active && setProblem(explain(error)))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [token, place, orderId, explain]);
+
   // Android's back button follows the same map as the Back arrow.
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -336,6 +424,131 @@ function Shell({
     }
   };
 
+  const openShop = async (store: StoreInfo) => {
+    if (!token) return;
+    setLoading(true);
+    setOffers([]);
+    go('shop');
+    try {
+      const [detail, found] = await Promise.all([
+        api.store(token, store.id),
+        api.storeOffers(token, store.id),
+      ]);
+      setShop({ ...detail, distanceM: store.distanceM });
+      setOffers(found);
+    } catch (error) {
+      setProblem(explain(error));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const searchShop = async (words: string) => {
+    if (!token || !shop) return;
+    setLoading(true);
+    try {
+      setOffers(await api.storeOffers(token, shop.id, words));
+    } catch (error) {
+      setProblem(explain(error));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const changeBasket = (offer: ShopOffer, quantity: number) => {
+    if (!shop) return;
+    const base =
+      basket?.storeId === shop.id
+        ? basket
+        : emptyBasket(shop.id, shop.name, shop.pointsRateBps);
+    setBasket(setQuantity(base, offer, quantity));
+  };
+
+  // Ordering the list: the chosen shop's offers fill the basket with what it has in stock.
+  const orderListAt = async (store: StoreInfo) => {
+    if (!token || !list) return;
+    setLoading(true);
+    try {
+      const [detail, found] = await Promise.all([
+        api.store(token, store.id),
+        api.storeOffers(token, store.id),
+      ]);
+      const { basket: filled, missing } = basketFromList(
+        emptyBasket(detail.id, detail.name, detail.pointsRateBps),
+        list.items,
+        found,
+      );
+      setShop({ ...detail, distanceM: store.distanceM });
+      setOffers(found);
+      setBasket(filled);
+      go(itemCount(filled) ? 'basket' : 'shop');
+      if (missing) setProblem(t('shopper.list.missing', { count: missing }));
+    } catch (error) {
+      setProblem(explain(error));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const placeOrder = async () => {
+    if (!token || !basket) return;
+    setPlacing(true);
+    try {
+      const placed = await api.placeOrder(
+        token,
+        basket.storeId,
+        basket.lines.map((l) => ({
+          productId: l.productId,
+          quantity: l.quantity,
+        })),
+      );
+      setOrder(placed);
+      setBasket(null);
+      go('orderPlaced');
+    } catch (error) {
+      setProblem(explain(error));
+    } finally {
+      setPlacing(false);
+    }
+  };
+
+  const cancelOrder = async () => {
+    if (!token || !order) return;
+    setCancelling(true);
+    try {
+      setOrder(await api.cancelOrder(token, order.id));
+      go('orderCancelled');
+    } catch (error) {
+      setProblem(explain(error));
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const searchProducts = async (words: string) => {
+    if (!token) return;
+    try {
+      setResults((await api.searchProducts(token, words)).products);
+    } catch (error) {
+      setProblem(explain(error));
+    }
+  };
+
+  const changeList = async (
+    product: Pick<Product, 'id' | 'name'>,
+    quantity: number,
+  ) => {
+    if (!token) return;
+    setListBusy(true);
+    try {
+      setList(await api.updateShoppingItem(token, product.id, quantity));
+    } catch (error) {
+      setProblem(explain(error));
+    } finally {
+      setListBusy(false);
+    }
+  };
+
   const openNotices = async () => {
     go('notices');
     if (!token || unread === 0) return;
@@ -364,6 +577,9 @@ function Shell({
     setNotices([]);
     setUnread(0);
     setHistory([]);
+    setBasket(null);
+    setList(null);
+    setOrder(null);
     setSigningOut(false);
     setPlace('signIn');
   };
@@ -371,11 +587,31 @@ function Shell({
   const homeActions: HomeAction[] = [
     { icon: 'scan', label: t('shopper.tab.scan'), onPress: () => go('scan') },
     {
-      icon: 'star',
-      label: t('shopper.points.title'),
-      onPress: () => go('points'),
+      icon: 'list',
+      label: t('shopper.list.title'),
+      onPress: () => go('list'),
     },
   ];
+
+  const listCard = (
+    <Panel>
+      <Row
+        icon="list"
+        title={
+          list?.items.length
+            ? t('shopper.list.summary', { count: list.items.length })
+            : t('shopper.list.title')
+        }
+        detail={
+          list?.estimate
+            ? t('shopper.list.earns', { count: list.estimate.points })
+            : t('shopper.list.plan')
+        }
+        note={t('shopper.list.open')}
+        onPress={() => go('list')}
+      />
+    </Panel>
+  );
 
   const banner = update ? (
     <Pressable
@@ -474,11 +710,112 @@ function Shell({
         return claimed ? (
           <ScanDone {...claimed} onHome={() => go('home')} />
         ) : null;
+      case 'shops':
+      case 'pickShop':
+        return (
+          <Shops
+            stores={storeList}
+            loading={loading}
+            title={
+              place === 'pickShop'
+                ? t('shopper.list.pickShop')
+                : t('shopper.shops.title')
+            }
+            action={
+              place === 'pickShop'
+                ? t('shopper.list.choose')
+                : t('shopper.shops.open')
+            }
+            onBack={place === 'pickShop' ? back : undefined}
+            onOpen={(store) =>
+              void (place === 'pickShop' ? orderListAt(store) : openShop(store))
+            }
+          />
+        );
+      case 'shop':
+        return shop ? (
+          <Shop
+            shop={shop}
+            offers={offers}
+            loading={loading}
+            basket={basket}
+            onSearch={(words) => void searchShop(words)}
+            onQuantity={changeBasket}
+            onBasket={() => go('basket')}
+            onBack={back}
+          />
+        ) : null;
+      case 'basket':
+        return basket ? (
+          <Cart
+            basket={basket}
+            busy={placing}
+            onPlace={() => void placeOrder()}
+            onBack={back}
+          />
+        ) : null;
+      case 'orderPlaced':
+        return order ? (
+          <OrderPlaced order={order} onOpen={() => go('order')} />
+        ) : null;
+      case 'order':
+        return order ? (
+          <OrderStatus
+            order={order}
+            cancelling={cancelling}
+            onCancel={() => void cancelOrder()}
+            onBack={back}
+          />
+        ) : null;
+      case 'orderCancelled':
+        return order ? (
+          <OrderCancelled order={order} onHome={() => go('home')} />
+        ) : null;
+      case 'orders':
+        return (
+          <Orders
+            orders={orders}
+            loading={loading}
+            onOpen={(next) => {
+              setOrder(next);
+              go('order');
+            }}
+            onBack={back}
+          />
+        );
+      case 'list':
+        return (
+          <List
+            list={list}
+            results={results}
+            loading={loading && !list}
+            busy={listBusy}
+            onSearch={(words) => void searchProducts(words)}
+            onQuantity={(product, quantity) =>
+              void changeList(product, quantity)
+            }
+            onWalkIn={() => go('walkIn')}
+            onOrder={() => go('pickShop')}
+            onBack={back}
+          />
+        );
+      case 'walkIn':
+        return list ? (
+          <WalkIn list={list} onScan={() => go('scan')} onBack={back} />
+        ) : null;
       case 'me':
         return (
           <Me
             account={account}
-            links={[]}
+            links={[
+              {
+                icon: 'bag',
+                title: t('shopper.orders.title'),
+                detail: t('shopper.orders.detail'),
+                action: t('shopper.orders.open'),
+                onPress: () => go('orders'),
+              },
+            ]}
             onLanguage={() => {
               setLanguageBack('me');
               go('language');
@@ -500,6 +837,7 @@ function Shell({
             onNotices={() => void openNotices()}
             actions={homeActions}
             banner={banner}
+            after={listCard}
           />
         );
     }
