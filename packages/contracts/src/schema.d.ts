@@ -2477,6 +2477,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/payments/callbacks/{partner}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The payment partner's signed notice of a transfer into an order's one-time account
+         * @description Signed by the partner (X-Chappi-Signature for the fake partner; the live partner's own scheme). A repeated notice records once. Money that does not pay the checkout in full goes back to the payer.
+         */
+        post: operations["receivePaymentCallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4053,6 +4073,17 @@ export interface components {
         };
         OrderPointsPayment: {
             approval: components["schemas"]["Approval"];
+        };
+        TransferNotice: {
+            /** @description Our checkout ID, given when the account was opened */
+            reference: string;
+            transferId: string;
+            amountKobo: components["schemas"]["Kobo"];
+            paidAt: components["schemas"]["Timestamp"];
+        };
+        CallbackResult: {
+            /** @description False for a notice already recorded */
+            recorded: boolean;
         };
     };
     responses: {
@@ -8513,6 +8544,36 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             423: components["responses"]["Locked"];
+        };
+    };
+    receivePaymentCallback: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Chappi-Signature"?: string;
+            };
+            path: {
+                partner: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferNotice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallbackResult"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

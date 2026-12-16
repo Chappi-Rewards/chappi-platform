@@ -236,6 +236,27 @@ select test_helpers.expect_error(
            values (%L, %L, 'basket', 'pickup', 300000, '\x03', now(), now() + interval '10 minutes', 'order-key-1')$f$, (select shopper from fx), (select store from fx)),
   '23505', 'orders: one order per shopper and app order ID');
 
+select test_helpers.expect_error(
+  $$insert into payments.checkouts (purpose, payer_id, partner, amount_kobo, method)
+    values ('order', gen_random_uuid(), 'fake', 1000, 'transfer')$$,
+  '23514', 'payments: an order checkout names its order and store');
+select test_helpers.expect_error(
+  $$insert into payments.checkouts (order_id, store_id, purpose, payer_id, partner, amount_kobo, method)
+    values (gen_random_uuid(), gen_random_uuid(), 'order', gen_random_uuid(), 'fake', 1000, 'transfer')$$,
+  '23514', 'payments: a transfer checkout names the account it is paid into');
+select test_helpers.expect_error(
+  $$insert into payments.checkouts (order_id, store_id, purpose, payer_id, partner, amount_kobo, method, status, refund_kobo)
+    values (gen_random_uuid(), gen_random_uuid(), 'order', gen_random_uuid(), 'chappi_points', 1000, 'points', 'paid', 2000)$$,
+  '23514', 'payments: a refund never exceeds what was paid');
+do $$ declare o uuid := gen_random_uuid(); begin
+  insert into payments.checkouts (order_id, store_id, purpose, payer_id, partner, amount_kobo, method, status)
+    values (o, gen_random_uuid(), 'order', gen_random_uuid(), 'chappi_points', 1000, 'points', 'paid');
+  perform test_helpers.expect_error(
+    format($f$insert into payments.checkouts (order_id, store_id, purpose, payer_id, partner, amount_kobo, method, status)
+             values (%L, gen_random_uuid(), 'order', gen_random_uuid(), 'chappi_points', 1000, 'points', 'paid')$f$, o),
+    '23505', 'payments: one live checkout per order');
+end $$;
+
 -- ------------------------------------------------------------- supply
 select test_helpers.expect_error(
   $$insert into supply.restock_orders (store_id, supplier_id, status, total_kobo, routing_fee_kobo, routing_fee_transaction_id)

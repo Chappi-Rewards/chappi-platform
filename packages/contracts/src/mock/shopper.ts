@@ -233,4 +233,17 @@ export const shopperHandlers: Record<string, Handler> = {
     extra(ctx).paidOrders.add(order.id);
     return ok(order);
   },
+
+  // The partner's transfer notice: the mock trusts any signature and marks the order paid.
+  receivePaymentCallback: (ctx) => {
+    const notice = ctx.body as {
+      reference?: string;
+      amountKobo?: number;
+    } | null;
+    const order = ctx.state.orders.find((o) => o.id === notice?.reference);
+    if (!order) return error(404, 'not_found', 'No such checkout');
+    const first = !extra(ctx).paidOrders.has(order.id);
+    extra(ctx).paidOrders.add(order.id);
+    return ok({ recorded: first });
+  },
 };

@@ -39,7 +39,11 @@ export class IdempotencyInterceptor implements NestInterceptor {
     response: GatewayResponse,
     next: CallHandler,
   ): Promise<unknown> {
-    const key = request.headers['idempotency-key'];
+    const key =
+      request.headers['idempotency-key'] ??
+      (request.partnerCallback
+        ? `callback-${createHash('sha256').update(JSON.stringify(request.body ?? null)).digest('hex')}`
+        : undefined);
     if (typeof key !== 'string' || key.length < 8 || key.length > 200 || key.includes(',')) {
       throw new BadRequestException('A single Idempotency-Key of 8 to 200 characters is required');
     }

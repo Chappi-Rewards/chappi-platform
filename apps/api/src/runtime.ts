@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
@@ -16,6 +16,7 @@ import {
 } from './modules/identity/index.js';
 import { inboxModule, NotificationsSaleCode, NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
 import { orders } from './modules/orders/index.js';
+import { FakePaymentPartner, payments, PAYMENTS_ORDERS_SUBSCRIBER, type PaymentPartner } from './modules/payments/index.js';
 import { barcodeRegistry, catalogueSearch, channelAdapters } from './adapters.js';
 import { registerSubscriber, type Subscriber } from './events.js';
 import {
@@ -43,6 +44,18 @@ export function sendCodeAdapter(
   if (choice === 'notifications' && notifications) return new NotificationsSendCode(notifications);
   if (choice === 'fake' && env.NODE_ENV !== 'production') return new FakeSendCode();
   throw new Error(`SEND_CODE_ADAPTER=${choice} is not available`);
+}
+
+// The bank for shop accounts and one-time order accounts (Payrep, DECISIONS.md, Option 2).
+// PAYMENT_PARTNER=payrep needs Payrep's API documentation and keys first; until then the fake
+// runs outside production, signing callbacks with PAYMENT_CALLBACK_SECRET.
+export function paymentPartner(env: Record<string, string | undefined>): PaymentPartner {
+  const choice = env.PAYMENT_PARTNER ?? 'fake';
+  if (choice === 'fake' && env.NODE_ENV !== 'production') {
+    const secret = env.PAYMENT_CALLBACK_SECRET ? Buffer.from(env.PAYMENT_CALLBACK_SECRET, 'base64') : randomBytes(32);
+    return new FakePaymentPartner(secret);
+  }
+  throw new Error(`PAYMENT_PARTNER=${choice} is not available`);
 }
 
 // The till's sale codes go the same way as sign-in codes (SEND_CODE_ADAPTER).
@@ -76,7 +89,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   const redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 1, enableOfflineQueue: false });
   redis.on('error', (error) => log('error', 'Redis connection error', { error: String(error) }));
   // The catalogue's search subscriber queues products for the index on every product event.
-  const subscribers: Record<string, Subscriber[]> = { catalogue: [searchSubscriber], verification: [], risk: [] };
+  const subscribers: Record<string, Subscriber[]> = { catalogue: [searchSubscriber], verification: [], risk: [], orders: [] };
   const relay = new RelayLifecycle(pool, subscribers);
   const search = catalogueSearch(process.env, pool);
   const indexer = new SearchIndexer(pool, search);
@@ -145,8 +158,18 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     codeKey: createHmac('sha256', qrKey).update('orders.handover').digest(),
   });
   const inbox = inboxModule(pool);
+  // Order payments: held by Chappi until handover, settled to the store, or refunded.
+  const pay = payments({
+    pool,
+    partner: paymentPartner(process.env),
+    orders: lists.pickup,
+    approve: (db, userId, approval) => users.account.approveSpending(db, userId, approval as Parameters<typeof users.account.approveSpending>[2]),
+    ledger: books,
+  });
+  subscribers.orders = [pay.ordersSubscriber];
   let delivering: NodeJS.Timeout | undefined;
   let expiring: NodeJS.Timeout | undefined;
+  let refunding: NodeJS.Timeout | undefined;
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
   try {
     await pool.query('SELECT 1');
@@ -161,6 +184,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     await registerSubscriber(pool, 'verification', FRAUD_SUBSCRIBER);
     await registerSubscriber(pool, 'verification', LEDGER_SALES_SUBSCRIBER);
     await registerSubscriber(pool, 'risk', LEDGER_RISK_SUBSCRIBER);
+    await registerSubscriber(pool, 'orders', PAYMENTS_ORDERS_SUBSCRIBER);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -174,7 +198,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };
@@ -214,10 +238,16 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
       })();
     }, 15_000);
     expiring.unref();
+    // Sends queued order refunds through the payment partner.
+    refunding = setInterval(() => {
+      pay.orders.sendRefunds().catch((error: unknown) => log('error', 'Refunds failed', { error: String(error) }));
+    }, 30_000);
+    refunding.unref();
     const close = async () => {
       clearInterval(indexing);
       clearInterval(delivering);
       clearInterval(expiring);
+      clearInterval(refunding);
       await relay.stop();
       await app?.close();
       await Promise.all([pool.end(), redis.quit()]);

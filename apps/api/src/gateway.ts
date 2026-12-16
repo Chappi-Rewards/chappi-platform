@@ -29,6 +29,8 @@ export interface GatewayRequest {
   headers: Record<string, string | string[] | undefined>;
   body: unknown;
   caller?: Caller;
+  // Set for a PartnerCallback() route: its idempotency key comes from the body.
+  partnerCallback?: boolean;
   // Set only for a write to a PublicWrite() route by someone not signed in, such as asking
   // for a sign-in code; it scopes the Idempotency-Key to the network address.
   anonymousId?: string;
@@ -52,6 +54,9 @@ export const Public = () => SetMetadata('gateway:public', true);
 export const Roles = (...roles: string[]) => SetMetadata('gateway:roles', roles);
 // A write that someone not signed in may make: only sign-in itself.
 export const PublicWrite = () => SetMetadata('gateway:public-write', true);
+// A partner's signed callback (a bank's transfer notice). No user signs in; the module checks the
+// partner's signature, and a repeated delivery is the same request, keyed by its body.
+export const PartnerCallback = () => SetMetadata('gateway:partner-callback', true);
 
 // A stable UUID for an anonymous network address, so its writes have an idempotency scope.
 export function anonymousCallerId(ip: string): string {
@@ -111,6 +116,13 @@ export class GatewayGuard implements CanActivate {
     const roles = this.reflector.getAllAndOverride<string[]>('gateway:roles', targets) ?? [];
     if (!caller && publicWrite && roles.length === 0) {
       request.anonymousId = anonymousCallerId(request.ip);
+      return true;
+    }
+    const partnerCallback =
+      this.reflector.getAllAndOverride<boolean>('gateway:partner-callback', targets) ?? false;
+    if (partnerCallback && roles.length === 0) {
+      request.anonymousId = anonymousCallerId(`partner:${request.originalUrl}`);
+      request.partnerCallback = true;
       return true;
     }
     if (!caller && (!isPublic || roles.length > 0)) throw new UnauthorizedException();

@@ -8,15 +8,16 @@
   test version at chappi.store/app/ (08030000002, code 246810, PIN 1357). EXPO_TOKEN pending.
 - T19 pickup orders (API): place, list, get, accept, ready, handover (a verified online sale),
   cancel, and the 10-minute expiry worker; migration 0030.
+- T11a order payments: one-time transfer account (fake partner), signed callbacks, points with
+  the PIN, settlement less commission at handover, refunds on cancel; migration 0031.
 
 ## Gate
 - T10 staging flow and sign-off still open (needs Nobus, T01-2). Work continues past it on the
   owner's instruction (DECISIONS.md, T19).
 
 ## Open
-- Order payments (transfer account, points, ledger hold and release) are T11, next.
-- Two contract routes (getOrderPayment, payOrderWithPoints) have no API yet (BACKLOG.md).
+- The Payrep adapter needs Payrep's API documentation and keys (BACKLOG.md).
 - 93 contract routes had no API before T19; the build order is in DECISIONS.md and BACKLOG.md.
 
 ## Next task
-- T11 Payments, starting with order payments and the Payrep adapter, then T13 Bills.
+- T13 Bills and airtime, then support tickets, offers and campaigns, data requests.

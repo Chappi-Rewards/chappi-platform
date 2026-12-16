@@ -3077,6 +3077,31 @@
           "423": {"$ref": "#/components/responses/Locked"}
         }
       }
+    },
+    "/v1/payments/callbacks/{partner}": {
+      "post": {
+        "tags": ["Payments"],
+        "operationId": "receivePaymentCallback",
+        "summary": "The payment partner's signed notice of a transfer into an order's one-time account",
+        "description": "Signed by the partner (X-Chappi-Signature for the fake partner; the live partner's own scheme). A repeated notice records once. Money that does not pay the checkout in full goes back to the payer.",
+        "security": [],
+        "parameters": [
+          {"name": "partner", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "X-Chappi-Signature", "in": "header", "required": false, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TransferNotice"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CallbackResult"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
     }
   },
   "components": {
@@ -5597,6 +5622,21 @@
         "type": "object",
         "required": ["approval"],
         "properties": {"approval": {"$ref": "#/components/schemas/Approval"}}
+      },
+      "TransferNotice": {
+        "type": "object",
+        "required": ["reference", "transferId", "amountKobo", "paidAt"],
+        "properties": {
+          "reference": {"type": "string", "description": "Our checkout ID, given when the account was opened"},
+          "transferId": {"type": "string"},
+          "amountKobo": {"$ref": "#/components/schemas/Kobo"},
+          "paidAt": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "CallbackResult": {
+        "type": "object",
+        "required": ["recorded"],
+        "properties": {"recorded": {"type": "boolean", "description": "False for a notice already recorded"}}
       }
     }
   }

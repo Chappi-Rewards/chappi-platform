@@ -34,7 +34,9 @@ export type TransactionKind =
   | 'points_expiry'
   | 'migration'
   | 'adjustment'
-  | 'check_in';
+  | 'check_in'
+  | 'order_settlement'
+  | 'order_refund';
 
 // Positive kobo is a debit, negative a credit. Every posting sums to zero.
 export interface Entry {

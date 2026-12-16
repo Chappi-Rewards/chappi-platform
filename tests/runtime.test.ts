@@ -25,7 +25,7 @@ vi.mock('ioredis', () => ({ default: class { constructor() { return mocks.redis;
 vi.mock('@nestjs/core', () => ({ NestFactory: { create: vi.fn().mockResolvedValue(mocks.app) } }));
 vi.mock('../apps/api/src/app.js', () => ({ appModule: vi.fn(() => ({})), configureGateway: vi.fn() }));
 
-import { saleCodeAdapter, sendCodeAdapter, startApi } from '../apps/api/src/runtime.js';
+import { paymentPartner, saleCodeAdapter, sendCodeAdapter, startApi } from '../apps/api/src/runtime.js';
 
 const key = Buffer.alloc(32, 7).toString('base64');
 
@@ -82,6 +82,13 @@ describe('API startup', () => {
     process.env.DATABASE_URL = 'postgres://test';
     process.env.REDIS_URL = 'redis://test';
     await expect(startApi({ shutdown: async () => undefined })).rejects.toThrow('IDENTITY_FIELD_KEY');
+  });
+
+  it('uses the fake payment partner only outside production, and no partner without its adapter', () => {
+    expect(paymentPartner({}).name).toBe('fake');
+    expect(paymentPartner({ PAYMENT_CALLBACK_SECRET: Buffer.alloc(32, 1).toString('base64') }).name).toBe('fake');
+    expect(() => paymentPartner({ NODE_ENV: 'production' })).toThrow('PAYMENT_PARTNER=fake');
+    expect(() => paymentPartner({ PAYMENT_PARTNER: 'payrep' })).toThrow('PAYMENT_PARTNER=payrep');
   });
 
   it('uses the fake code sender only outside production', () => {

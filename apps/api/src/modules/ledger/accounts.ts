@@ -16,7 +16,9 @@ export type Purpose =
   | 'revenue'
   | 'cap_rebate'
   | 'launch_budget'
-  | 'engagement_budget';
+  | 'engagement_budget'
+  // Pickup order payments Chappi holds until handover or refund.
+  | 'orders_held';
 export type RevenueLine =
   | 'rewards_fee'
   | 'order_commission'

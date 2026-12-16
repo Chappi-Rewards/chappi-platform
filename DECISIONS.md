@@ -297,3 +297,8 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   up. Pickup orders: stock is checked at placement and comes off at handover through the
   verified sale, not reserved, so two orders can compete for the last units; the store marks a
   line unavailable at packing. A late accept is refused and the worker cancels the order.
+- T11a (16 Dec): pickup orders are paid by transfer into a one-time account at Payrep (fake
+  partner until its documentation and keys arrive) or with points. Points are approved when
+  the shopper pays but spent only at handover, so a cancel needs no points refund; if the
+  shopper has spent them meanwhile, the handover settlement fails and is retried. Partner
+  callbacks need no Idempotency-Key: the gateway keys them by their body.
