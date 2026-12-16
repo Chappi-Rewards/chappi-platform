@@ -2317,6 +2317,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/points/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What moved the shopper's points, newest first: earnings, spends, expiries and reversals, with the store when one was involved */
+        get: operations["listMyPointsHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3813,6 +3830,21 @@ export interface components {
         };
         PointsRate: {
             pointsRateBps: number;
+        };
+        PointsActivity: {
+            id: components["schemas"]["Id"];
+            /** @description Points added (positive) or taken (negative) */
+            points: number;
+            /** @description The ledger transaction kind, such as sale_rewards, redemption or points_expiry */
+            kind: string;
+            /** @description In English, for the shopper */
+            description: string;
+            storeId: components["schemas"]["Id"] | null;
+            at: components["schemas"]["Timestamp"];
+        };
+        PointsActivityPage: {
+            items: components["schemas"]["PointsActivity"][];
+            nextCursor: string | null;
         };
     };
     responses: {
@@ -8011,6 +8043,31 @@ export interface operations {
             401: components["responses"]["Unauthorised"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listMyPointsHistory: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PointsActivityPage"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }

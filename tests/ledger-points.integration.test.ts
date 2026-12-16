@@ -280,4 +280,61 @@ describe.skipIf(!enabled)('points in the ledger', () => {
       ).status,
     ).toBe(403);
   });
+
+  it("lists the shopper's points activity, newest first, with the store on the other side", async () => {
+    const shopperId = randomUUID();
+    const storeId = randomUUID();
+    await issue(
+      shopperId,
+      40,
+      { type: 'merchant', id: storeId },
+      new Date('2026-11-01T09:00:00Z'),
+    );
+    await issue(
+      shopperId,
+      15,
+      { type: 'brand', id: randomUUID() },
+      new Date('2026-11-02T09:00:00Z'),
+    );
+    await spend(shopperId, 25, storeId);
+    const token = users.authenticator['tokens'].issue(shopperId, [
+      'shopper',
+    ]).token;
+    const read = async (query = '') =>
+      (await (
+        await fetch(`${base}/v1/me/points/history${query}`, {
+          headers: { authorization: `Bearer ${token}` },
+        })
+      ).json()) as {
+        items: {
+          points: number;
+          kind: string;
+          description: string;
+          storeId: string | null;
+        }[];
+        nextCursor: string | null;
+      };
+    const all = await read();
+    expect(all.items.map((i) => [i.kind, i.points])).toEqual([
+      ['redemption', -25],
+      ['campaign_reward', 15],
+      ['sale_rewards', 40],
+    ]);
+    expect(all.items[0]).toMatchObject({
+      description: 'Points spent at a shop',
+      storeId,
+    });
+    expect(all.items[2]).toMatchObject({
+      description: 'Points earned on a purchase',
+      storeId,
+    });
+    expect(all.items[1].storeId).toBeNull();
+    const first = await read('?limit=2');
+    expect(first.items).toHaveLength(2);
+    expect(
+      (await read(`?limit=2&cursor=${first.nextCursor}`)).items.map(
+        (i) => i.kind,
+      ),
+    ).toEqual(['sale_rewards']);
+  });
 });

@@ -505,4 +505,40 @@ export const salesHandlers: Record<string, Handler> = {
     const { points } = ctx.state.shopper;
     return ok({ points, valueKobo: points * POINT_VALUE_KOBO });
   },
+
+  // The mock's activity is its verified sales: points earned and points spent on each.
+  listMyPointsHistory: (ctx) => {
+    if (ctx.user !== 'shopper')
+      return error(403, 'forbidden', 'Points belong to shoppers');
+    const items = ctx.state.sales
+      .filter((sale) => sale.status === 'verified')
+      .flatMap((sale) => [
+        ...(sale.pointsEarned + sale.brandPointsEarned > 0
+          ? [
+              {
+                id: `${sale.id}-earned`,
+                points: sale.pointsEarned + sale.brandPointsEarned,
+                kind: 'sale_rewards',
+                description: 'Points earned on a purchase',
+                storeId: sale.storeId,
+                at: sale.recordedAt,
+              },
+            ]
+          : []),
+        ...(sale.pointsRedeemed > 0
+          ? [
+              {
+                id: `${sale.id}-spent`,
+                points: -sale.pointsRedeemed,
+                kind: 'redemption',
+                description: 'Points spent at a shop',
+                storeId: sale.storeId,
+                at: sale.recordedAt,
+              },
+            ]
+          : []),
+      ])
+      .reverse();
+    return ok({ items, nextCursor: null });
+  },
 };
