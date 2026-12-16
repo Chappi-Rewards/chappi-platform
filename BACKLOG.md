@@ -93,3 +93,4 @@ Shopper app: a native location permission (expo-location) so phones order shops 
 Shopper app: show the scanned sale's shop and amount before the shopper chooses to earn or pay with points (needs a sale preview route).
 Payments: the Payrep adapter (one-time order accounts, transfer callbacks and their signature scheme, refunds) once Payrep's API documentation and keys arrive; the fake runs until then.
 Verification: paying a sale with points at the till (claimSale with payWithPoints) still answers points_payment_unavailable; it needs the redemption flow (docs/spec/flows/redemption.md).
+Bills: the live aggregator adapter, the float alert threshold in params.ts, and the merchant's commission for bills sold at the till once the aggregator's rates are known.
