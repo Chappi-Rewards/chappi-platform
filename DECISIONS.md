@@ -286,3 +286,9 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   version bar, help, privacy and terms pages, redemption). The middle tab is Scan, not My QR,
   because the shopper scans the sale QR at the till. The app is rebuilt in parts (U06a to U06d)
   on the shared mobile kit, with its words in the language packs.
+- U06e (16 Dec): the owner asked for every shopper design screen to be built now, with gaps
+  fixed later. Added to the contract and mock only: GET /v1/orders/{orderId}/payment and
+  POST /v1/orders/{orderId}/pay-with-points (Payments). Provisional params, to be confirmed:
+  PRIVACY_POLICY_VERSION, TERMS_URL, PRIVACY_POLICY_URL, SUPPORT_PHONE (empty). At the till the
+  shopper chooses to earn or pay with points after scanning, since no route previews a sale.
+  The shop-scans-shopper QR screen (SQR) stays out, per the Till decision.

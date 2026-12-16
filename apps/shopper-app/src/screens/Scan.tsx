@@ -1,8 +1,9 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import {
   Button,
+  Field,
   color,
   fontStyle,
   space,
@@ -10,7 +11,16 @@ import {
 } from '../../../../packages/mobile-core/src/index.js';
 import { formatNaira } from '../../../../packages/i18n/src/index.mjs';
 import { displayPhone } from '../phone.js';
-import { Body, Display, Done, IconButton, Panel, Screen } from '../ui.js';
+import { POINT_VALUE_KOBO } from '../../../../packages/config/params.js';
+import {
+  Body,
+  Display,
+  Done,
+  IconButton,
+  Notice,
+  Panel,
+  Screen,
+} from '../ui.js';
 
 // The shopper scans the single-use QR the cashier shows for a sale (DECISIONS.md, Till).
 export function Scan({
@@ -200,3 +210,129 @@ const styles = StyleSheet.create({
     paddingVertical: space[6],
   },
 });
+
+// After the scan: earn points on the sale, or pay it from points with the PIN (designs SApprove,
+// SPayConfirm). The sale's amount shows once it is claimed.
+export function SaleChoice({
+  points,
+  pinSet,
+  busy,
+  problem,
+  onEarn,
+  onPay,
+  onSetPin,
+  onCancel,
+}: {
+  points: number;
+  pinSet: boolean;
+  busy: boolean;
+  problem: string | null;
+  onEarn: () => void;
+  onPay: (pin: string) => void;
+  onSetPin: () => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  const [pin, setPin] = useState('');
+  return (
+    <Screen
+      title={t('shopper.pay.title')}
+      onBack={onCancel}
+      footer={
+        <>
+          <Button
+            label={t('shopper.pay.earn')}
+            onPress={onEarn}
+            status={busy ? 'loading' : 'ready'}
+            fullWidth
+          />
+          <Button
+            label={t('shopper.pay.decline')}
+            onPress={onCancel}
+            kind="quiet"
+            fullWidth
+          />
+        </>
+      }
+    >
+      <Panel>
+        <Body small muted center>
+          {t('shopper.pay.found')}
+        </Body>
+        <Display size={30}>{t('points.count', { count: points })}</Display>
+        <Body small muted center>
+          {t('shopper.pay.available')}
+        </Body>
+      </Panel>
+      <Body small muted>
+        {t('shopper.pay.onlyAtShop')}
+      </Body>
+      <Panel tint>
+        <Body strong>{t('shopper.pay.withPoints')}</Body>
+        <Body small muted>
+          {t('shopper.pay.withPointsBody')}
+        </Body>
+        {pinSet ? (
+          <>
+            <Field
+              label={t('shopper.pin.enter')}
+              value={pin}
+              onChange={setPin}
+              keyboard="number-pad"
+              secure
+            />
+            <Button
+              label={t('shopper.pay.approve')}
+              onPress={() => onPay(pin)}
+              kind="secondary"
+              status={
+                busy ? 'loading' : /^\d{4}$/.test(pin) ? 'ready' : 'empty'
+              }
+              fullWidth
+            />
+          </>
+        ) : (
+          <Button
+            label={t('shopper.pin.setFirst')}
+            onPress={onSetPin}
+            kind="secondary"
+            fullWidth
+          />
+        )}
+      </Panel>
+      {problem ? <Notice>{problem}</Notice> : null}
+    </Screen>
+  );
+}
+
+export function PaidWithPoints({
+  storeName,
+  pointsRedeemed,
+  amountDueKobo,
+  balance,
+  onHome,
+}: {
+  storeName: string;
+  pointsRedeemed: number;
+  amountDueKobo: number;
+  balance: number;
+  onHome: () => void;
+}) {
+  const t = useT();
+  return (
+    <Screen
+      footer={
+        <Button label={t('shopper.backHome')} onPress={onHome} fullWidth />
+      }
+    >
+      <Done
+        title={t('shopper.pay.doneTitle')}
+        body={`${t('shopper.pay.doneBody', {
+          amount: formatNaira(pointsRedeemed * POINT_VALUE_KOBO),
+          shop: storeName,
+          count: balance,
+        })}${amountDueKobo > 0 ? ` ${t('shopper.pay.due', { amount: formatNaira(amountDueKobo) })}` : ''}`}
+      />
+    </Screen>
+  );
+}

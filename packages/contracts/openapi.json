@@ -3034,6 +3034,49 @@
           "403": {"$ref": "#/components/responses/Forbidden"}
         }
       }
+    },
+    "/v1/orders/{orderId}/payment": {
+      "get": {
+        "tags": ["Payments"],
+        "operationId": "getOrderPayment",
+        "summary": "How the shopper pays for a pickup order by bank transfer: a one-time account for this order's total",
+        "description": "The account is a one-time account at the shop accounts bank (Payrep), valid until the order's acceptance deadline. The money is held until handover and refunded if the order is cancelled.",
+        "parameters": [{"name": "orderId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderPayment"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"}
+        }
+      }
+    },
+    "/v1/orders/{orderId}/pay-with-points": {
+      "post": {
+        "tags": ["Payments"],
+        "operationId": "payOrderWithPoints",
+        "summary": "Pay a pickup order from the shopper's points, approved with the transaction PIN or fingerprint",
+        "description": "The points are held until handover and returned if the order is cancelled.",
+        "parameters": [
+          {"name": "orderId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderPointsPayment"}}}
+        },
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}},
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"},
+          "423": {"$ref": "#/components/responses/Locked"}
+        }
+      }
     }
   },
   "components": {
@@ -5536,7 +5579,25 @@
           "unread": {"type": "integer", "minimum": 0}
         }
       },
-      "InboxUnread": {"type": "object", "required": ["unread"], "properties": {"unread": {"type": "integer", "minimum": 0}}}
+      "InboxUnread": {"type": "object", "required": ["unread"], "properties": {"unread": {"type": "integer", "minimum": 0}}},
+      "OrderPayment": {
+        "type": "object",
+        "required": ["orderId", "amountKobo", "bankName", "accountNumber", "accountName", "expiresAt", "paid"],
+        "properties": {
+          "orderId": {"$ref": "#/components/schemas/Id"},
+          "amountKobo": {"$ref": "#/components/schemas/Kobo"},
+          "bankName": {"type": "string"},
+          "accountNumber": {"type": "string", "pattern": "^[0-9]{10}$"},
+          "accountName": {"type": "string"},
+          "expiresAt": {"$ref": "#/components/schemas/Timestamp"},
+          "paid": {"type": "boolean", "description": "True once the transfer has arrived"}
+        }
+      },
+      "OrderPointsPayment": {
+        "type": "object",
+        "required": ["approval"],
+        "properties": {"approval": {"$ref": "#/components/schemas/Approval"}}
+      }
     }
   }
 }

@@ -36,6 +36,8 @@ import {
   type ShopDetail,
   type ShopOffer,
   type ShoppingList,
+  type OrderPayment,
+  type SaleClaimed,
   type StoreInfo,
 } from './api.js';
 import {
@@ -50,9 +52,11 @@ import { internationalPhone } from './phone.js';
 import { session as storage } from './platform.js';
 import { checkForUpdate, fromWebsite, type UpdateOffer } from './updates.js';
 import { Notice, Panel, Row } from './ui.js';
-import { List, WalkIn } from './screens/List.js';
+import { List, WalkIn, type ListShop } from './screens/List.js';
 import {
   Cart,
+  OrderPay,
+  type PayWith,
   OrderCancelled,
   OrderPlaced,
   Orders,
@@ -67,7 +71,9 @@ import {
   HelpAnswer,
   HelpChat,
   Pin,
-  YourData,
+  Privacy,
+  Terms,
+  type ConsentPurpose,
   type Question,
 } from './screens/Account.js';
 import { CheckIn } from './screens/CheckIn.js';
@@ -75,7 +81,20 @@ import { Home, type HomeAction } from './screens/Home.js';
 import { Me } from './screens/Me.js';
 import { Notices } from './screens/Notices.js';
 import { Points, PointsDetail } from './screens/Points.js';
-import { GiveNumber, Scan, ScanDone } from './screens/Scan.js';
+import {
+  GiveNumber,
+  PaidWithPoints,
+  SaleChoice,
+  Scan,
+  ScanDone,
+} from './screens/Scan.js';
+import { distanceText } from './screens/Shops.js';
+import {
+  PRIVACY_POLICY_URL,
+  PRIVACY_POLICY_VERSION,
+  SUPPORT_PHONE,
+  TERMS_URL,
+} from '../../../packages/config/params.js';
 import { EnterCode, Language, SignIn } from './screens/SignIn.js';
 
 const SESSION_KEY = 'chappi_session_token';
@@ -113,6 +132,10 @@ export type Place =
   | 'helpChat'
   | 'yourData'
   | 'dataDone'
+  | 'saleChoice'
+  | 'paidDone'
+  | 'orderPay'
+  | 'terms'
   | 'me';
 
 type Tab = 'home' | 'shops' | 'scan' | 'offers' | 'me';
@@ -161,6 +184,10 @@ const PARENT: Record<Exclude<Place, Tab | 'signIn'>, Place> = {
   helpChat: 'help',
   yourData: 'me',
   dataDone: 'me',
+  saleChoice: 'scan',
+  paidDone: 'home',
+  orderPay: 'order',
+  terms: 'me',
 };
 
 function isTab(place: Place): place is Tab {
@@ -260,6 +287,17 @@ function Shell({
   const [chatBusy, setChatBusy] = useState(false);
   const [dataKind, setDataKind] = useState<'access' | 'deletion'>('access');
   const [dataBusy, setDataBusy] = useState(false);
+  const [scanned, setScanned] = useState<string | null>(null);
+  const [paid, setPaid] = useState<SaleClaimed | null>(null);
+  const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
+  const [pickFor, setPickFor] = useState<'order' | 'price'>('order');
+  const [listShop, setListShop] = useState<(ListShop & { id: string }) | null>(
+    null,
+  );
+  const [orderPaidWithPoints, setOrderPaidWithPoints] = useState(false);
+  const [placeProblem, setPlaceProblem] = useState<string | null>(null);
+  const [payment, setPayment] = useState<OrderPayment | null>(null);
+  const [consents, setConsents] = useState<Record<string, boolean>>({});
   const [update, setUpdate] = useState<UpdateOffer | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -382,8 +420,14 @@ function Shell({
     const load = async () => {
       if (place === 'shops' || place === 'pickShop') {
         setLoading(true);
-        const { stores: found } = await api.stores(token);
+        const { stores: found } = await api.stores(token, me ?? undefined);
         if (active) setStoreList(found);
+      } else if (place === 'yourData') {
+        const found = await api.consents(token);
+        if (active) setConsents(found);
+      } else if (place === 'basket' || place === 'saleChoice') {
+        const state = await api.pinState(token);
+        if (active) setPinSet(state.pinSet);
       } else if (place === 'list' || place === 'home') {
         const [next, found] = await Promise.all([
           api.shoppingList(token),
@@ -561,9 +605,10 @@ function Shell({
     }
   };
 
-  const placeOrder = async () => {
+  const placeOrder = async (payWith: PayWith, pin: string) => {
     if (!token || !basket) return;
     setPlacing(true);
+    setPlaceProblem(null);
     try {
       const placed = await api.placeOrder(
         token,
@@ -575,8 +620,15 @@ function Shell({
       );
       setOrder(placed);
       setBasket(null);
+      setOrderPaidWithPoints(false);
       go('orderPlaced');
+      if (payWith === 'points') {
+        await api.payOrderWithPoints(token, placed.id, pin);
+        setOrderPaidWithPoints(true);
+        setAccount(await api.account(token));
+      }
     } catch (error) {
+      setPlaceProblem(explain(error));
       setProblem(explain(error));
     } finally {
       setPlacing(false);
@@ -677,6 +729,112 @@ function Shell({
     } finally {
       setChatBusy(false);
     }
+  };
+
+  // The phone's location orders the shops and puts the shopper on the map, where the browser
+  // or phone shares it.
+  useEffect(() => {
+    if (place !== 'shops' || me) return;
+    const geo = (
+      globalThis as {
+        navigator?: {
+          geolocation?: {
+            getCurrentPosition: (
+              ok: (p: {
+                coords: { latitude: number; longitude: number };
+              }) => void,
+              no: () => void,
+            ) => void;
+          };
+        };
+      }
+    ).navigator?.geolocation;
+    geo?.getCurrentPosition(
+      (p) => setMe({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => undefined,
+    );
+  }, [place, me]);
+
+  const payAtTill = async (pin: string) => {
+    if (!token || !scanned) return;
+    setScanBusy(true);
+    setScanProblem(null);
+    try {
+      setPaid(await api.claimSale(token, scanned, pin));
+      setAccount(await api.account(token));
+      go('paidDone');
+    } catch (error) {
+      setScanProblem(explain(error));
+    } finally {
+      setScanBusy(false);
+    }
+  };
+
+  const priceListAt = async (store: StoreInfo) => {
+    if (!token) return;
+    setLoading(true);
+    try {
+      const [detail, found] = await Promise.all([
+        api.store(token, store.id),
+        api.storeOffers(token, store.id),
+      ]);
+      setListShop({
+        id: detail.id,
+        name: detail.name,
+        distance: distanceText(store.distanceM, t),
+        offers: found,
+        pointsRateBps: detail.pointsRateBps,
+      });
+      go('list');
+    } catch (error) {
+      setProblem(explain(error));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openPayment = async () => {
+    if (!token || !order) return;
+    setPayment(null);
+    go('orderPay');
+    try {
+      setPayment(await api.orderPayment(token, order.id));
+    } catch (error) {
+      setProblem(explain(error));
+    }
+  };
+
+  const directions = async () => {
+    if (!token || !order) return;
+    try {
+      const store = await api.store(token, order.storeId);
+      if (store.location)
+        await Linking.openURL(
+          `https://www.google.com/maps/dir/?api=1&destination=${store.location.lat},${store.location.lng}`,
+        );
+    } catch (error) {
+      setProblem(explain(error));
+    }
+  };
+
+  const setConsent = async (purpose: ConsentPurpose, granted: boolean) => {
+    if (!token) return;
+    setConsents((was) => ({ ...was, [purpose]: granted }));
+    try {
+      await api.setConsent(token, purpose, granted, PRIVACY_POLICY_VERSION);
+    } catch (error) {
+      setConsents((was) => ({ ...was, [purpose]: !granted }));
+      setProblem(explain(error));
+    }
+  };
+
+  // With no support number yet, both buttons open the in-app chat.
+  const contact = (how: 'whatsapp' | 'call') => {
+    if (!SUPPORT_PHONE) return go('helpChat');
+    const digits = SUPPORT_PHONE.replace(/[^\d]/g, '');
+    void Linking.openURL(
+      how === 'whatsapp' ? `https://wa.me/${digits}` : `tel:+${digits}`,
+    );
   };
 
   const requestData = async (kind: 'access' | 'deletion') => {
@@ -840,6 +998,7 @@ function Shell({
           <PointsDetail
             entry={entry}
             storeName={entry.storeId ? stores[entry.storeId] : undefined}
+            onWrong={() => go('helpChat')}
             onBack={back}
           />
         ) : null;
@@ -848,7 +1007,11 @@ function Shell({
           <Scan
             busy={scanBusy}
             problem={scanProblem}
-            onScanned={(payload) => void claim(payload)}
+            onScanned={(payload) => {
+              setScanned(payload);
+              setScanProblem(null);
+              go('saleChoice');
+            }}
             onRetry={() => setScanProblem(null)}
             onClose={() => go('home')}
             onPhone={() => go('giveNumber')}
@@ -856,6 +1019,48 @@ function Shell({
         );
       case 'giveNumber':
         return <GiveNumber phone={account.phone} onDone={back} />;
+      case 'saleChoice':
+        return (
+          <SaleChoice
+            points={account.points}
+            pinSet={pinSet}
+            busy={scanBusy}
+            problem={scanProblem}
+            onEarn={() => scanned && void claim(scanned)}
+            onPay={(pin) => void payAtTill(pin)}
+            onSetPin={() => go('pin')}
+            onCancel={() => go('home')}
+          />
+        );
+      case 'paidDone':
+        return paid ? (
+          <PaidWithPoints
+            storeName={paid.storeName}
+            pointsRedeemed={paid.pointsRedeemed}
+            amountDueKobo={paid.amountDueKobo}
+            balance={account.points}
+            onHome={() => go('home')}
+          />
+        ) : null;
+      case 'orderPay':
+        return (
+          <OrderPay
+            payment={payment}
+            onPaid={() => go('order')}
+            onBack={back}
+          />
+        );
+      case 'terms':
+        return (
+          <Terms
+            onOpen={(which) =>
+              void Linking.openURL(
+                which === 'terms' ? TERMS_URL : PRIVACY_POLICY_URL,
+              )
+            }
+            onBack={back}
+          />
+        );
       case 'scanDone':
         return claimed ? (
           <ScanDone {...claimed} onHome={() => go('home')} />
@@ -866,10 +1071,13 @@ function Shell({
           <Shops
             stores={storeList}
             loading={loading}
+            me={me}
             title={
-              place === 'pickShop'
-                ? t('shopper.list.pickShop')
-                : t('shopper.shops.title')
+              place === 'pickShop' && pickFor === 'price'
+                ? t('shopper.list.priceAt')
+                : place === 'pickShop'
+                  ? t('shopper.list.pickShop')
+                  : t('shopper.shops.title')
             }
             action={
               place === 'pickShop'
@@ -878,7 +1086,11 @@ function Shell({
             }
             onBack={place === 'pickShop' ? back : undefined}
             onOpen={(store) =>
-              void (place === 'pickShop' ? orderListAt(store) : openShop(store))
+              void (place !== 'pickShop'
+                ? openShop(store)
+                : pickFor === 'price'
+                  ? priceListAt(store)
+                  : orderListAt(store))
             }
           />
         );
@@ -900,13 +1112,22 @@ function Shell({
           <Cart
             basket={basket}
             busy={placing}
-            onPlace={() => void placeOrder()}
+            points={account.points}
+            pinSet={pinSet}
+            problem={placeProblem}
+            onPlace={(payWith, pin) => void placeOrder(payWith, pin)}
+            onSetPin={() => go('pin')}
             onBack={back}
           />
         ) : null;
       case 'orderPlaced':
         return order ? (
-          <OrderPlaced order={order} onOpen={() => go('order')} />
+          <OrderPlaced
+            order={order}
+            paidWithPoints={orderPaidWithPoints}
+            onPay={() => void openPayment()}
+            onOpen={() => go('order')}
+          />
         ) : null;
       case 'order':
         return order ? (
@@ -914,6 +1135,7 @@ function Shell({
             order={order}
             cancelling={cancelling}
             onCancel={() => void cancelOrder()}
+            onDirections={() => void directions()}
             onBack={back}
           />
         ) : null;
@@ -937,6 +1159,11 @@ function Shell({
         return (
           <List
             list={list}
+            shop={listShop}
+            onChangeShop={() => {
+              setPickFor('price');
+              go('pickShop');
+            }}
             results={results}
             loading={loading && !list}
             busy={listBusy}
@@ -945,13 +1172,30 @@ function Shell({
               void changeList(product, quantity)
             }
             onWalkIn={() => go('walkIn')}
-            onOrder={() => go('pickShop')}
+            onOrder={() => {
+              if (listShop)
+                return void orderListAt({
+                  id: listShop.id,
+                  name: listShop.name,
+                  area: '',
+                  landmark: '',
+                  distanceM: null,
+                  location: null,
+                });
+              setPickFor('order');
+              go('pickShop');
+            }}
             onBack={back}
           />
         );
       case 'walkIn':
         return list ? (
-          <WalkIn list={list} onScan={() => go('scan')} onBack={back} />
+          <WalkIn
+            list={list}
+            shopName={listShop?.name ?? null}
+            onScan={() => go('scan')}
+            onBack={back}
+          />
         ) : null;
       case 'offers':
         return (
@@ -1009,6 +1253,8 @@ function Shell({
         return (
           <Help
             onChat={() => go('helpChat')}
+            onWhatsApp={() => contact('whatsapp')}
+            onCall={() => contact('call')}
             onAnswer={(q) => {
               setQuestion(q);
               go('helpAnswer');
@@ -1035,7 +1281,9 @@ function Shell({
         );
       case 'yourData':
         return (
-          <YourData
+          <Privacy
+            consents={consents}
+            onConsent={(purpose, granted) => void setConsent(purpose, granted)}
             points={account.points}
             busy={dataBusy}
             onDownload={() => void requestData('access')}
@@ -1070,6 +1318,13 @@ function Shell({
                 detail: t('shopper.data.rowDetail'),
                 action: t('shopper.orders.open'),
                 onPress: () => go('yourData'),
+              },
+              {
+                icon: 'doc',
+                title: t('shopper.terms.title'),
+                detail: t('shopper.terms.rowDetail'),
+                action: t('shopper.orders.open'),
+                onPress: () => go('terms'),
               },
               {
                 icon: 'chat',

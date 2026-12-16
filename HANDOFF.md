@@ -23,8 +23,8 @@
   code, language, home, check-in, notifications, points, scan, give number, Me.
 - U06b: shops, shop page, basket, pickup orders (status, code, cancel, My orders), and the
   shopping list (walk in, or order it from a chosen shop).
-- U06d: offers, airtime and bills with points and PIN, PIN, your data, help and chat.
-  The rest of the design waits on routes or counsel (BACKLOG.md). EXPO_TOKEN pending.
+- U06d: offers, bills with points and PIN, PIN, help and chat. U06e: every remaining design
+  screen; two order payment routes are contract and mock only (BACKLOG.md). EXPO_TOKEN pending.
 
 ## Next task
 - Held at the T10 gate. Next after sign-off: T11, per the combined order.

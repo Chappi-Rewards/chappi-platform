@@ -1,4 +1,4 @@
-import { useT } from '../../../../packages/mobile-core/src/index.js';
+import { Button, useT } from '../../../../packages/mobile-core/src/index.js';
 import {
   formatCount,
   formatDate,
@@ -105,10 +105,12 @@ export function Points({
 export function PointsDetail({
   entry,
   storeName,
+  onWrong,
   onBack,
 }: {
   entry: LedgerEntry;
   storeName: string | undefined;
+  onWrong: () => void;
   onBack: () => void;
 }) {
   const t = useT();
@@ -121,6 +123,14 @@ export function PointsDetail({
           : t('shopper.points.usedTitle', { count: -entry.points })
       }
       onBack={onBack}
+      footer={
+        <Button
+          label={t('shopper.points.wrong')}
+          onPress={onWrong}
+          kind="quiet"
+          fullWidth
+        />
+      }
     >
       <Panel>
         <Line

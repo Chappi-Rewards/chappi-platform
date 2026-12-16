@@ -8,6 +8,8 @@ import {
 } from '../../../../packages/mobile-core/src/index.js';
 import { formatNaira } from '../../../../packages/i18n/src/index.mjs';
 import type { Product, ShoppingList } from '../api.js';
+import { atShop, type ListShop } from '../listShop.js';
+export type { ListShop };
 import { Icon } from '../icons.js';
 import {
   Body,
@@ -19,9 +21,12 @@ import {
   SearchBox,
   Stepper,
 } from '../ui.js';
+import { TextLink } from '../ui.js';
 
 export function List({
   list,
+  shop,
+  onChangeShop,
   results,
   loading,
   busy,
@@ -32,6 +37,8 @@ export function List({
   onBack,
 }: {
   list: ShoppingList | null;
+  shop: ListShop | null;
+  onChangeShop: () => void;
   results: Product[];
   loading: boolean;
   busy: boolean;
@@ -45,6 +52,14 @@ export function List({
   const [words, setWords] = useState('');
   const items = list?.items ?? [];
   const has = (id: string) => items.find((i) => i.id === id)?.quantity ?? 0;
+  const priced = shop ? atShop(items, shop) : [];
+  const at = (id: string) => priced.find((p) => p.id === id);
+  const stocked = priced.filter((p) => p.priceKobo !== null).length;
+  const shopTotal = items.reduce(
+    (sum, i) => sum + (at(i.id)?.priceKobo ?? 0) * i.quantity,
+    0,
+  );
+  const shopPoints = priced.reduce((sum, p) => sum + p.points, 0);
   return (
     <Screen
       title={t('shopper.list.title')}
@@ -95,6 +110,34 @@ export function List({
           />
         </ItemRow>
       ))}
+      {items.length ? (
+        <Panel tint>
+          <View style={styles.shopHead}>
+            <View style={styles.shopText}>
+              <Body small muted>
+                {t('shopper.list.shownFor')}
+              </Body>
+              <Body strong>
+                {shop
+                  ? [shop.name, shop.distance].filter(Boolean).join(', ')
+                  : t('shopper.list.anyShop')}
+              </Body>
+              {shop ? (
+                <Body small muted>
+                  {t('shopper.list.has', {
+                    done: stocked,
+                    total: items.length,
+                  })}
+                </Body>
+              ) : null}
+            </View>
+            <TextLink
+              label={shop ? t('shopper.me.change') : t('shopper.list.choose')}
+              onPress={onChangeShop}
+            />
+          </View>
+        </Panel>
+      ) : null}
       {loading ? (
         <Body muted>{t('state.loading')}</Body>
       ) : items.length === 0 ? (
@@ -106,11 +149,20 @@ export function List({
               key={item.id}
               title={item.name}
               detail={
-                item.available
-                  ? t('shopper.list.from', {
-                      amount: formatNaira(item.priceKobo),
-                    })
-                  : t('shopper.list.notNearby')
+                shop
+                  ? at(item.id)?.priceKobo != null
+                    ? t('shopper.list.atShop', {
+                        amount: formatNaira(
+                          (at(item.id)?.priceKobo ?? 0) * item.quantity,
+                        ),
+                        count: at(item.id)?.points ?? 0,
+                      })
+                    : t('shopper.list.notHere')
+                  : item.available
+                    ? t('shopper.list.from', {
+                        amount: formatNaira(item.priceKobo),
+                      })
+                    : t('shopper.list.notNearby')
               }
             >
               <Stepper
@@ -124,7 +176,16 @@ export function List({
           ))}
         </View>
       )}
-      {list?.estimate ? (
+      {shop && items.length ? (
+        <Panel tint>
+          <Body small muted>
+            {t('shopper.list.about', { amount: formatNaira(shopTotal) })}
+          </Body>
+          <Display size={22}>
+            {t('shopper.list.earns', { count: shopPoints })}
+          </Display>
+        </Panel>
+      ) : list?.estimate ? (
         <Panel tint>
           <Body small muted>
             {t('shopper.list.about', {
@@ -146,10 +207,12 @@ export function List({
 // Walking in: tick each item as it goes in the basket, then scan the sale QR at the till.
 export function WalkIn({
   list,
+  shopName,
   onScan,
   onBack,
 }: {
   list: ShoppingList;
+  shopName: string | null;
   onScan: () => void;
   onBack: () => void;
 }) {
@@ -164,7 +227,11 @@ export function WalkIn({
     });
   return (
     <Screen
-      title={t('shopper.list.walkInTitle')}
+      title={
+        shopName
+          ? t('shopper.list.atName', { shop: shopName })
+          : t('shopper.list.walkInTitle')
+      }
       onBack={onBack}
       footer={
         <>
@@ -219,6 +286,8 @@ export function WalkIn({
 }
 
 const styles = StyleSheet.create({
+  shopHead: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  shopText: { flex: 1 },
   pair: { flexDirection: 'row', gap: space[3] },
   half: { flex: 1 },
   box: {
