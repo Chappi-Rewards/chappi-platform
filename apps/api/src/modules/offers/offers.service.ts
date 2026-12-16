@@ -596,6 +596,27 @@ export class OffersService {
     return priced;
   }
 
+  // What a shopper can order from a store: each listed offer for the products, with its price
+  // and the units in stock. A product the store does not list is left out.
+  async orderable(
+    db: Db,
+    storeId: string,
+    productIds: string[],
+  ): Promise<Map<string, PricedLine & { stock: number }>> {
+    const ids = productIds.filter((id) => UUID.test(id));
+    const found = await db.query<{ product_id: string; stock_qty: number }>(
+      'SELECT product_id, stock_qty FROM offers.offers WHERE store_id = $1 AND product_id = ANY($2::uuid[]) AND listed',
+      [storeId, ids],
+    );
+    const priced = await this.priceLines(db, storeId, found.rows.map((r) => r.product_id));
+    const result = new Map<string, PricedLine & { stock: number }>();
+    for (const row of found.rows) {
+      const line = priced.get(row.product_id);
+      if (line) result.set(row.product_id, { ...line, stock: row.stock_qty });
+    }
+    return result;
+  }
+
   // Chappi shops for the shopper app: the nearest first when the shopper shares a location,
   // within the radius; otherwise every active shop by name.
   async listStores(at: { lat?: unknown; lng?: unknown; radiusM?: unknown; limit?: number } = {}): Promise<{

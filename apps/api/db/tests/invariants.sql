@@ -219,6 +219,22 @@ select test_helpers.expect_error(
   format($f$insert into orders.orders (customer_user_id, store_id, source, fulfilment, subtotal_kobo, handover_code_hash, accept_by)
            values (%L, %L, 'basket', 'pickup', 300000, '\x03', now() + interval '30 minutes')$f$, (select shopper from fx), (select store from fx)),
   '23514', 'orders: the acceptance window is exactly 10 minutes');
+select test_helpers.expect_error(
+  format($f$insert into orders.orders (customer_user_id, store_id, source, fulfilment, subtotal_kobo, handover_code_hash, placed_at, accept_by, payment_status)
+           values (%L, %L, 'basket', 'pickup', 300000, '\x03', now(), now() + interval '10 minutes', 'released')$f$, (select shopper from fx), (select store from fx)),
+  '23514', 'orders: the payment is released only at handover');
+select test_helpers.expect_error(
+  format($f$insert into orders.orders (customer_user_id, store_id, source, fulfilment, subtotal_kobo, handover_code_hash, placed_at, accept_by, client_order_id)
+           values (%L, %L, 'basket', 'pickup', 300000, '\x03', now(), now() + interval '10 minutes', 'short')$f$, (select shopper from fx), (select store from fx)),
+  '23514', 'orders: the app order ID is 8 to 64 characters');
+do $$ begin
+  insert into orders.orders (customer_user_id, store_id, source, fulfilment, subtotal_kobo, handover_code_hash, placed_at, accept_by, client_order_id)
+    values ((select shopper from fx), (select store from fx), 'basket', 'pickup', 300000, '\x03', now(), now() + interval '10 minutes', 'order-key-1');
+end $$;
+select test_helpers.expect_error(
+  format($f$insert into orders.orders (customer_user_id, store_id, source, fulfilment, subtotal_kobo, handover_code_hash, placed_at, accept_by, client_order_id)
+           values (%L, %L, 'basket', 'pickup', 300000, '\x03', now(), now() + interval '10 minutes', 'order-key-1')$f$, (select shopper from fx), (select store from fx)),
+  '23505', 'orders: one order per shopper and app order ID');
 
 -- ------------------------------------------------------------- supply
 select test_helpers.expect_error(

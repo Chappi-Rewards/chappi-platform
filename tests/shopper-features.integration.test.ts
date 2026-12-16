@@ -66,6 +66,11 @@ describe.skipIf(!enabled)(
       pool,
       products: products.service,
       prices: shops.service,
+      offers: shops.service,
+      roleAt: (db, caller, storeId) =>
+        users.staff.storeRole(db, caller, storeId),
+      sales: { recordOrderSale: async () => ({ id: randomUUID() }) },
+      codeKey: Buffer.alloc(32, 7),
     });
     const inbox = inboxModule(pool);
     const notifications = new NotificationsService({

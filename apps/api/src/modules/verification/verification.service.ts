@@ -462,6 +462,66 @@ export class VerificationService {
     );
   }
 
+  // A pickup order handed over with the shopper's code becomes a verified online sale (Orders,
+  // T19). The order's own ID makes a repeat the same sale; the lines keep the prices ordered.
+  async recordOrderSale(
+    client: PoolClient,
+    order: {
+      orderId: string;
+      storeId: string;
+      shopperId: string;
+      staffUserId: string;
+      lines: { offerId: string; productId: string; name: string; quantity: number; unitPriceKobo: number }[];
+    },
+  ): Promise<Sale> {
+    const clientSaleId = `order-${order.orderId}`;
+    const earlier = await this.byClientId(client, order.storeId, clientSaleId);
+    if (earlier) return this.view(client, earlier, 'system');
+    const total = order.lines.reduce((sum, l) => sum + l.quantity * l.unitPriceKobo, 0);
+    const now = this.now();
+    const made = await client.query<SaleRow>(
+      `INSERT INTO verification.sales (id, client_sale_id, store_id, cashier_user_id, channel, total_kobo, offline,
+              created_on_device_at, order_id, payment_confirmed, payment_source)
+       VALUES (platform.uuid_v7(), $1, $2, $3, 'online', $4, false, $5, $6, true, 'order')
+       RETURNING ${SALE_COLUMNS}`,
+      [clientSaleId, order.storeId, order.staffUserId, total, now, order.orderId],
+    );
+    const sale = made.rows[0];
+    const priced = await this.deps.pricing.priceLines(
+      client,
+      order.storeId,
+      order.lines.map((l) => l.productId),
+    );
+    for (const [index, line] of order.lines.entries()) {
+      await client.query(
+        `INSERT INTO verification.sale_lines (sale_id, line_no, offer_id, product_id, gtin, name, quantity, unit_price_kobo)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          sale.id,
+          index + 1,
+          line.offerId,
+          line.productId,
+          priced.get(line.productId)?.gtin ?? null,
+          line.name,
+          line.quantity,
+          line.unitPriceKobo,
+        ],
+      );
+    }
+    await publishEvent(client, {
+      schema: 'verification',
+      aggregateType: 'sale',
+      aggregateId: sale.id,
+      eventType: 'sale.created',
+      payload: { saleId: sale.id, storeId: order.storeId, cashierUserId: order.staffUserId, totalKobo: total, offline: false },
+    });
+    return this.view(
+      client,
+      await this.verify(client, sale, 'order_handover', order.shopperId, now),
+      'system',
+    );
+  }
+
   // Payments (T11) reports a terminal result or a matched transfer for the sale. It never
   // changes whether the sale is verified.
   async confirmPayment(
@@ -708,7 +768,7 @@ export class VerificationService {
   private async verify(
     client: PoolClient,
     sale: SaleRow,
-    method: 'sale_qr' | 'phone_code' | 'payment',
+    method: 'sale_qr' | 'phone_code' | 'payment' | 'order_handover',
     shopperId: string,
     at: Date,
   ): Promise<SaleRow> {

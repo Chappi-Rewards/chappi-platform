@@ -292,3 +292,8 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   PRIVACY_POLICY_VERSION, TERMS_URL, PRIVACY_POLICY_URL, SUPPORT_PHONE (empty). At the till the
   shopper chooses to earn or pay with points after scanning, since no route previews a sale.
   The shop-scans-shopper QR screen (SQR) stays out, per the Till decision.
+- T19 (16 Dec): the owner asked for the API to be built now ("the API should be built ...
+  asap"), so work continues past the T10 gate; its staging flow and sign-off run once Nobus is
+  up. Pickup orders: stock is checked at placement and comes off at handover through the
+  verified sale, not reserved, so two orders can compete for the last units; the store marks a
+  line unavailable at packing. A late accept is refused and the worker cancels the order.
