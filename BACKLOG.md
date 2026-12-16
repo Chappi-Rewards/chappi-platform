@@ -90,3 +90,7 @@ Contract mock: record check-ins and claimed sales in the shopper's points histor
 Pickup orders: paying for the order in the app (design SOrderPay, bank transfer to a one-time account) needs a payment route for orders in Payments; today the order is placed and paid at the shop.
 Shops tab: the map of nearby shops (design SShops) needs the phone's location and a map component.
 Shopping list: points per item and prices at a chosen shop (design SList, Change) need a shop-priced list route; the list shows today's lowest prices across shops.
+Shopper app: pay with points at the till (designs SPayScan, SPayConfirm, SApprove) needs a route that shows a scanned sale before it is claimed.
+Shopper app: privacy and consent switches (design SConsent) need the privacy policy version from counsel in params.ts; the terms and privacy policy pages need counsel's documents.
+Shopper help: WhatsApp and call buttons need the confirmed Chappi support number as a parameter.
+Contract mock: seed one live brand offer, so the test version's Offers tab shows one.
