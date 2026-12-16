@@ -7,7 +7,9 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "bundle:check": "expo export --platform android --output-dir dist"
+    "bundle:check": "expo export --platform android --output-dir dist",
+    "web:export": "expo export --platform web --output-dir dist-web",
+    "apk:manifest": "node scripts/apk-manifest.mjs"
   },
   "dependencies": {
     "expo": "~58.1.1",

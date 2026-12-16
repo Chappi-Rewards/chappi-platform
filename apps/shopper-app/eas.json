@@ -1,5 +1,8 @@
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
   "build": {
     "development": {
       "developmentClient": true,
@@ -14,6 +17,29 @@
     "production": {
       "channel": "production",
       "environment": "production"
+    },
+    "apk-staging": {
+      "extends": "staging",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_DISTRIBUTION": "website",
+        "EXPO_PUBLIC_DOWNLOADS_URL": "https://chappi.store"
+      }
+    },
+    "apk-production": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk",
+        "credentialsSource": "remote"
+      },
+      "env": {
+        "EXPO_PUBLIC_DISTRIBUTION": "website",
+        "EXPO_PUBLIC_DOWNLOADS_URL": "https://chappi.store"
+      }
     }
   }
 }

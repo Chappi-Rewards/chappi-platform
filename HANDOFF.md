@@ -17,5 +17,10 @@
 - Open: the same flow on staging (needs T01-2), the staging checks from earlier tasks
   (DECISIONS.md, T01 split), and a person's sign-off. T11 does not start before then.
 
+## Side task D01: app downloads
+- Android file builds (apk-staging, apk-production), the web app at chappi.store/app/, an
+  update banner and the APK manifest script; download page in Website PR #9.
+- Public release waits for production and for the app to use the new API (BACKLOG.md).
+
 ## Next task
 - Held at the T10 gate. Next after sign-off: T11, per the combined order.

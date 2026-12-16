@@ -2,6 +2,7 @@ node_modules/
 .expo/
 .turbo/
 dist/
+dist-web/
 *.tsbuildinfo
 *.jks
 *.keystore

@@ -34,3 +34,30 @@ A development build may turn one on for testing with `EXPO_PUBLIC_FLAG_<NAME>=on
 ## Interface
 
 `src/points.ts`: `pointsFor(naira)` and `POINT_VALUE_TEXT`, from `POINT_VALUE_KOBO`.
+
+## Before the app stores: Android file and web app
+
+Until Chappi is on Google Play and the App Store, shoppers get it from chappi.store/download/
+(the Website repository): an Android file, and this same app as a web app at chappi.store/app/
+for iPhone. Both need a live API to be of use, so publish them for the public only once
+production is up; testers can use staging builds.
+
+- **Web app.** `EXPO_PUBLIC_API_URL=<api> pnpm --filter @chappi/shopper-app web:export` builds
+  into `dist-web/` for `/app` (`experiments.baseUrl`), with the Home Screen name, icons and
+  manifest from `public/`. Copy it into the Website repository's `public/app/` and set
+  `"web": { "url": "/app/" }` in its `public/downloads.json`. On the web, messages use the
+  browser's alert and the session is kept in the site's own storage (`src/platform.ts`).
+- **Android file.** `eas build -p android --profile apk-production` (or `apk-staging`). It is
+  signed with the same release key as the Play Store build, so the Play Store version later
+  updates it in place and nobody signs in again. Upload the file to a release on the Website
+  repository, then write its manifest entry:
+  `node scripts/apk-manifest.mjs chappi.apk 1.0.0 <release file address> > android.json`, and
+  put its `android` entry into `public/downloads.json`. The page shows the size and SHA-256
+  fingerprint.
+- **Updates.** A build marked `EXPO_PUBLIC_DISTRIBUTION=website` reads `downloads.json` at
+  launch and shows a banner when a newer version is out, opening the download page, or the
+  Play Store once `playStoreUrl` is set. Raise `version` in app.json and `APP_VERSION` in
+  `src/updates.ts` together for each release.
+- The Home Screen icons are drawn from the 101-pixel brand mark; replace them from the vector
+  master when it is exported.
+

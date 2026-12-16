@@ -30,6 +30,19 @@
           "cameraPermission": "Chappi uses your camera to verify purchases and scan store QR codes."
         }
       ]
-    ]
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Chappi",
+      "shortName": "Chappi",
+      "themeColor": "#2864F5",
+      "backgroundColor": "#FFFFFF",
+      "lang": "en",
+      "favicon": "./public/icons/favicon.png"
+    },
+    "experiments": {
+      "baseUrl": "/app"
+    }
   }
 }
