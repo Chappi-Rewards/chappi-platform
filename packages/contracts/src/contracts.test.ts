@@ -873,6 +873,20 @@ const EXAMPLES: Record<
   },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
   listMyPointsHistory: { path: '/v1/me/points/history', token: SHOPPER },
+  getMyCheckIn: { path: '/v1/me/check-ins', token: SHOPPER },
+  checkIn: { path: '/v1/me/check-ins', token: SHOPPER, status: 201 },
+  listStores: { path: '/v1/stores', token: SHOPPER },
+  getMyShoppingList: { path: '/v1/me/shopping-list', token: SHOPPER },
+  setMyShoppingListItem: {
+    path: '/v1/me/shopping-list/items/p-malt',
+    body: { quantity: 2 },
+    token: SHOPPER,
+  },
+  listMyNotifications: { path: '/v1/me/notifications', token: SHOPPER },
+  markMyNotificationsRead: {
+    path: '/v1/me/notifications/read',
+    token: SHOPPER,
+  },
   setStorePointsRate: {
     path: '/v1/stores/st-alhaji-musa/points-rate',
     body: { pointsRateBps: 200 },

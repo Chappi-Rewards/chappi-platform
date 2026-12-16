@@ -33,10 +33,14 @@ stock; T06-2 adds the nearby query and offline sync.
 - `service.nameOf(storeId, db?)` reads on the caller's connection when given one.
 - The subscriber `offers.catalogue` moves offers to the product kept when products merge.
 
+- `lowestPrices(db, productIds)`: the lowest price of each product among listed, in-stock,
+  confirmed offers at active stores (the shopping list's estimate).
+
 ## Routes
 
 | Route | Who | What |
 | --- | --- | --- |
+| GET /v1/stores | signed in | Active stores: nearest first within `radiusM` given `lat` and `lng`, else by name. |
 | GET /v1/stores/{id} | signed in | The store. |
 | GET /v1/stores/{id}/offers | signed in | Offers, newest confirmation first; hidden ones only with `includeHidden=true`. |
 | PUT /v1/stores/{id}/offers/{productId} | the owner or a store manager | Price, stock (by a counted movement) and an optional low-stock threshold; confirms the offer. |

@@ -24,6 +24,7 @@ import { staffHandlers } from './staff.js';
 import { accountHandlers } from './account.js';
 import { claimHandlers } from './claims.js';
 import { salesHandlers } from './sales.js';
+import { shopperHandlers } from './shopper.js';
 import { supportHandlers } from './support.js';
 import { fieldHandlers } from './field.js';
 import { fieldAppHandlers } from './fieldapp.js';
@@ -107,6 +108,7 @@ export function publicMe(user: S['Me']): S['Me'] {
 // One handler per operationId in openapi.json. A test fails if any operation lacks one.
 export const handlers: Record<string, Handler> = {
   ...salesHandlers,
+  ...shopperHandlers,
   ...ordersHandlers,
   ...restockHandlers,
   ...ledgerHandlers,

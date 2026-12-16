@@ -49,6 +49,11 @@ Until Chappi is on Google Play and the App Store, shoppers get it from chappi.st
 for iPhone. Both need a live API to be of use, so publish them for the public only once
 production is up; testers can use staging builds.
 
+- **Test version.** `EXPO_PUBLIC_TEST_SERVER=1 pnpm --filter @chappi/shopper-app web:export`
+  builds the web app against a test server inside the page (`src/test-server.ts`, the contract
+  mock): sample data, nothing sent anywhere, fresh data on each load, a "Test version" bar, and
+  sign-in with 08030000002 and code 246810. It is live at chappi.store/app/, unlinked and not
+  indexed. Replace it with the real web app once production is up.
 - **Web app.** `EXPO_PUBLIC_API_URL=<api> pnpm --filter @chappi/shopper-app web:export` builds
   into `dist-web/` for `/app` (`experiments.baseUrl`), with the Home Screen name, icons and
   manifest from `public/`. Copy it into the Website repository's `public/app/` and set

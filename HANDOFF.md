@@ -17,12 +17,12 @@
 - Open: the same flow on staging (needs T01-2), the staging checks from earlier tasks
   (DECISIONS.md, T01 split), and a person's sign-off. T11 does not start before then.
 
-## Side task D01: app downloads
-- Android file builds (apk-staging, apk-production), the web app at chappi.store/app/, an
-  update banner and the APK manifest script; download page in Website PR #9.
-- D02: the shopper app now calls the new API (sign-in, points, history, sale QR claim);
-  GET /v1/me/points/history added; browser calls allowed from WEB_APP_ORIGINS.
-- Public release waits for production on Nobus and the T10 sign-off.
+## Side tasks D01 to D03: app downloads and the shopper app
+- D01 download page and Android profiles; D02 app on the new API (sign-in, points, history).
+- D03: check-in (1 point a day, 2 after a 10-day streak, engagement-funded, migration 0029),
+  GET /v1/stores, the Orders module's shopping list, and the inbox. Screens restored.
+- Test version live at chappi.store/app/ on sample data (08030000002, code 246810).
+- Open: the Android file needs EXPO_TOKEN; public release waits for Nobus and T10 sign-off.
 
 ## Next task
 - Held at the T10 gate. Next after sign-off: T11, per the combined order.

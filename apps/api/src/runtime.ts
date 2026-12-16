@@ -13,7 +13,8 @@ import {
   type IdentityOptions,
   type SendCode,
 } from './modules/identity/index.js';
-import { NotificationsSaleCode, NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
+import { inboxModule, NotificationsSaleCode, NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
+import { orders } from './modules/orders/index.js';
 import { barcodeRegistry, catalogueSearch, channelAdapters } from './adapters.js';
 import { registerSubscriber, type Subscriber } from './events.js';
 import {
@@ -130,6 +131,9 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   const posting = rewards({ ledger: books, rates: shops.service, stores: shops.service, receipts: notifications });
   subscribers.verification.push(posting.salesSubscriber);
   subscribers.risk.push(posting.riskSubscriber);
+  // The shopper's shopping list, priced from live offers, and the in-app inbox.
+  const lists = orders({ pool, products: products.service, prices: shops.service });
+  const inbox = inboxModule(pool);
   let delivering: NodeJS.Timeout | undefined;
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
   try {
@@ -158,7 +162,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };

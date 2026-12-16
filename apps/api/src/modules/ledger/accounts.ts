@@ -5,6 +5,7 @@ export type Purpose =
   | 'points_merchant_funded'
   | 'points_brand_funded'
   | 'points_launch_funded'
+  | 'points_engagement_funded'
   | 'merchant_payable'
   | 'merchant_bonus_held'
   | 'brand_wallet'
@@ -14,7 +15,8 @@ export type Purpose =
   | 'clearing'
   | 'revenue'
   | 'cap_rebate'
-  | 'launch_budget';
+  | 'launch_budget'
+  | 'engagement_budget';
 export type RevenueLine =
   | 'rewards_fee'
   | 'order_commission'
@@ -40,7 +42,7 @@ export interface AccountRef {
 }
 
 // Which side an account grows on: what Chappi holds grows by debits, what it owes by credits.
-const DEBIT_NORMAL = new Set<Purpose>(['cash_at_partner', 'partner_float', 'clearing', 'cap_rebate', 'launch_budget']);
+const DEBIT_NORMAL = new Set<Purpose>(['cash_at_partner', 'partner_float', 'clearing', 'cap_rebate', 'launch_budget', 'engagement_budget']);
 
 function check(ref: AccountRef): void {
   const shared = ref.ownerType === 'chappi' || ref.ownerType === 'partner';

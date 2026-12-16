@@ -13,6 +13,7 @@
     { "name": "Verification", "description": "Sales and their proof." },
     { "name": "Ledger", "description": "Points, wallets and statements." },
     {"name": "Orders", "description": "Online orders, collected at the store."},
+    {"name": "Notifications", "description": "In-app messages for shoppers: purchase receipts and other notices"},
     {"name": "Supply routing", "description": "Distributors and restock orders."},
     {"name": "Payments", "description": "Shop accounts, collections and payouts."},
     {"name": "Bills and airtime", "description": "Airtime, data and bills through the aggregator."},
@@ -2894,6 +2895,145 @@
           "403": {"$ref": "#/components/responses/Forbidden"}
         }
       }
+    },
+    "/v1/me/check-ins": {
+      "get": {
+        "tags": ["Ledger"],
+        "operationId": "getMyCheckIn",
+        "summary": "Today's daily check-in: whether it is done, the streak and the points it gives",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CheckInState"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      },
+      "post": {
+        "tags": ["Ledger"],
+        "operationId": "checkIn",
+        "summary": "Check in for today: 1 point a day, 2 a day from the 11th day in a row, 1 again after a missed day; funded by the Chappi engagement budget",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CheckInResult"}}}
+          },
+          "409": {"$ref": "#/components/responses/Conflict"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/stores": {
+      "get": {
+        "tags": ["Offers and stock"],
+        "operationId": "listStores",
+        "summary": "Chappi shops: the nearest first within the radius when lat and lng are given, otherwise every active shop by name",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "number", "minimum": -90, "maximum": 90}
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "number", "minimum": -180, "maximum": 180}
+          },
+          {
+            "name": "radiusM",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "minimum": 100, "maximum": 50000}
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "minimum": 1, "maximum": 100}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StoreList"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthorised"}
+        }
+      }
+    },
+    "/v1/me/shopping-list": {
+      "get": {
+        "tags": ["Orders"],
+        "operationId": "getMyShoppingList",
+        "summary": "The shopper's shopping list, priced from the lowest live offer at a Chappi shop",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShoppingList"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/me/shopping-list/items/{productId}": {
+      "put": {
+        "tags": ["Orders"],
+        "operationId": "setMyShoppingListItem",
+        "summary": "Set how many of a product are on the list; 0 takes it off",
+        "parameters": [
+          {"name": "productId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShoppingListQuantity"}}}
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ShoppingList"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/me/notifications": {
+      "get": {
+        "tags": ["Notifications"],
+        "operationId": "listMyNotifications",
+        "summary": "The shopper's in-app messages, newest first, with the unread count",
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Inbox"}}}},
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/me/notifications/read": {
+      "post": {
+        "tags": ["Notifications"],
+        "operationId": "markMyNotificationsRead",
+        "summary": "Mark every in-app message read",
+        "parameters": [{"$ref": "#/components/parameters/IdempotencyKey"}],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/InboxUnread"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
     }
   },
   "components": {
@@ -5299,7 +5439,104 @@
           "items": {"type": "array", "items": {"$ref": "#/components/schemas/PointsActivity"}},
           "nextCursor": {"type": ["string", "null"]}
         }
-      }
+      },
+      "CheckInState": {
+        "type": "object",
+        "required": ["checkedInToday", "streak", "todayPoints", "lagosDay"],
+        "properties": {
+          "checkedInToday": {"type": "boolean"},
+          "streak": {"type": "integer", "minimum": 0, "description": "Check-ins in a row up to today; 0 once a day is missed"},
+          "todayPoints": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Points for checking in today, or what today's check-in earned"
+          },
+          "lagosDay": {"type": "string", "format": "date"}
+        }
+      },
+      "CheckInResult": {
+        "type": "object",
+        "required": ["awarded", "state"],
+        "properties": {"awarded": {"type": "integer", "minimum": 1}, "state": {"$ref": "#/components/schemas/CheckInState"}}
+      },
+      "StoreList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {"$ref": "#/components/schemas/Store"},
+                {
+                  "type": "object",
+                  "required": ["distanceM"],
+                  "properties": {
+                    "distanceM": {"type": ["integer", "null"], "description": "Metres away; null when no location was given"}
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "ShoppingListItem": {
+        "type": "object",
+        "required": ["id", "productId", "name", "quantity", "priceKobo", "available"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "productId": {"$ref": "#/components/schemas/Id"},
+          "name": {"type": "string"},
+          "quantity": {"type": "integer", "minimum": 1, "maximum": 999},
+          "priceKobo": {
+            "oneOf": [{"$ref": "#/components/schemas/Kobo"}, {"type": "null"}],
+            "description": "Lowest current price at a Chappi shop with it in stock"
+          },
+          "available": {"type": "boolean"}
+        }
+      },
+      "ShoppingList": {
+        "type": "object",
+        "required": ["items", "estimate"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/ShoppingListItem"}},
+          "estimate": {
+            "oneOf": [
+              {"type": "null"},
+              {
+                "type": "object",
+                "required": ["totalKobo", "points"],
+                "properties": {"totalKobo": {"$ref": "#/components/schemas/Kobo"}, "points": {"type": "integer", "minimum": 0}}
+              }
+            ]
+          }
+        }
+      },
+      "ShoppingListQuantity": {
+        "type": "object",
+        "required": ["quantity"],
+        "properties": {"quantity": {"type": "integer", "minimum": 0, "maximum": 999}}
+      },
+      "InboxMessage": {
+        "type": "object",
+        "required": ["id", "title", "message", "createdAt", "read"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "title": {"type": "string"},
+          "message": {"type": "string"},
+          "createdAt": {"$ref": "#/components/schemas/Timestamp"},
+          "read": {"type": "boolean"}
+        }
+      },
+      "Inbox": {
+        "type": "object",
+        "required": ["items", "unread"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/InboxMessage"}},
+          "unread": {"type": "integer", "minimum": 0}
+        }
+      },
+      "InboxUnread": {"type": "object", "required": ["unread"], "properties": {"unread": {"type": "integer", "minimum": 0}}}
     }
   }
 }

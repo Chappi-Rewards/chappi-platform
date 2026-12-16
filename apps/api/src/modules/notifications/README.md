@@ -25,6 +25,9 @@ log and sign-in codes; T07-2 the live providers and push tokens. Delivery receip
 - `TEMPLATES`: English text per channel with `{placeholders}`; fields marked secret (the code)
   are stored masked.
 
+- `Inbox` (`inboxModule(pool)`): the shopper's in-app messages, newest first, with the unread
+  count. Routes: `GET /v1/me/notifications` and `POST /v1/me/notifications/read`.
+
 ## Providers
 
 | Setting value | Provider | Needs |
