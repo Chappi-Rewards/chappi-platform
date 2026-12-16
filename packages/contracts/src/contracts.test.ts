@@ -892,6 +892,17 @@ const EXAMPLES: Record<
     token: SHOPPER,
     setup: placeOrder,
   },
+  receivePaymentCallback: {
+    path: '/v1/payments/callbacks/fake',
+    body: {
+      reference: 'order-1',
+      transferId: 'tr-1',
+      amountKobo: 120_000,
+      paidAt: '2026-12-16T10:00:00.000Z',
+    },
+    token: SHOPPER,
+    setup: placeOrder,
+  },
   payOrderWithPoints: {
     path: '/v1/orders/order-1/pay-with-points',
     body: { approval: { method: 'pin', pin: SAMPLE_SHOPPER_PIN } },

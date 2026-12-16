@@ -88,7 +88,8 @@ App downloads: an EXPO_TOKEN for the Chappi Expo organisation in Actions secrets
 Notifications: give each inbox message its template key, so the app can show it in the shopper's language (titles are English from the API today).
 Contract mock: record check-ins and claimed sales in the shopper's points history, so the test version's History matches its balance.
 Contract mock: seed one live brand offer, so the test version's Offers tab shows one.
-Payments API: build GET /v1/orders/{orderId}/payment (a one-time Payrep account per order) and POST /v1/orders/{orderId}/pay-with-points; they are in the contract and mock only, and the shopper app calls them.
 Shopper app params to confirm: PRIVACY_POLICY_VERSION from counsel, TERMS_URL and PRIVACY_POLICY_URL once the pages are on chappi.store, SUPPORT_PHONE for WhatsApp and calls (empty sends shoppers to the in-app chat).
 Shopper app: a native location permission (expo-location) so phones order shops by distance and show the shopper on the map; the web build uses the browser's location.
 Shopper app: show the scanned sale's shop and amount before the shopper chooses to earn or pay with points (needs a sale preview route).
+Payments: the Payrep adapter (one-time order accounts, transfer callbacks and their signature scheme, refunds) once Payrep's API documentation and keys arrive; the fake runs until then.
+Verification: paying a sale with points at the till (claimSale with payWithPoints) still answers points_payment_unavailable; it needs the redemption flow (docs/spec/flows/redemption.md).
