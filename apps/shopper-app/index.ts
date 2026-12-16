@@ -6,9 +6,9 @@ declare const process: { env: { EXPO_PUBLIC_TEST_SERVER?: string } };
 
 // Only the website's test build sets EXPO_PUBLIC_TEST_SERVER; store and APK builds call the API.
 if (process.env.EXPO_PUBLIC_TEST_SERVER === '1') {
+  type TestServer = typeof import('./src/test-server');
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const test =
-    require('./src/test-server') as typeof import('./src/test-server');
+  const test: TestServer = require('./src/test-server');
   connectTo(test.TEST_API_URL, test.testServer());
 }
 
