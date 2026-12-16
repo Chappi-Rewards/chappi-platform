@@ -970,6 +970,122 @@
     "dist.order.why": "",
     "dist.order.whyHint": "",
     "dist.order.booked": "",
-    "dist.order.feeAmount": ""
+    "dist.order.feeAmount": "",
+    "shopper.brand": "",
+    "shopper.backHome": "",
+    "shopper.update": "",
+    "shopper.test.bar": "",
+    "shopper.test.signIn": "",
+    "shopper.tab.home": "",
+    "shopper.tab.scan": "",
+    "shopper.tab.me": "",
+    "shopper.signIn.shop": "",
+    "shopper.signIn.earn": "",
+    "shopper.signIn.enjoy": "",
+    "shopper.signIn.and": "",
+    "shopper.signIn.body": "",
+    "shopper.signIn.phone": "",
+    "shopper.signIn.placeholder": "",
+    "shopper.signIn.send": "",
+    "shopper.signIn.invalid": "",
+    "shopper.code.title": "",
+    "shopper.code.body": "",
+    "shopper.code.label": "",
+    "shopper.code.missing": "",
+    "shopper.code.resend": "",
+    "shopper.home.hello": "",
+    "shopper.home.worth": "",
+    "shopper.home.history": "",
+    "shopper.home.pointsLabel": "",
+    "shopper.home.unread": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.checkIn.title": "",
+    "shopper.checkIn.rules": "",
+    "shopper.checkIn.dayLine": "",
+    "shopper.checkIn.boostedLine": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.checkIn.button": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.checkIn.comeBack": "",
+    "shopper.checkIn.toGo": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.checkIn.moreDays": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.checkIn.keepGoing": "",
+    "shopper.checkIn.doneToday": "",
+    "shopper.checkIn.notYet": "",
+    "shopper.checkIn.inARow": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.checkIn.plus": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.checkIn.dayOf": "",
+    "shopper.checkIn.everyDay": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.checkIn.fromStreak": "",
+    "shopper.checkIn.howTitle": "",
+    "shopper.checkIn.how1": "",
+    "shopper.checkIn.how2": "",
+    "shopper.checkIn.how3": "",
+    "shopper.notices.title": "",
+    "shopper.notices.empty": "",
+    "shopper.notices.new": "",
+    "shopper.points.title": "",
+    "shopper.points.balance": "",
+    "shopper.points.value": "",
+    "shopper.points.empty": "",
+    "shopper.points.expiry": "",
+    "shopper.points.earnedTitle": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.points.usedTitle": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.points.what": "",
+    "shopper.points.shop": "",
+    "shopper.points.when": "",
+    "shopper.points.total": "",
+    "shopper.history.purchase": "",
+    "shopper.history.offer": "",
+    "shopper.history.offerAt": "",
+    "shopper.history.paid": "",
+    "shopper.history.paidAt": "",
+    "shopper.history.expired": "",
+    "shopper.scan.title": "",
+    "shopper.scan.hint": "",
+    "shopper.scan.allow": "",
+    "shopper.scan.again": "",
+    "shopper.scan.phone": "",
+    "shopper.scan.doneTitle": "",
+    "shopper.scan.doneBody": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.scan.doneBodyNoShop": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.number.title": "",
+    "shopper.number.body": "",
+    "shopper.me.title": "",
+    "shopper.me.change": "",
+    "shopper.me.signOut": ""
   }
 }

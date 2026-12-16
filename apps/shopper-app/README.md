@@ -1,7 +1,9 @@
 # Shopper app
 
-The current Chappi shopper app (Expo SDK 58), brought in by T02A from
-Chappi-Rewards/mobile-app at commit 86d90cb, and upgraded in T20. App ID: `store.chappi.app`.
+The Chappi shopper app (Expo SDK 58). App ID: `store.chappi.app`. Its screens follow the
+"Chappi pilot interfaces" design, shopper page, which is the source of truth (DECISIONS.md, U06),
+built on the shared mobile kit (`packages/mobile-core`) and fonts like the merchant app. Every
+word is in the language packs under `shopper.*`.
 
 ## Run
 
@@ -9,16 +11,27 @@ Chappi-Rewards/mobile-app at commit 86d90cb, and upgraded in T20. App ID: `store
 EXPO_PUBLIC_API_URL=https://... pnpm --filter @chappi/shopper-app start
 ```
 
-The app talks to the Chappi API at `EXPO_PUBLIC_API_URL` (`src/api.ts`): sign-in by phone
-code, the profile and points balance, points history, the sale QR claim and sign-out. It keeps
-the session (a short token and a one-use refresh token) and renews it once when the token
-expires; a session saved by the old app means signing in again. Every write carries an
-`Idempotency-Key`. After a claim, the sale is verified at once and its points show a few seconds
-later, once the fraud check has run, so the app refreshes the balance after 4 seconds.
+The app talks to the Chappi API at `EXPO_PUBLIC_API_URL` (`src/api.ts`). It keeps the session (a
+short token and a one-use refresh token) and renews it once when the token expires. Every write
+carries an `Idempotency-Key`.
 
-The old backend's daily check-in, shop list, shopping list and notification inbox have no
-route on the API. They are out of the app until the shopper app upgrade (U06) brings them back
-on the new routes; the Stores tab says the map of shops opens soon.
+## Screens
+
+`src/App.tsx` holds the places, the Back map (`PARENT`) and the tab bar; each screen is in
+`src/screens/`, and the design's parts (header, rows, panels, check-in bar) in `src/ui.tsx` and
+`src/icons.tsx`.
+
+- Sign-in by phone and SMS code; the language, chosen before or after sign-in, follows the
+  account (`PUT /v1/me/language`).
+- Home: points card, daily check-in (`src/checkin.ts`, 1 point a day, 2 from the 11th day in a
+  row), shortcuts and the bell with the unread dot.
+- Check-in rules, notifications, points history and its detail.
+- Scan: the sale's single-use QR from the cashier (the shopper scans, DECISIONS.md, Till), or
+  the phone number for the shop's SMS code.
+- Me: the person, language and sign-out.
+
+Shops, the shopping list and pickup orders, offers, airtime and bills, and the rest of Me come in
+the next U06 parts (HANDOFF.md).
 
 ## Builds
 
@@ -27,16 +40,6 @@ on the new routes; the Stores tab says the map of shops opens soon.
 (development, preview and production), so no address is in the code. The staging profile points
 at the staging API once T01-2 brings it up. Linking the project (`eas init`, which writes the
 project ID into app.json) needs the Chappi Expo organisation and is done by its owner.
-
-## Flags
-
-`src/flags.ts` keeps parts of the current app out of staging and public builds. All are off.
-A development build may turn one on for testing with `EXPO_PUBLIC_FLAG_<NAME>=on`:
-
-| Flag | Variable | Hides |
-| --- | --- | --- |
-| missions | EXPO_PUBLIC_FLAG_MISSIONS | Missions quick action and screen |
-| placeholderPages | EXPO_PUBLIC_FLAG_PLACEHOLDER_PAGES | Security, Support, Privacy, Terms |
 
 ## Interface
 

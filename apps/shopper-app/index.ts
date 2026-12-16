@@ -1,5 +1,5 @@
 import { registerRootComponent } from 'expo';
-import App from './App';
+import { Root } from './src/Root';
 import { connectTo } from './src/api';
 
 declare const process: { env: { EXPO_PUBLIC_TEST_SERVER?: string } };
@@ -12,4 +12,4 @@ if (process.env.EXPO_PUBLIC_TEST_SERVER === '1') {
   connectTo(test.TEST_API_URL, test.testServer());
 }
 
-registerRootComponent(App);
+registerRootComponent(Root);

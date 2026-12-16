@@ -17,12 +17,13 @@
 - Open: the same flow on staging (needs T01-2), the staging checks from earlier tasks
   (DECISIONS.md, T01 split), and a person's sign-off. T11 does not start before then.
 
-## Side tasks D01 to D03: app downloads and the shopper app
-- D01 download page and Android profiles; D02 app on the new API (sign-in, points, history).
-- D03: check-in (1 point a day, 2 after a 10-day streak, engagement-funded, migration 0029),
-  GET /v1/stores, the Orders module's shopping list, and the inbox. Screens restored.
-- Test version live at chappi.store/app/ on sample data (08030000002, code 246810).
-- Open: the Android file needs EXPO_TOKEN; public release waits for Nobus and T10 sign-off.
+## Side tasks D01 to D03, and U06a
+- D01 to D03: download page, app on the new API, check-in, stores, shopping list, inbox; test
+  version at chappi.store/app/ (08030000002, code 246810).
+- U06a: shopper app rebuilt on the pilot design (owner's decision, DECISIONS.md): sign-in,
+  code, language, home, check-in, notifications, points, scan, give number, Me.
+- Next: U06b shops and shop page; U06c list, basket, pickup orders; U06d offers, bills, Me
+  pages. Then republish the test version. The Android file needs EXPO_TOKEN.
 
 ## Next task
 - Held at the T10 gate. Next after sign-off: T11, per the combined order.

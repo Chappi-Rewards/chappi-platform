@@ -8,6 +8,8 @@ export type Account = {
   phone: string;
   name: string;
   points: number;
+  // The language chosen on any phone, or null until the shopper chooses.
+  language: string | null;
 };
 
 // What the device keeps between launches. The token is short-lived; the refresh token gets a new
@@ -19,6 +21,9 @@ export type LedgerEntry = {
   points: number;
   description: string;
   createdAt: string;
+  // The ledger kind (check_in, sale_rewards, redemption...) and the shop on the other side.
+  kind: string;
+  storeId: string | null;
 };
 
 export type StoreInfo = {
@@ -48,7 +53,12 @@ export type AppNotification = {
   read: boolean;
 };
 
-type Me = { id: string; phone: string; name: string };
+type Me = {
+  id: string;
+  phone: string;
+  name: string;
+  language: string | null;
+};
 type ListReply = {
   items: {
     id: string;
@@ -74,7 +84,14 @@ function toList(reply: ListReply): ShoppingList {
   };
 }
 type SessionReply = { token: string; refreshToken: string; me: Me };
-type Sale = { id: string; storeId: string; status: string; totalKobo: number };
+type Sale = {
+  id: string;
+  storeId: string;
+  status: string;
+  totalKobo: number;
+  pointsEarned: number;
+  brandPointsEarned: number;
+};
 
 let apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
 let transport: typeof fetch = (input, init) => fetch(input, init);
@@ -227,6 +244,7 @@ export const api = {
         phone: reply.me.phone,
         name: reply.me.name,
         points,
+        language: reply.me.language,
       },
     };
   },
@@ -236,7 +254,13 @@ export const api = {
       session,
       '/v1/me/points',
     );
-    return { id: me.id, phone: me.phone, name: me.name, points };
+    return {
+      id: me.id,
+      phone: me.phone,
+      name: me.name,
+      points,
+      language: me.language,
+    };
   },
   signOut: (session: Session) =>
     request<{ signedOut: boolean }>('/v1/auth/sign-out', {
@@ -246,7 +270,14 @@ export const api = {
     }),
   history: async (session: Session): Promise<{ entries: LedgerEntry[] }> => {
     const page = await signed<{
-      items: { id: string; points: number; description: string; at: string }[];
+      items: {
+        id: string;
+        points: number;
+        description: string;
+        at: string;
+        kind: string;
+        storeId: string | null;
+      }[];
     }>(session, '/v1/me/points/history');
     return {
       entries: page.items.map((i) => ({
@@ -254,11 +285,19 @@ export const api = {
         points: i.points,
         description: i.description,
         createdAt: i.at,
+        kind: i.kind,
+        storeId: i.storeId,
       })),
     };
   },
   // The shopper scans the sale QR. The sale is verified at once; its points post a few seconds
   // later, once the fraud check has run.
+  // The chosen language follows the shopper to any phone they sign in on.
+  setLanguage: (session: Session, language: string) =>
+    signed<object>(session, '/v1/me/language', {
+      method: 'PUT',
+      body: { language },
+    }),
   checkInState: (session: Session) =>
     signed<CheckInState>(session, '/v1/me/check-ins'),
   // A second check-in the same day is refused with already_checked_in (409).
@@ -342,7 +381,11 @@ export const api = {
   claimSale: async (
     session: Session,
     qrPayload: string,
-  ): Promise<{ storeName: string }> => {
+  ): Promise<{
+    storeName: string;
+    totalKobo: number;
+    points: number;
+  }> => {
     const sale = await signed<Sale>(session, '/v1/sale-claims', {
       method: 'POST',
       body: { token: qrPayload, payWithPoints: false },
@@ -351,7 +394,11 @@ export const api = {
       session,
       `/v1/stores/${sale.storeId}`,
     ).catch(() => null);
-    return { storeName: store?.name ?? 'the shop' };
+    return {
+      storeName: store?.name ?? '',
+      totalKobo: sale.totalKobo,
+      points: sale.pointsEarned + sale.brandPointsEarned,
+    };
   },
 };
 

@@ -85,3 +85,5 @@ App downloads: test the sale QR scanner in Safari on a real iPhone; the phone co
 App downloads: replace the Home Screen icons with exports from the vector brand mark.
 Shopper app: ask for location in the Stores tab and pass lat and lng, so nearby shops come first.
 App downloads: an EXPO_TOKEN for the Chappi Expo organisation in Actions secrets, then a workflow that builds the Android file.
+Notifications: give each inbox message its template key, so the app can show it in the shopper's language (titles are English from the API today).
+Contract mock: record check-ins and claimed sales in the shopper's points history, so the test version's History matches its balance.

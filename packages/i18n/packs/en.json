@@ -970,6 +970,122 @@
     "dist.order.why": "Why",
     "dist.order.whyHint": "The shop sees this.",
     "dist.order.booked": "Delivery booked for {window}.",
-    "dist.order.feeAmount": "({amount})"
+    "dist.order.feeAmount": "({amount})",
+    "shopper.brand": "Chappi",
+    "shopper.backHome": "Back to home",
+    "shopper.update": "A new version of Chappi ({version}) is ready. Tap to download it.",
+    "shopper.test.bar": "Test version, sample data only",
+    "shopper.test.signIn": "Test version with sample data. Sign in with 0803 000 0002 and code 246810.",
+    "shopper.tab.home": "Home",
+    "shopper.tab.scan": "Scan",
+    "shopper.tab.me": "Me",
+    "shopper.signIn.shop": "Shop",
+    "shopper.signIn.earn": "Earn",
+    "shopper.signIn.enjoy": "Enjoy.",
+    "shopper.signIn.and": "&",
+    "shopper.signIn.body": "Earn points at the shops you already use. Welcome back.",
+    "shopper.signIn.phone": "Phone number",
+    "shopper.signIn.placeholder": "0806 551 4410",
+    "shopper.signIn.send": "Send code",
+    "shopper.signIn.invalid": "Enter a Nigerian mobile number, like 0806 551 4410.",
+    "shopper.code.title": "Enter the code",
+    "shopper.code.body": "We sent a 6-digit code to {phone}.",
+    "shopper.code.label": "Six-digit code",
+    "shopper.code.missing": "Did not get it?",
+    "shopper.code.resend": "Send again",
+    "shopper.home.hello": "Hello, {name}",
+    "shopper.home.worth": "Worth {amount} at any Chappi shop",
+    "shopper.home.history": "History",
+    "shopper.home.pointsLabel": "{points} points. Open your points history",
+    "shopper.home.unread": {
+      "one": "Notifications, {count} new",
+      "other": "Notifications, {count} new"
+    },
+    "shopper.checkIn.title": "Daily check-in",
+    "shopper.checkIn.rules": "Rules",
+    "shopper.checkIn.dayLine": "Day {day} of {total}, 1 point a day",
+    "shopper.checkIn.boostedLine": {
+      "one": "{count} day in a row, 2 points a day",
+      "other": "{count} days in a row, 2 points a day"
+    },
+    "shopper.checkIn.button": {
+      "one": "Check in, +{count} point",
+      "other": "Check in, +{count} points"
+    },
+    "shopper.checkIn.comeBack": "Checked in today. Come back tomorrow.",
+    "shopper.checkIn.toGo": {
+      "one": "{count} more day in a row and every day earns {points} points",
+      "other": "{count} more days in a row and every day earns {points} points"
+    },
+    "shopper.checkIn.moreDays": {
+      "one": "{count} more day and your check-ins earn {points} points a day. Come back tomorrow.",
+      "other": "{count} more days and your check-ins earn {points} points a day. Come back tomorrow."
+    },
+    "shopper.checkIn.keepGoing": "Keep it going. Miss a day and you go back to 1 point a day.",
+    "shopper.checkIn.doneToday": "Checked in today",
+    "shopper.checkIn.notYet": "Not checked in yet today",
+    "shopper.checkIn.inARow": {
+      "one": "{count} day in a row",
+      "other": "{count} days in a row"
+    },
+    "shopper.checkIn.plus": {
+      "one": "+{count} point",
+      "other": "+{count} points"
+    },
+    "shopper.checkIn.dayOf": "Day {day} of {total} in a row",
+    "shopper.checkIn.everyDay": {
+      "one": "You check in every day, so every day earns {count} point",
+      "other": "You check in every day, so every day earns {count} points"
+    },
+    "shopper.checkIn.fromStreak": "From this streak",
+    "shopper.checkIn.howTitle": "How it works",
+    "shopper.checkIn.how1": "Open Chappi and check in once a day for {points} point.",
+    "shopper.checkIn.how2": "Check in {days} days in a row and every day after that earns {points} points.",
+    "shopper.checkIn.how3": "Miss a day and you start again from day 1.",
+    "shopper.notices.title": "Notifications",
+    "shopper.notices.empty": "No notifications yet.",
+    "shopper.notices.new": "New",
+    "shopper.points.title": "Points",
+    "shopper.points.balance": "Balance",
+    "shopper.points.value": "1 point is {amount} at any Chappi shop",
+    "shopper.points.empty": "No points yet. Check in or scan a sale QR at a Chappi shop to earn some.",
+    "shopper.points.expiry": "Points expire {months} months after you earn them.",
+    "shopper.points.earnedTitle": {
+      "one": "{count} point earned",
+      "other": "{count} points earned"
+    },
+    "shopper.points.usedTitle": {
+      "one": "{count} point used",
+      "other": "{count} points used"
+    },
+    "shopper.points.what": "What",
+    "shopper.points.shop": "Shop",
+    "shopper.points.when": "When",
+    "shopper.points.total": "Total",
+    "shopper.history.purchase": "Points on a purchase",
+    "shopper.history.offer": "Brand offer",
+    "shopper.history.offerAt": "Brand offer at {shop}",
+    "shopper.history.paid": "Paid with points",
+    "shopper.history.paidAt": "Paid with points at {shop}",
+    "shopper.history.expired": "Points expired",
+    "shopper.scan.title": "Scan a sale's Chappi QR",
+    "shopper.scan.hint": "Scan the QR the cashier shows you to earn points on your purchase",
+    "shopper.scan.allow": "Allow the camera",
+    "shopper.scan.again": "Scan again",
+    "shopper.scan.phone": "Use my phone number instead",
+    "shopper.scan.doneTitle": "Purchase confirmed",
+    "shopper.scan.doneBody": {
+      "one": "{amount} at {shop}. You earn {count} point; it shows in your balance in a moment.",
+      "other": "{amount} at {shop}. You earn {count} points; they show in your balance in a moment."
+    },
+    "shopper.scan.doneBodyNoShop": {
+      "one": "{amount}. You earn {count} point; it shows in your balance in a moment.",
+      "other": "{amount}. You earn {count} points; they show in your balance in a moment."
+    },
+    "shopper.number.title": "Give your number",
+    "shopper.number.body": "Tell the shop your number. You get a code by SMS to read back to them, and the points come to this account.",
+    "shopper.me.title": "Me",
+    "shopper.me.change": "Change",
+    "shopper.me.signOut": "Sign out"
   }
 }
