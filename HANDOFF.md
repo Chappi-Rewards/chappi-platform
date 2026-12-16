@@ -1,30 +1,22 @@
 # Handoff
 
 ## What changed
-- T10: rewards posting. After Fraud checks a verified sale, the Ledger posts the store's own
-  points to the shopper (paid from the store) and the 0.5% rewards fee to the store, both
-  citing the sale, once per sale (ledger.sale_rewards, migration 0028 with database checks).
-- Points rate per store: default 1%, 0.5% to 5% (params), PUT /v1/stores/{id}/points-rate.
-- Receipt: queued in the posting transaction (in-app at once, push by the delivery worker).
-- Reversal: Verification.reverseSale publishes sale.reversed; it and a fraud claw-back undo
-  the points (unspent ones), the fee and the month's cap figures, once.
-- Fraud's outcome events carry the sale total and time. Contract, mock and READMEs updated.
+- T10 rewards posting: after the fraud check, the Ledger posts the store's points to the
+  shopper and the 0.5% rewards fee, once per sale; reversal and claw-back undo both
+  (migration 0028). Points rate per store, default 1%, 0.5% to 5%.
+- Shopper app (D01 to D03, U06a to U06e): rebuilt on the pilot design, every design screen;
+  test version at chappi.store/app/ (08030000002, code 246810, PIN 1357). EXPO_TOKEN pending.
+- T19 pickup orders (API): place, list, get, accept, ready, handover (a verified online sale),
+  cancel, and the 10-minute expiry worker; migration 0030.
 
-## Acceptance (GATE)
-- Done locally, in the end-to-end flow test over HTTP: exact kobo on the shopper, merchant and
-  Chappi revenue accounts; ten replays post once; reversal returns every account.
-- Open: the same flow on staging (needs T01-2), the staging checks from earlier tasks
-  (DECISIONS.md, T01 split), and a person's sign-off. T11 does not start before then.
+## Gate
+- T10 staging flow and sign-off still open (needs Nobus, T01-2). Work continues past it on the
+  owner's instruction (DECISIONS.md, T19).
 
-## Side tasks D01 to D03, and U06a
-- D01 to D03: download page, app on the new API, check-in, stores, shopping list, inbox; test
-  version at chappi.store/app/ (08030000002, code 246810).
-- U06a: shopper app rebuilt on the pilot design (owner's decision, DECISIONS.md): sign-in,
-  code, language, home, check-in, notifications, points, scan, give number, Me.
-- U06b: shops, shop page, basket, pickup orders (status, code, cancel, My orders), and the
-  shopping list (walk in, or order it from a chosen shop).
-- U06d: offers, bills with points and PIN, PIN, help and chat. U06e: every remaining design
-  screen; two order payment routes are contract and mock only (BACKLOG.md). EXPO_TOKEN pending.
+## Open
+- Order payments (transfer account, points, ledger hold and release) are T11, next.
+- Two contract routes (getOrderPayment, payOrderWithPoints) have no API yet (BACKLOG.md).
+- 93 contract routes had no API before T19; the build order is in DECISIONS.md and BACKLOG.md.
 
 ## Next task
-- Held at the T10 gate. Next after sign-off: T11, per the combined order.
+- T11 Payments, starting with order payments and the Payrep adapter, then T13 Bills.

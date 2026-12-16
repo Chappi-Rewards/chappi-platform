@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { createHmac } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
@@ -132,9 +133,20 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   subscribers.verification.push(posting.salesSubscriber);
   subscribers.risk.push(posting.riskSubscriber);
   // The shopper's shopping list, priced from live offers, and the in-app inbox.
-  const lists = orders({ pool, products: products.service, prices: shops.service });
+  // Pickup orders: handover codes are keyed from the sale QR key, so no new secret is needed.
+  const qrKey = qrKeyFrom(process.env);
+  const lists = orders({
+    pool,
+    products: products.service,
+    prices: shops.service,
+    offers: shops.service,
+    roleAt: (db, caller, storeId) => users.staff.storeRole(db, caller, storeId),
+    sales: sales.service,
+    codeKey: createHmac('sha256', qrKey).update('orders.handover').digest(),
+  });
   const inbox = inboxModule(pool);
   let delivering: NodeJS.Timeout | undefined;
+  let expiring: NodeJS.Timeout | undefined;
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
   try {
     await pool.query('SELECT 1');
@@ -184,9 +196,28 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
       notifications.sendQueued().catch((error: unknown) => log('error', 'Notification delivery failed', { error: String(error) }));
     }, 5000);
     delivering.unref();
+    // Cancels and refunds pickup orders the store did not accept in time.
+    expiring = setInterval(() => {
+      void (async () => {
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+          const ended = await lists.pickup.expireUnaccepted(client);
+          await client.query('COMMIT');
+          if (ended.length) log('info', 'Unaccepted orders cancelled', { orders: ended.length });
+        } catch (error) {
+          await client.query('ROLLBACK');
+          log('error', 'Order expiry failed', { error: String(error) });
+        } finally {
+          client.release();
+        }
+      })();
+    }, 15_000);
+    expiring.unref();
     const close = async () => {
       clearInterval(indexing);
       clearInterval(delivering);
+      clearInterval(expiring);
       await relay.stop();
       await app?.close();
       await Promise.all([pool.end(), redis.quit()]);
