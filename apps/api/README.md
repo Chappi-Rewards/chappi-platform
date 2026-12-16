@@ -16,6 +16,11 @@ network address is the direct peer. Behind edge proxies, set `TRUSTED_PROXY_CIDR
 comma-separated list of their explicitly trusted IP addresses or CIDRs. Invalid entries stop
 startup; do not trust networks that include untrusted clients.
 
+The shopper web app at chappi.store/app calls the API from a browser. Set `WEB_APP_ORIGINS` to
+its origin (`https://chappi.store`; comma-separate more). Only exact https origins are accepted,
+`localhost` aside; with none set, browsers may not call the API at all. Tokens travel in the
+Authorization header, so no cookies or credentials are allowed across sites.
+
 Every POST, PUT, PATCH and DELETE requires one `Idempotency-Key` of 8 to 200 characters.
 The key is scoped to the verified caller; reusing it for a different request returns 409.
 Handlers must perform all PostgreSQL writes through `currentTransaction()` from `src/idempotency.ts`

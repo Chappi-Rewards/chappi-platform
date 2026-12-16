@@ -268,4 +268,9 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   hosting. It moves to Nobus with the rest if Pages limits it.
 - Public release waits for the production API. The brought-in shopper app still calls the old
   development backend; it reaches the new API with U06 and T20.
+- D02 (16 December 2026): the shopper app's sign-in, points, history and sale QR claim moved to
+  the new API ahead of the rest of T20, so the downloaded app works when production opens. The
+  old backend's check-in, shop list, shopping list and inbox are out of the app until U06 brings
+  them back on new routes. GET /v1/me/points/history was added for the history screen. The API
+  allows browser calls only from WEB_APP_ORIGINS (https://chappi.store), without credentials.
 

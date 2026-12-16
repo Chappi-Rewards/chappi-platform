@@ -2870,6 +2870,30 @@
           "404": {"$ref": "#/components/responses/NotFound"}
         }
       }
+    },
+    "/v1/me/points/history": {
+      "get": {
+        "tags": ["Ledger"],
+        "operationId": "listMyPointsHistory",
+        "summary": "What moved the shopper's points, newest first: earnings, spends, expiries and reversals, with the store when one was involved",
+        "parameters": [
+          {"name": "cursor", "in": "query", "required": false, "schema": {"type": "string"}},
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "integer", "minimum": 1, "maximum": 100}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PointsActivityPage"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
     }
   },
   "components": {
@@ -5252,6 +5276,29 @@
         "type": "object",
         "required": ["pointsRateBps"],
         "properties": {"pointsRateBps": {"type": "integer", "minimum": 50, "maximum": 500}}
+      },
+      "PointsActivity": {
+        "type": "object",
+        "required": ["id", "points", "kind", "description", "storeId", "at"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "points": {"type": "integer", "description": "Points added (positive) or taken (negative)"},
+          "kind": {
+            "type": "string",
+            "description": "The ledger transaction kind, such as sale_rewards, redemption or points_expiry"
+          },
+          "description": {"type": "string", "description": "In English, for the shopper"},
+          "storeId": {"oneOf": [{"$ref": "#/components/schemas/Id"}, {"type": "null"}]},
+          "at": {"$ref": "#/components/schemas/Timestamp"}
+        }
+      },
+      "PointsActivityPage": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/PointsActivity"}},
+          "nextCursor": {"type": ["string", "null"]}
+        }
       }
     }
   }

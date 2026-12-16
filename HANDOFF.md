@@ -20,7 +20,9 @@
 ## Side task D01: app downloads
 - Android file builds (apk-staging, apk-production), the web app at chappi.store/app/, an
   update banner and the APK manifest script; download page in Website PR #9.
-- Public release waits for production and for the app to use the new API (BACKLOG.md).
+- D02: the shopper app now calls the new API (sign-in, points, history, sale QR claim);
+  GET /v1/me/points/history added; browser calls allowed from WEB_APP_ORIGINS.
+- Public release waits for production on Nobus and the T10 sign-off.
 
 ## Next task
 - Held at the T10 gate. Next after sign-off: T11, per the combined order.

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { api, Account, ApiError, LedgerEntry, StoreInfo, Product, ShoppingList, AppNotification } from './src/api';
+import { api, Account, ApiError, LedgerEntry, onSessionChange, readSession, type Session } from './src/api';
 import { isOn } from './src/flags';
 import { pointsFor, POINT_VALUE_TEXT } from './src/points';
 import { notify, session } from './src/platform';
@@ -8,10 +8,10 @@ import { checkForUpdate, fromWebsite, type UpdateOffer } from './src/updates';
 import { View, Text, ScrollView, TouchableOpacity, TextInput, StatusBar, StyleSheet, BackHandler, Linking, Platform, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Home, Store, ScanLine, Gift, UserRound, Bell, ChevronRight, Clock3, ShoppingBasket, Flame, CircleHelp, Shield, FileText, X, Phone, Globe, Zap, Check, ArrowLeft, History, Plus, Minus, TicketPercent } from 'lucide-react-native';
+import { Home, Store, ScanLine, Gift, UserRound, ChevronRight, Clock3, ShoppingBasket, Flame, CircleHelp, Shield, FileText, X, Phone, Globe, Zap, Check, ArrowLeft, History, TicketPercent } from 'lucide-react-native';
 
 type Tab = 'Home'|'Stores'|'Scan'|'Redeem'|'Profile';
-type Screen = 'main'|'history'|'missions'|'shopping'|'notifications'|'security'|'faqs'|'support'|'privacy'|'terms'|'storeDetail';
+type Screen = 'main'|'history'|'missions'|'security'|'faqs'|'support'|'privacy'|'terms';
 type RewardType = 'Airtime'|'Data'|'Electricity';
 type RedemptionModal =
   | { type: 'notice'; title: string; message: string }
@@ -36,7 +36,7 @@ function Card({children,style}:{children:React.ReactNode;style?:StyleProp<ViewSt
 function AppContent() {
   const [tab,setTab] = useState<Tab>('Home');
   const [screen,setScreen] = useState<Screen>('main');
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<Session | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [update, setUpdate] = useState<UpdateOffer | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
@@ -46,40 +46,19 @@ function AppContent() {
   const [loginCode, setLoginCode] = useState('');
   const [codeRequested, setCodeRequested] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
-  const [checkinBusy, setCheckinBusy] = useState(false);
-  const checkinInFlight = useRef(false);
   const [history, setHistory] = useState<LedgerEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
-  const [storesList, setStoresList] = useState<StoreInfo[]>([]);
-  const [storesLoading, setStoresLoading] = useState(false);
-  const [storesError, setStoresError] = useState('');
   const [scanBusy, setScanBusy] = useState(false);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [shoppingList, setShoppingList] = useState<ShoppingList | null>(null);
-  const [shoppingLoading, setShoppingLoading] = useState(false);
-  const [shoppingError, setShoppingError] = useState('');
-  const [shoppingAttempt, setShoppingAttempt] = useState(0);
-  const [shoppingBusy, setShoppingBusy] = useState(false);
-  const shoppingInFlight = useRef(false);
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [notificationsLoading, setNotificationsLoading] = useState(false);
-  const [notificationsError, setNotificationsError] = useState('');
-  const [notificationsAttempt, setNotificationsAttempt] = useState(0);
-  const [notificationsBusy, setNotificationsBusy] = useState(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [scanning, setScanning] = useState(false);
   const scanHandled = useRef(false);
   const points = account?.points ?? 0;
-  const hasCheckedInToday = account?.checkedInToday ?? false;
-  const currentStreak = account?.streak ?? 0;
-  const streakDay = currentStreak === 0 ? 0 : ((currentStreak - 1) % 10) + 1;
   const [rewardType,setRewardType] = useState<RewardType>('Airtime');
   const [network,setNetwork] = useState('');
   const [phone,setPhone] = useState('');
   const [meterNumber,setMeterNumber] = useState('');
   const [amount,setAmount] = useState('500');
-  const [activeStore,setActiveStore] = useState<StoreInfo | null>(null);
   const [redemptionModal,setRedemptionModal] = useState<RedemptionModal | null>(null);
   const pointsCost = pointsFor(Number(amount));
 
@@ -119,21 +98,38 @@ function AppContent() {
 
     return () => subscription.remove();
   }, [screen, tab, redemptionModal, scanning]);
+  // A renewed session is kept for the next launch; an ended one is forgotten.
+  useEffect(() => {
+    onSessionChange((next) => {
+      if (next) {
+        void session.set(SESSION_STORAGE_KEY, JSON.stringify(next));
+        setToken(next);
+      } else {
+        void session.remove(SESSION_STORAGE_KEY);
+        setToken(null);
+        setAccount(null);
+      }
+    });
+  }, []);
+
   useEffect(() => {
     let mounted = true;
     const restoreSession = async () => {
       setSessionLoading(true);
       setSessionError('');
       try {
-        const saved = await session.get(SESSION_STORAGE_KEY);
+        const saved = readSession(await session.get(SESSION_STORAGE_KEY));
         if (saved) {
           try {
             const result = await api.account(saved);
             if (mounted) { setToken(saved); setAccount(result); }
           } catch (error) {
+            // The session has ended (the refresh token was used or revoked): sign in again.
             if (error instanceof ApiError && error.status === 401) await session.remove(SESSION_STORAGE_KEY);
             else throw error;
           }
+        } else {
+          await session.remove(SESSION_STORAGE_KEY);
         }
       } catch (error) {
         if (mounted) setSessionError(errorMessage(error));
@@ -157,92 +153,6 @@ function AppContent() {
     }).finally(() => { if (active) setHistoryLoading(false); });
     return () => { active = false; };
   }, [screen, token]);
-
-  useEffect(() => {
-    if (tab !== 'Stores' || screen !== 'main' || !token) return;
-    let active = true;
-    setStoresLoading(true);
-    setStoresError('');
-    api.stores(token).then(result => {
-      if (active) setStoresList(result.stores);
-    }).catch(error => {
-      if (active) { setStoresList([]); setStoresError(errorMessage(error)); }
-    }).finally(() => { if (active) setStoresLoading(false); });
-    return () => { active = false; };
-  }, [tab, screen, token]);
-
-  useEffect(() => {
-    if (screen !== 'shopping' || !token) return;
-    let active = true;
-    setShoppingLoading(true);
-    setShoppingError('');
-    Promise.all([api.products(token), api.shoppingList(token)]).then(([catalogue, list]) => {
-      if (active) { setProducts(catalogue.products); setShoppingList(list); }
-    }).catch(error => {
-      if (active) { setProducts([]); setShoppingList(null); setShoppingError(errorMessage(error)); }
-    }).finally(() => { if (active) setShoppingLoading(false); });
-    return () => { active = false; };
-  }, [screen, token, shoppingAttempt]);
-
-  useEffect(() => {
-    if (screen !== 'notifications' || !token) return;
-    let active = true;
-    setNotificationsLoading(true);
-    setNotificationsError('');
-    api.notifications(token).then(result => {
-      if (active) setNotifications(result.notifications);
-    }).catch(error => {
-      if (active) { setNotifications([]); setNotificationsError(errorMessage(error)); }
-    }).finally(() => { if (active) setNotificationsLoading(false); });
-    return () => { active = false; };
-  }, [screen, token, notificationsAttempt]);
-
-  const markNotificationsRead = async () => {
-    if (!token || notificationsBusy) return;
-    setNotificationsBusy(true);
-    try {
-      const result = await api.markNotificationsRead(token);
-      setAccount(result.account);
-      setNotificationsAttempt(value => value + 1);
-    } catch (error) {
-      notify('Could not update notifications', errorMessage(error));
-    } finally {
-      setNotificationsBusy(false);
-    }
-  };
-
-  const updateShoppingItem = async (id: string, quantity: number) => {
-    if (!token || shoppingInFlight.current) return;
-    shoppingInFlight.current = true;
-    setShoppingBusy(true);
-    try { setShoppingList(await api.updateShoppingItem(token, id, quantity)); }
-    catch (error) {
-      notify('Could not update shopping list', `${errorMessage(error)} Refresh your list before retrying.`);
-    } finally {
-      shoppingInFlight.current = false;
-      setShoppingBusy(false);
-    }
-  };
-
-  const handleCheckIn = async () => {
-    if (!token || checkinInFlight.current || hasCheckedInToday) return;
-    checkinInFlight.current = true;
-    setCheckinBusy(true);
-    try {
-      const result = await api.checkIn(token);
-      setAccount(result.account);
-      notify('Check-in recorded', `You earned ${result.awarded} points.`);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
-        try { setAccount(await api.account(token)); }
-        catch (refreshError) { notify('Could not refresh account', errorMessage(refreshError)); return; }
-      }
-      notify('Check-in unavailable', errorMessage(error));
-    } finally {
-      checkinInFlight.current = false;
-      setCheckinBusy(false);
-    }
-  };
 
   const refreshAccount = async () => {
     if (!token) return;
@@ -270,9 +180,10 @@ function AppContent() {
     setScanning(false);
     setScanBusy(true);
     try {
-      const result = await api.claimPurchase(token, qrPayload);
-      setAccount(result.account);
-      notify('Purchase verified', `${result.awarded} points earned at ${result.merchantName}.`);
+      const result = await api.claimSale(token, qrPayload);
+      notify('Purchase verified', `Your purchase at ${result.storeName} is confirmed. Your points will show in a moment.`);
+      // Points post once the fraud check has run, usually within seconds.
+      setTimeout(() => { void refreshAccount(); }, 4000);
     } catch (error) {
       notify('Could not confirm purchase', `${errorMessage(error)} Refresh your points and history before retrying.`);
     } finally {
@@ -285,15 +196,14 @@ function AppContent() {
     setAuthBusy(true);
     try {
       if (!codeRequested) {
-        await api.requestCode(loginPhone);
+        await api.sendCode(loginPhone);
         setCodeRequested(true);
         notify('Code requested', 'Enter your verification code.');
       } else {
-        const result = await api.verifyCode(loginPhone, loginCode);
-        const nextAccount = await api.account(result.token);
-        await session.set(SESSION_STORAGE_KEY, result.token);
-        setToken(result.token);
-        setAccount(nextAccount);
+        const result = await api.signIn(loginPhone, loginCode);
+        await session.set(SESSION_STORAGE_KEY, JSON.stringify(result.session));
+        setToken(result.session);
+        setAccount(result.account);
         setLoginCode('');
       }
     } catch (error) {
@@ -307,15 +217,12 @@ function AppContent() {
     if (!token || authBusy) return;
     setAuthBusy(true);
     try {
-      try { await api.logout(token); }
+      try { await api.signOut(token); }
       catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error; }
       await session.remove(SESSION_STORAGE_KEY);
       setToken(null);
       setAccount(null);
       setHistory([]);
-      setProducts([]);
-      setShoppingList(null);
-      setNotifications([]);
       setLoginCode('');
       setCodeRequested(false);
       setTab('Home');
@@ -420,7 +327,7 @@ function AppContent() {
   }
 
   const topBar = <LinearGradient colors={['#2864F5','#3979F5']} start={{x:0,y:0}} end={{x:1,y:1}} style={s.topBar}>
-    <View style={s.greetingRow}><View><Text style={s.greeting}>Welcome to Chappi</Text><Text style={s.greetingSub}>Your loyalty, in one place</Text></View><TouchableOpacity onPress={()=>setScreen('notifications')} style={s.bell}><Bell size={20} color="white"/>{account.unreadCount > 0 && <View style={s.dot}/>}</TouchableOpacity></View>
+    <View style={s.greetingRow}><View><Text style={s.greeting}>Welcome to Chappi</Text><Text style={s.greetingSub}>Your loyalty, in one place</Text></View></View>
     <TouchableOpacity style={s.pointsStrip} onPress={()=>setScreen('history')}><View style={s.pointsLeft}><TicketPercent size={15} color="#FFD43B" /><Text style={s.pointsLabel}>Points balance</Text><ChevronRight size={13} color="white"/></View><Text style={s.pointsValue}>{points.toLocaleString('en-NG')}</Text><View style={s.historyLink}><History size={14} color="white"/><Text style={s.historyText}>History</Text><ChevronRight size={13} color="white"/></View></TouchableOpacity>
   </LinearGradient>;
 
@@ -497,74 +404,6 @@ function AppContent() {
         })}
       </ScrollView>
 
-      {isOn('checkInEarning') && (
-            <View style={s.card}>
-        <View style={s.shoppingRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={s.cardTitle}>Daily check-in</Text>
-            <Text style={s.smallMuted}>
-              Earn 1.5 points each day. Complete ten consecutive days for an extra 7.5 points.
-            </Text>
-          </View>
-          <View style={s.storeIcon}>
-            <Flame size={22} color={BLUE} />
-          </View>
-        </View>
-
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, marginBottom: 10 }}>
-          <Text style={s.smallMuted}>Consecutive check-ins</Text>
-          <Text style={{ fontSize: 11, color: BLUE, fontWeight: '700' }}>Day {streakDay} of 10</Text>
-        </View>
-
-        <View style={{ flexDirection: 'row', gap: 5 }}>
-          {Array.from({ length: 10 }, (_, index) => (
-            <View key={index} style={{
-              flex: 1,
-              height: 6,
-              borderRadius: 4,
-              backgroundColor: index < streakDay ? BLUE : '#E8EDF7',
-            }} />
-          ))}
-        </View>
-
-        <AppButton
-          title={checkinBusy ? 'Checking in...' : hasCheckedInToday ? 'Checked in today' : 'Check in and earn 1.5 points'}
-          onPress={handleCheckIn}
-          disabled={checkinBusy || hasCheckedInToday}
-        />
-        <Text style={s.smallMutedCenter}>
-          {hasCheckedInToday
-            ? 'Your next check-in is available tomorrow.'
-            : 'Your streak resets if you miss a day. Days are based on Lagos time.'}
-        </Text>
-        <TouchableOpacity onPress={refreshAccount}><Text style={[s.link, {textAlign:'center', marginTop:8}]}>Refresh points and check-in status</Text></TouchableOpacity>
-      </View>
-      )}
-<View style={[s.sectionHead, { marginTop: 25 }]}>
-        <Text style={s.sectionTitle}>Shopping list</Text>
-        <TouchableOpacity onPress={() => setScreen('shopping')}>
-          <Text style={s.link}>Manage</Text>
-        </TouchableOpacity>
-      </View>
-
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => setScreen('shopping')}
-      >
-        <Card>
-          <View style={s.shoppingRow}>
-            <View style={s.shoppingIcon}>
-              <ShoppingBasket size={23} color={BLUE} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={s.cardTitle}>Your shopping list</Text>
-              <Text style={s.smallMuted}>Plan your purchases with the Chappi catalogue</Text>
-            </View>
-            <ChevronRight size={19} color={MUTED} />
-          </View>
-        </Card>
-      </TouchableOpacity>
-
       <View style={[s.sectionHead, { marginTop: 25 }]}>
         <Text style={s.sectionTitle}>Recent activity</Text>
         <TouchableOpacity onPress={() => setScreen('history')}>
@@ -586,29 +425,21 @@ function AppContent() {
     </ScrollView>
   );
 
+  // Browsing shops comes with the shopper app upgrade (U06): nearby shops on a map.
   const stores = (
     <ScrollView contentContainerStyle={s.scrollContent}>
-      <Text style={s.pageIntro}>
-        Shop, earn points and discover offers at participating stores.
-      </Text>
-      {storesLoading ? <Text style={s.smallMuted}>Loading stores...</Text> : storesError ? <Text style={s.smallMuted}>{storesError}</Text> : storesList.length === 0 ? <Text style={s.smallMuted}>No participating stores are configured yet.</Text> : storesList.map(store => <TouchableOpacity
-        key={store.id}
-        onPress={() => { setActiveStore(store); setScreen('storeDetail'); }}
-      >
-        <Card>
-          <View style={s.storeRow}>
-            <View style={s.storeIcon}>
-              <Store color={BLUE} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={s.cardTitle}>{store.name}</Text>
-              <Text style={s.smallMuted}>Participating store</Text>
-              <Text style={s.storeStatus}>Earn points on eligible purchases</Text>
-            </View>
-            <ChevronRight color={MUTED} />
+      <Text style={s.pageIntro}>Shop, earn points and discover offers at Chappi shops.</Text>
+      <Card>
+        <View style={s.storeRow}>
+          <View style={s.storeIcon}>
+            <Store color={BLUE} />
           </View>
-        </Card>
-      </TouchableOpacity>)}
+          <View style={{ flex: 1 }}>
+            <Text style={s.cardTitle}>Chappi shops near you</Text>
+            <Text style={s.smallMuted}>The map of shops opens here soon. Until then, look for the Chappi sign and scan the QR at the till.</Text>
+          </View>
+        </View>
+      </Card>
     </ScrollView>
   );
 
@@ -828,126 +659,6 @@ function AppContent() {
         ))}
       </ScrollView>
     );
-    if(screen==='shopping') return (
-      <ScrollView contentContainerStyle={s.scrollContent}>
-        <Header title="Shopping List" onBack={back}/>
-
-        <Text style={s.pageIntro}>
-          Select products and quantities from Chappi's central catalogue.
-        </Text>
-
-        {shoppingLoading ? <Text style={s.smallMuted}>Loading catalogue...</Text> : shoppingError ? <Text style={s.smallMuted}>{shoppingError}</Text> : <>
-        {products.length === 0 && <Text style={s.smallMuted}>No products are currently published.</Text>}
-        {products.map(product => {
-          const item = shoppingList?.items.find(entry => entry.id === product.id);
-          const quantity = item?.quantity ?? 0;
-          return <Card key={product.id} style={s.shoppingRow}>
-            <View style={{flex:1}}>
-              <Text style={s.cardTitle}>{product.name}</Text>
-              <Text style={s.smallMuted}>{money((item?.priceKobo ?? product.priceKobo) / 100)}</Text>
-            </View>
-            <TouchableOpacity accessibilityLabel={`Remove one ${product.name}`} disabled={shoppingBusy || quantity === 0} onPress={() => updateShoppingItem(product.id, quantity - 1)} style={{padding:10, opacity:shoppingBusy || quantity === 0 ? 0.4 : 1}}>
-              <Minus size={18} color={BLUE}/>
-            </TouchableOpacity>
-            <Text style={s.cardTitle}>{quantity}</Text>
-            <TouchableOpacity accessibilityLabel={`Add one ${product.name}`} disabled={shoppingBusy} onPress={() => updateShoppingItem(product.id, quantity + 1)} style={{padding:10, opacity:shoppingBusy ? 0.4 : 1}}>
-              <Plus size={18} color={BLUE}/>
-            </TouchableOpacity>
-          </Card>;
-        })}
-        {shoppingList?.items.filter(item => !item.available).map(item => <Card key={item.id} style={s.shoppingRow}>
-          <View style={{flex:1}}><Text style={s.cardTitle}>{item.name}</Text><Text style={s.smallMuted}>Unavailable · Quantity {item.quantity}</Text></View>
-          <TouchableOpacity disabled={shoppingBusy} onPress={() => updateShoppingItem(item.id, 0)}><Text style={s.link}>Remove</Text></TouchableOpacity>
-        </Card>)}
-        <Card>
-          <Text style={s.cardTitle}>Basket estimate</Text>
-          <View style={{flexDirection:'row',justifyContent:'space-between',marginTop:16}}>
-            <Text style={s.smallMuted}>Estimated cost</Text>
-            <Text style={s.cardTitle}>{shoppingList?.estimate ? money(shoppingList.estimate.totalKobo / 100) : 'Unavailable'}</Text>
-          </View>
-          <View style={{flexDirection:'row',justifyContent:'space-between',marginTop:12}}>
-            <Text style={s.smallMuted}>Points to earn</Text>
-            <Text style={s.cardTitle}>{shoppingList?.estimate ? shoppingList.estimate.points.toLocaleString('en-NG') : 'Unavailable'}</Text>
-          </View>
-          <Text style={[s.smallMuted,{marginTop:12,lineHeight:18}]}>
-            Based on current catalogue prices. Actual prices and eligibility are confirmed at checkout.
-          </Text>
-        </Card>
-        </>}
-        <AppButton title="Refresh catalogue" onPress={() => setShoppingAttempt(value => value + 1)} disabled={shoppingLoading || shoppingBusy}/>
-      </ScrollView>
-    );    if(screen==='notifications') return (
-      <ScrollView contentContainerStyle={s.scrollContent}>
-        <Header title="Notifications" onBack={back}/>
-
-        <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:12}}>
-          <Text style={s.smallMuted}>{account.unreadCount} unread</Text>
-          <TouchableOpacity onPress={markNotificationsRead} disabled={notificationsBusy || account.unreadCount === 0}>
-            <Text style={{color:BLUE,fontWeight:'600'}}>Mark all as read</Text>
-          </TouchableOpacity>
-        </View>
-        {notificationsLoading ? <Text style={s.smallMuted}>Loading notifications...</Text> : notificationsError ? <>
-          <Text style={s.smallMuted}>{notificationsError}</Text>
-          <AppButton title="Try again" onPress={() => setNotificationsAttempt(value => value + 1)}/>
-        </> : notifications.length === 0 ? <Text style={s.smallMuted}>No notifications yet.</Text> : notifications.map(notification => <Card key={notification.id} style={{marginBottom:10}}>
-          <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
-            <View style={{width:38,height:38,borderRadius:19,backgroundColor:PALE,alignItems:'center',justifyContent:'center'}}>
-              <Bell size={19} color={BLUE}/>
-            </View>
-            <View style={{flex:1}}>
-              <Text style={s.cardTitle}>{notification.title}</Text>
-              <Text style={s.smallMuted}>{notification.message}</Text>
-              <Text style={[s.smallMuted,{marginTop:6}]}>{new Date(notification.createdAt).toLocaleString('en-NG')}</Text>
-            </View>
-            {!notification.read && <View style={{width:8,height:8,borderRadius:4,backgroundColor:BLUE}}/>}
-          </View>
-        </Card>)}
-      </ScrollView>
-    );
-    if(screen==='storeDetail') return (
-      <ScrollView contentContainerStyle={s.scrollContent}>
-        <Header title="Store details" onBack={back}/>
-        <View style={s.storeHero}>
-          <Store size={48} color={BLUE}/>
-        </View>
-        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:18}}>
-          <Text style={s.sectionTitle}>{activeStore?.name}</Text>
-          <Text style={{color:MUTED,fontSize:12,fontWeight:'600'}}>Participating merchant</Text>
-        </View>
-        <Text style={s.pageIntro}>
-          Shop at {activeStore?.name} and ask for a Chappi QR after a completed eligible purchase.
-        </Text>
-        <Card>
-          <Text style={s.cardTitle}>How to earn points</Text>
-          {[
-            'Shop for eligible products.',
-            'Complete payment at checkout.',
-            'Obtain a transaction-specific Chappi QR code from the merchant checkout.',
-            'Scan the transaction QR code in the Chappi app.',
-            'Points will be credited after successful transaction verification.'
-          ].map((item,index)=>(
-            <View key={item} style={{flexDirection:'row',alignItems:'center',gap:12,marginTop:14}}>
-              <View style={{width:28,height:28,borderRadius:14,backgroundColor:PALE,alignItems:'center',justifyContent:'center'}}>
-                <Text style={{color:BLUE,fontWeight:'700'}}>{index+1}</Text>
-              </View>
-              <Text style={[s.smallMuted,{flex:1}]}>{item}</Text>
-            </View>
-          ))}
-        </Card>
-        <Card>
-          <Text style={s.cardTitle}>Points eligibility</Text>
-          <Text style={s.smallMuted}>
-            Each store sets its own points rate. A purchase QR expires after 15 minutes and can be claimed once.
-          </Text>
-        </Card>
-        <Card>
-          <Text style={s.cardTitle}>Store information</Text>
-          <Text style={s.smallMuted}>Address, opening hours and contact details have not yet been configured.</Text>
-        </Card>
-        <AppButton title="Back to stores" onPress={()=>{setScreen('main');setTab('Stores')}}/>
-      </ScrollView>
-    );
-
     if(screen==='security' && isOn('placeholderPages')) return (
       <ScrollView contentContainerStyle={s.scrollContent}>
         <Header title="Security" onBack={back}/>

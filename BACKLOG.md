@@ -79,7 +79,8 @@ Fraud: run the 200 ms rule-time check against staging with the load test once st
 T10 gate: a flow test against staging (sign in, open store, add offer, record sale, confirm code, exact kobo on shopper, merchant and Chappi revenue accounts) once T01-2 is up, using a staging code reader or test numbers; then a person signs off.
 Notifications: retry failed queued deliveries with backoff; a receipt when a sale's rewards are reversed.
 T11: confirm Payrep's national microfinance licence, data-use clause and settlement file before building its shop account and terminal adapters.
-App downloads: connect the shopper app's sign-in, points, history and sale QR claim to the new API (/v1/auth, /v1/me/points, /v1/sale-claims) ahead of the rest of T20, so the downloaded app works at launch.
+Shopper app: register the push token after sign-in (PUT /v1/me/push-token) so receipts reach the phone; with T20.
+Shopper app: an in-app inbox route for receipts and messages (notify.messages), and nearby shops for the Stores tab; with U06 and T20.
 App downloads: a workflow that builds the web app and opens a pull request on the Website repository (needs a token for that repository in Actions secrets).
 App downloads: test the sale QR scanner in Safari on a real iPhone; the phone code covers any phone where it fails.
 App downloads: replace the Home Screen icons with exports from the vector brand mark.

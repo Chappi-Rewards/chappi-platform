@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Req } from '@nestjs/common';
+import { Controller, Get, Inject, Query, Req } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { POINT_VALUE_KOBO } from '../../../../../packages/config/params.js';
 import { Roles, type Caller, type GatewayRequest } from '../../gateway.js';
@@ -19,5 +19,16 @@ export class LedgerController {
   async getMyPoints(@Req() request: GatewayRequest & { caller: Caller }) {
     const points = await this.books.pointsOf(this.pool, request.caller.id);
     return { points, valueKobo: points * POINT_VALUE_KOBO };
+  }
+
+  // What moved the shopper's points, newest first.
+  @Get('points/history')
+  @Roles('shopper')
+  getMyPointsHistory(
+    @Req() request: GatewayRequest & { caller: Caller },
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.books.pointsHistory(this.pool, request.caller.id, { cursor, limit: limit ? Number(limit) || undefined : undefined });
   }
 }

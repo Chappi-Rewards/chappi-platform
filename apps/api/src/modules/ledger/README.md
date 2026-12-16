@@ -43,6 +43,9 @@ T04-1 built postings, T04-2 fee schedules and the merchant fee cap, T04-3 points
   the store (points already spent stay spent), the fee is refunded and the month's cap figures
   restored. A sale reversed before it posted never posts.
 - Route: `GET /v1/me/points` (shopper) gives `{ points, valueKobo }`.
+- Route: `GET /v1/me/points/history` (shopper): what moved the shopper's points, newest first,
+  one line per transaction with its points, kind, an English description and the store on the
+  other side when there is one (`service.pointsHistory`).
 - An account is named by party and purpose (`AccountRef`); it opens the first time it is used.
   Chappi and partner accounts have no owner; revenue accounts name their revenue line.
 

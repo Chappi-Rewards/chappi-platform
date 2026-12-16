@@ -14,6 +14,7 @@ export type {
   Entry,
   LedgerEntry,
   MerchantFee,
+  PointsActivity,
   PointsGapCheck,
   PointsSpent,
   Posted,

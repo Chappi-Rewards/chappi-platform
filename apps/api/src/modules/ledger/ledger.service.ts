@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { POINT_VALUE_KOBO } from '../../../../../packages/config/params.js';
 import { publishEvent } from '../../events.js';
 import { Accounts, type AccountRef, type RevenueLine } from './accounts.js';
 import { merchantMonth, recordMerchantSales, splitAtCap, type MerchantMonth } from './cap.js';
@@ -96,6 +97,27 @@ const signature = (rows: { account: string; amount: number }[]) =>
 
 // The only module that changes balances (rule 14). Callers pass their own database
 // transaction, so a posting commits or rolls back with the change that caused it.
+export interface PointsActivity {
+  id: string;
+  points: number;
+  kind: string;
+  description: string;
+  storeId: string | null;
+  at: string;
+}
+
+const ACTIVITY: Record<string, string> = {
+  sale_rewards: 'Points earned on a purchase',
+  campaign_reward: 'Bonus points from a brand offer',
+  migration: 'Points moved from the old Chappi app',
+  redemption: 'Points spent at a shop',
+  bill_purchase: 'Points spent on bills or airtime',
+  points_expiry: 'Points expired',
+  reversal: 'A purchase was reversed',
+  clawback: 'Unspent points taken back from a reversed purchase',
+  adjustment: 'Points adjusted by Chappi',
+};
+
 export class LedgerService {
   protected readonly accounts = new Accounts();
 
@@ -407,6 +429,40 @@ export class LedgerService {
 
   pointsOf(db: Pool | PoolClient, shopperId: string, at: Date = new Date()): Promise<number> {
     return pointsOf(db, shopperId, at);
+  }
+
+  // The shopper's points activity, newest first: one line per transaction that moved their
+  // points, with the store when a store was on the other side.
+  async pointsHistory(
+    db: Pool | PoolClient,
+    shopperId: string,
+    page: { cursor?: string; limit?: number } = {},
+  ): Promise<{ items: PointsActivity[]; nextCursor: string | null }> {
+    const limit = Math.min(100, Math.max(1, page.limit ?? 30));
+    const start = Math.max(0, Number(page.cursor ?? '0') || 0);
+    const rows = await db.query<{ id: string; kind: string; occurred_at: Date; kobo: string; store_id: string | null }>(
+      `WITH mine AS (
+         SELECT e.transaction_id, sum(e.amount_kobo) AS kobo
+         FROM ledger.entries e JOIN ledger.accounts a ON a.id = e.account_id
+         WHERE a.owner_type = 'shopper' AND a.owner_id = $1 AND a.purpose LIKE 'points\_%'
+         GROUP BY e.transaction_id HAVING sum(e.amount_kobo) <> 0)
+       SELECT t.id, t.kind, t.occurred_at, m.kobo,
+              (SELECT a2.owner_id FROM ledger.entries e2 JOIN ledger.accounts a2 ON a2.id = e2.account_id
+                WHERE e2.transaction_id = t.id AND a2.owner_type = 'merchant' LIMIT 1) AS store_id
+       FROM mine m JOIN ledger.transactions t ON t.id = m.transaction_id
+       ORDER BY t.occurred_at DESC, t.id DESC OFFSET $2 LIMIT $3`,
+      [shopperId, start, limit + 1],
+    );
+    const items = rows.rows.slice(0, limit).map((row) => ({
+      id: row.id,
+      // Points accounts are credit accounts: a credit (negative kobo) adds points.
+      points: -Number(row.kobo) / POINT_VALUE_KOBO,
+      kind: row.kind,
+      description: ACTIVITY[row.kind] ?? 'Points activity',
+      storeId: row.store_id,
+      at: row.occurred_at.toISOString(),
+    }));
+    return { items, nextCursor: rows.rows.length > limit ? String(start + limit) : null };
   }
 
   pointsOutstanding(db: Pool | PoolClient): Promise<number> {

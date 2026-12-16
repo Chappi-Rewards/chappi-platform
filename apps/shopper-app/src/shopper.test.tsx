@@ -4,12 +4,10 @@ import { isOn, type Flag } from './flags';
 import { pointsFor, POINT_VALUE_TEXT } from './points';
 
 const none: Record<Flag, string | undefined> = {
-  checkInEarning: undefined,
   missions: undefined,
   placeholderPages: undefined,
 };
 const all: Record<Flag, string | undefined> = {
-  checkInEarning: 'on',
   missions: 'on',
   placeholderPages: 'on',
 };
@@ -55,8 +53,16 @@ describe('screens', () => {
     expect(app).not.toMatch(/Check in daily/);
   });
 
-  it('keep check-in earning, missions and placeholder pages behind flags', () => {
-    expect(app).toMatch(/isOn\('checkInEarning'\) && \(/);
+  it('keep missions and placeholder pages behind flags, and call no retired route', () => {
+    for (const retired of [
+      '/checkins',
+      '/purchases/claim',
+      '/shopping-list',
+      '/notifications',
+      '/auth/request-code',
+    ]) {
+      expect(app).not.toContain(retired);
+    }
     for (const screen of [
       'missions',
       'security',

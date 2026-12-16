@@ -872,6 +872,7 @@ const EXAMPLES: Record<
     body: { priceKobo: 65000, stock: 40 },
   },
   getMyPoints: { path: '/v1/me/points', token: SHOPPER },
+  listMyPointsHistory: { path: '/v1/me/points/history', token: SHOPPER },
   setStorePointsRate: {
     path: '/v1/stores/st-alhaji-musa/points-rate',
     body: { pointsRateBps: 200 },

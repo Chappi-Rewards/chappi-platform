@@ -168,7 +168,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     express.get('/ready', (_request, response) => {
       void ready(pool, redis, relay).then((up) => response.status(up ? 200 : 503).json({ ready: up }));
     });
-    configureGateway(app, pool, redis, users.authenticator, process.env.TRUSTED_PROXY_CIDRS);
+    configureGateway(app, pool, redis, users.authenticator, process.env.TRUSTED_PROXY_CIDRS, process.env.WEB_APP_ORIGINS);
     relay.start();
     // Sends queued products to the search index every couple of seconds.
     indexing = setInterval(() => {

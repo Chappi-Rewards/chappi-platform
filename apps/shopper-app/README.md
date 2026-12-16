@@ -9,8 +9,16 @@ Chappi-Rewards/mobile-app at commit 86d90cb, and upgraded in T20. App ID: `store
 EXPO_PUBLIC_API_URL=https://... pnpm --filter @chappi/shopper-app start
 ```
 
-The app talks to the API at `EXPO_PUBLIC_API_URL`. Until T03 and T08 port its routes, it
-expects the current backend's routes (docs/spec/current-backend-map.md).
+The app talks to the Chappi API at `EXPO_PUBLIC_API_URL` (`src/api.ts`): sign-in by phone
+code, the profile and points balance, points history, the sale QR claim and sign-out. It keeps
+the session (a short token and a one-use refresh token) and renews it once when the token
+expires; a session saved by the old app means signing in again. Every write carries an
+`Idempotency-Key`. After a claim, the sale is verified at once and its points show a few seconds
+later, once the fraud check has run, so the app refreshes the balance after 4 seconds.
+
+The old backend's daily check-in, shop list, shopping list and notification inbox have no
+route on the API. They are out of the app until the shopper app upgrade (U06) brings them back
+on the new routes; the Stores tab says the map of shops opens soon.
 
 ## Builds
 
@@ -27,7 +35,6 @@ A development build may turn one on for testing with `EXPO_PUBLIC_FLAG_<NAME>=on
 
 | Flag | Variable | Hides |
 | --- | --- | --- |
-| checkInEarning | EXPO_PUBLIC_FLAG_CHECK_IN_EARNING | Daily check-in card (unfunded points) |
 | missions | EXPO_PUBLIC_FLAG_MISSIONS | Missions quick action and screen |
 | placeholderPages | EXPO_PUBLIC_FLAG_PLACEHOLDER_PAGES | Security, Support, Privacy, Terms |
 
