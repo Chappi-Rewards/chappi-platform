@@ -2437,6 +2437,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{orderId}/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the shopper pays for a pickup order by bank transfer: a one-time account for this order's total
+         * @description The account is a one-time account at the shop accounts bank (Payrep), valid until the order's acceptance deadline. The money is held until handover and refunded if the order is cancelled.
+         */
+        get: operations["getOrderPayment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{orderId}/pay-with-points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay a pickup order from the shopper's points, approved with the transaction PIN or fingerprint
+         * @description The points are held until handover and returned if the order is cancelled.
+         */
+        post: operations["payOrderWithPoints"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4000,6 +4040,19 @@ export interface components {
         };
         InboxUnread: {
             unread: number;
+        };
+        OrderPayment: {
+            orderId: components["schemas"]["Id"];
+            amountKobo: components["schemas"]["Kobo"];
+            bankName: string;
+            accountNumber: string;
+            accountName: string;
+            expiresAt: components["schemas"]["Timestamp"];
+            /** @description True once the transfer has arrived */
+            paid: boolean;
+        };
+        OrderPointsPayment: {
+            approval: components["schemas"]["Approval"];
         };
     };
     responses: {
@@ -8400,6 +8453,66 @@ export interface operations {
             };
             401: components["responses"]["Unauthorised"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getOrderPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPayment"];
+                };
+            };
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    payOrderWithPoints: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                orderId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderPointsPayment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            423: components["responses"]["Locked"];
         };
     };
 }

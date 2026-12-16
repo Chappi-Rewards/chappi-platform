@@ -14,6 +14,8 @@ import {
 import { displayPhone, internationalPhone } from './phone';
 import { customerIdFor } from './bills';
 import { daysLeft } from './offers';
+import { atShop } from './listShop';
+import { placeOnMap } from './map';
 
 describe('points', () => {
   it('values one point at one naira', () => {
@@ -183,5 +185,50 @@ describe('bills and offers', () => {
     expect(daysLeft('2026-12-25', now)).toBe(9);
     expect(daysLeft('2026-12-16', now)).toBe(0);
     expect(daysLeft('2026-12-01', now)).toBe(0);
+  });
+});
+
+describe('shops map and the list at a shop', () => {
+  it('places shops inside the map, north at the top', () => {
+    const [north, south] = placeOnMap(
+      [
+        { lat: 9.1, lng: 7.4 },
+        { lat: 9.0, lng: 7.5 },
+      ],
+      350,
+      200,
+    );
+    expect(north).toEqual({ x: 28, y: 28 });
+    expect(south).toEqual({ x: 322, y: 172 });
+    expect(placeOnMap([], 350, 200)).toEqual([]);
+  });
+
+  it('prices each list item at the chosen shop, or marks it missing', () => {
+    const shop = {
+      name: 'Alhaji Musa Stores',
+      distance: null,
+      pointsRateBps: 100,
+      offers: [
+        { productId: 'p-malt', name: 'Malt', priceKobo: 40_000, inStock: true },
+        {
+          productId: 'p-rice',
+          name: 'Rice',
+          priceKobo: 950_000,
+          inStock: false,
+        },
+      ],
+    };
+    expect(
+      atShop(
+        [
+          { id: 'p-malt', quantity: 5 },
+          { id: 'p-rice', quantity: 1 },
+        ],
+        shop,
+      ),
+    ).toEqual([
+      { id: 'p-malt', priceKobo: 40_000, points: 20 },
+      { id: 'p-rice', priceKobo: null, points: 0 },
+    ]);
   });
 });

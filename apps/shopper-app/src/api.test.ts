@@ -157,6 +157,8 @@ describe('the shopper app on the Chappi API', () => {
       storeName: 'Mallam Sani Provisions',
       totalKobo: 345_000,
       points: 44,
+      pointsRedeemed: 0,
+      amountDueKobo: 345_000,
     });
     expect(calls[0]).toMatchObject({
       method: 'POST',
@@ -167,6 +169,8 @@ describe('the shopper app on the Chappi API', () => {
       storeName: '',
       totalKobo: 1_000,
       points: 0,
+      pointsRedeemed: 0,
+      amountDueKobo: 1_000,
     });
   });
 

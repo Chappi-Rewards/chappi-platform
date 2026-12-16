@@ -175,3 +175,12 @@ export const STORE_CLOSE_RECONCILIATION_TOLERANCE_BPS = 50;
 export const BRAND_RESULTS_MAX_MINUTES = 5;
 export const OFFLINE_SALE_VERIFICATION_MAX_HOURS = 24;
 export const FRAUD_CHECK_UNDER_MILLISECONDS = 200;
+
+// Shopper app (U06e). Provisional until counsel and support confirm them (DECISIONS.md): the
+// privacy policy version recorded with each consent answer, where the terms and the privacy
+// policy are published, and the support number for WhatsApp and calls (empty: the app sends the
+// shopper to the in-app chat instead).
+export const PRIVACY_POLICY_VERSION = 'draft-2026-12';
+export const TERMS_URL = 'https://chappi.store/terms';
+export const PRIVACY_POLICY_URL = 'https://chappi.store/privacy';
+export const SUPPORT_PHONE: string = '';

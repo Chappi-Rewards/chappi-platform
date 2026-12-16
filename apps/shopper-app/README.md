@@ -33,6 +33,13 @@ carries an `Idempotency-Key`.
 - Basket, order placed, order status with the pickup code and steps, cancel, and My orders.
 - Shopping list: search to add, quantities, the estimate at today's lowest prices; walk in with
   a tick list, or order the list for pickup from a chosen shop.
+- After a scan, earn points on the sale or pay it with points and the PIN; paid-with-points
+  receipt.
+- Shops map (drawn from shop locations, with the shopper when the browser shares a location),
+  the shopping list priced at a chosen shop, and pickup orders paid by transfer to a one-time
+  account or with points; directions to the shop.
+- Privacy and consent switches, terms and privacy policy links, WhatsApp and call (the chat
+  until a support number is set in params), and Something is wrong on a points entry.
 - Offers tab and an offer's page (brand campaigns live at Chappi shops), and the top offer on
   Home.
 - Airtime, data, electricity and TV paid with points, approved with the transaction PIN.

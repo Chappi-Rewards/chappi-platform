@@ -87,10 +87,8 @@ Shopper app: ask for location in the Stores tab and pass lat and lng, so nearby 
 App downloads: an EXPO_TOKEN for the Chappi Expo organisation in Actions secrets, then a workflow that builds the Android file.
 Notifications: give each inbox message its template key, so the app can show it in the shopper's language (titles are English from the API today).
 Contract mock: record check-ins and claimed sales in the shopper's points history, so the test version's History matches its balance.
-Pickup orders: paying for the order in the app (design SOrderPay, bank transfer to a one-time account) needs a payment route for orders in Payments; today the order is placed and paid at the shop.
-Shops tab: the map of nearby shops (design SShops) needs the phone's location and a map component.
-Shopping list: points per item and prices at a chosen shop (design SList, Change) need a shop-priced list route; the list shows today's lowest prices across shops.
-Shopper app: pay with points at the till (designs SPayScan, SPayConfirm, SApprove) needs a route that shows a scanned sale before it is claimed.
-Shopper app: privacy and consent switches (design SConsent) need the privacy policy version from counsel in params.ts; the terms and privacy policy pages need counsel's documents.
-Shopper help: WhatsApp and call buttons need the confirmed Chappi support number as a parameter.
 Contract mock: seed one live brand offer, so the test version's Offers tab shows one.
+Payments API: build GET /v1/orders/{orderId}/payment (a one-time Payrep account per order) and POST /v1/orders/{orderId}/pay-with-points; they are in the contract and mock only, and the shopper app calls them.
+Shopper app params to confirm: PRIVACY_POLICY_VERSION from counsel, TERMS_URL and PRIVACY_POLICY_URL once the pages are on chappi.store, SUPPORT_PHONE for WhatsApp and calls (empty sends shoppers to the in-app chat).
+Shopper app: a native location permission (expo-location) so phones order shops by distance and show the shopper on the map; the web build uses the browser's location.
+Shopper app: show the scanned sale's shop and amount before the shopper chooses to earn or pay with points (needs a sale preview route).

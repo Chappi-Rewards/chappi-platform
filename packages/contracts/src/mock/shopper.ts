@@ -7,18 +7,25 @@ import {
 } from '../../../config/params.js';
 import { lagosDate } from './fixtures.js';
 import { error, ok, type Context, type Handler, type S } from './reply.js';
+import { approve } from './sales.js';
 
 // The shopper app's daily check-in, shopping list and inbox, kept per mock state.
 type Extra = {
   checkIns: Map<string, number>; // Lagos day -> streak that day
   list: Map<string, number>; // product -> quantity
   readIds: Set<string>;
+  paidOrders: Set<string>;
 };
 const extras = new WeakMap<object, Extra>();
 function extra(ctx: Context): Extra {
   let found = extras.get(ctx.state);
   if (!found) {
-    found = { checkIns: new Map(), list: new Map(), readIds: new Set() };
+    found = {
+      checkIns: new Map(),
+      list: new Map(),
+      readIds: new Set(),
+      paidOrders: new Set(),
+    };
     extras.set(ctx.state, found);
   }
   return found;
@@ -187,5 +194,43 @@ export const shopperHandlers: Record<string, Handler> = {
     if (refused) return refused;
     for (const item of inbox(ctx).items) extra(ctx).readIds.add(item.id);
     return ok({ unread: 0 });
+  },
+
+  // A one-time account per order at the shop accounts bank; the digits come from the order ID.
+  getOrderPayment: (ctx) => {
+    const refused = shopperOnly(ctx);
+    if (refused) return refused;
+    const order = ctx.state.orders.find((o) => o.id === ctx.params.orderId);
+    if (!order) return error(404, 'not_found', 'No such order');
+    let n = 0;
+    for (const c of order.id) n = (n * 31 + c.charCodeAt(0)) % 1_000_000_000;
+    return ok({
+      orderId: order.id,
+      amountKobo: order.totalKobo,
+      bankName: 'Payrep MFB',
+      accountNumber: String(8_000_000_000 + n),
+      accountName: `CHAPPI ORDER ${order.id.slice(-4).toUpperCase()}`,
+      expiresAt: order.acceptBy,
+      paid: extra(ctx).paidOrders.has(order.id),
+    });
+  },
+
+  payOrderWithPoints: (ctx) => {
+    const refused = shopperOnly(ctx);
+    if (refused) return refused;
+    const order = ctx.state.orders.find((o) => o.id === ctx.params.orderId);
+    if (!order) return error(404, 'not_found', 'No such order');
+    if (order.status === 'cancelled' || extra(ctx).paidOrders.has(order.id))
+      return error(409, 'not_payable', 'This order is paid or cancelled');
+    const points = Math.ceil(order.totalKobo / POINT_VALUE_KOBO);
+    if (ctx.state.shopper.points < points)
+      return error(409, 'not_enough_points', 'Not enough points');
+    const approval = (ctx.body as { approval?: S['Approval'] } | null)
+      ?.approval;
+    const denied = approve(ctx, approval);
+    if (denied) return denied;
+    ctx.state.shopper.points -= points;
+    extra(ctx).paidOrders.add(order.id);
+    return ok(order);
   },
 };

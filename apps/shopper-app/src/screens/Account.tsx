@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import {
   Button,
   Field,
   color,
+  fontStyle,
   space,
   useT,
 } from '../../../../packages/mobile-core/src/index.js';
@@ -19,7 +20,7 @@ import {
 } from '../../../../packages/config/params.js';
 import type { SupportTicket } from '../api.js';
 import { Icon } from '../icons.js';
-import { Body, Done, Notice, Panel, Row, Screen } from '../ui.js';
+import { Body, Done, Notice, Row, Screen } from '../ui.js';
 
 // Set the transaction PIN, or change it with the current one.
 export function Pin({
@@ -100,16 +101,38 @@ const QUESTIONS: Question[] = ['missing', 'points', 'expiry', 'orders'];
 
 export function Help({
   onChat,
+  onWhatsApp,
+  onCall,
   onAnswer,
   onBack,
 }: {
   onChat: () => void;
+  onWhatsApp: () => void;
+  onCall: () => void;
   onAnswer: (question: Question) => void;
   onBack: () => void;
 }) {
   const t = useT();
   return (
     <Screen title={t('shopper.help.title')} onBack={onBack}>
+      <View style={styles.tiles}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onWhatsApp}
+          style={[styles.tile, styles.tileGreen]}
+        >
+          <Icon name="chat" tint={color.ink} />
+          <Text style={styles.tileText}>{t('help.whatsapp')}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onCall}
+          style={styles.tile}
+        >
+          <Icon name="phone" tint={color['blue-deep']} />
+          <Text style={styles.tileText}>{t('help.call')}</Text>
+        </Pressable>
+      </View>
       <Row
         icon="chat"
         title={t('shopper.help.chat')}
@@ -227,28 +250,36 @@ export function HelpChat({
   );
 }
 
-// Download a copy of your data, or delete the account.
-export function YourData({
+export type ConsentPurpose = 'marketing' | 'credit_data_share';
+const PURPOSES: ConsentPurpose[] = ['marketing', 'credit_data_share'];
+
+// Privacy and consent (design SConsent): what the shopper shares, a copy of their data, or
+// deleting the account.
+export function Privacy({
+  consents,
   points,
   busy,
+  onConsent,
   onDownload,
   onDelete,
   onBack,
 }: {
+  consents: Record<string, boolean>;
   points: number;
   busy: boolean;
+  onConsent: (purpose: ConsentPurpose, granted: boolean) => void;
   onDownload: () => void;
   onDelete: () => void;
   onBack: () => void;
 }) {
   const t = useT();
   const [confirm, setConfirm] = useState(false);
-  return (
-    <Screen
-      title={confirm ? t('shopper.data.deleteTitle') : t('shopper.data.title')}
-      onBack={confirm ? () => setConfirm(false) : onBack}
-      footer={
-        confirm ? (
+  if (confirm)
+    return (
+      <Screen
+        title={t('shopper.data.deleteTitle')}
+        onBack={() => setConfirm(false)}
+        footer={
           <>
             <Button
               label={t('shopper.data.spendFirst')}
@@ -264,40 +295,89 @@ export function YourData({
               fullWidth
             />
           </>
-        ) : (
-          <>
-            <Button
-              label={t('shopper.data.download')}
-              onPress={onDownload}
-              kind="quiet"
-              status={busy ? 'loading' : 'ready'}
-              fullWidth
-            />
-            <Button
-              label={t('shopper.data.delete')}
-              onPress={() => setConfirm(true)}
-              kind="danger"
-              fullWidth
-            />
-          </>
-        )
-      }
-    >
-      {confirm ? (
+        }
+      >
         <Body>
           {t('shopper.data.deleteBody', { points: formatCount(points) })}
         </Body>
-      ) : (
-        <Panel>
-          <View style={styles.dataHead}>
-            <Icon name="shield" tint={color['blue-deep']} />
-            <Body strong>{t('shopper.data.private')}</Body>
+      </Screen>
+    );
+  return (
+    <Screen
+      title={t('shopper.data.title')}
+      onBack={onBack}
+      footer={
+        <>
+          <Button
+            label={t('shopper.data.download')}
+            onPress={onDownload}
+            kind="quiet"
+            status={busy ? 'loading' : 'ready'}
+            fullWidth
+          />
+          <Button
+            label={t('shopper.data.delete')}
+            onPress={() => setConfirm(true)}
+            kind="danger"
+            fullWidth
+          />
+        </>
+      }
+    >
+      <Body small muted>
+        {t('shopper.data.body')}
+      </Body>
+      {PURPOSES.map((purpose) => {
+        const on = consents[purpose] ?? false;
+        return (
+          <View key={purpose} style={[styles.consent, on && styles.consentOn]}>
+            <View style={styles.consentText}>
+              <Body strong small>
+                {t(`shopper.consent.${purpose}`)}
+              </Body>
+              <Body small muted>
+                {on ? t('shopper.consent.on') : t('shopper.consent.off')}
+              </Body>
+            </View>
+            <Switch
+              value={on}
+              onValueChange={(granted) => onConsent(purpose, granted)}
+              accessibilityLabel={t(`shopper.consent.${purpose}`)}
+              trackColor={{ true: color.blue, false: color.line }}
+            />
           </View>
-          <Body small muted>
-            {t('shopper.data.body')}
-          </Body>
-        </Panel>
-      )}
+        );
+      })}
+    </Screen>
+  );
+}
+
+// Where the terms of use and the privacy policy are published.
+export function Terms({
+  onOpen,
+  onBack,
+}: {
+  onOpen: (which: 'terms' | 'privacy') => void;
+  onBack: () => void;
+}) {
+  const t = useT();
+  return (
+    <Screen title={t('shopper.terms.title')} onBack={onBack}>
+      <Body small muted>
+        {t('shopper.terms.body')}
+      </Body>
+      <Row
+        icon="doc"
+        title={t('shopper.terms.terms')}
+        note={t('shopper.help.read')}
+        onPress={() => onOpen('terms')}
+      />
+      <Row
+        icon="shield"
+        title={t('shopper.terms.privacy')}
+        note={t('shopper.help.read')}
+        onPress={() => onOpen('privacy')}
+      />
     </Screen>
   );
 }
@@ -330,5 +410,26 @@ const styles = StyleSheet.create({
   bubble: { borderRadius: 14, padding: space[3], maxWidth: '82%' },
   them: { backgroundColor: color['blue-tint'], alignSelf: 'flex-start' },
   me: { backgroundColor: color.blue, alignSelf: 'flex-end' },
-  dataHead: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  tiles: { flexDirection: 'row', gap: space[3] },
+  tile: {
+    flex: 1,
+    minHeight: 84,
+    borderRadius: 14,
+    backgroundColor: color['blue-tint'],
+    padding: space[3],
+    justifyContent: 'space-between',
+  },
+  tileGreen: { backgroundColor: color.ugu },
+  tileText: { ...fontStyle('text', 900), fontSize: 14, color: color.ink },
+  consent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    borderWidth: 1.5,
+    borderColor: color.line,
+    borderRadius: 14,
+    padding: space[3],
+  },
+  consentOn: { borderColor: color.blue, backgroundColor: color['blue-tint'] },
+  consentText: { flex: 1 },
 });

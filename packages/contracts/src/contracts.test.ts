@@ -887,6 +887,17 @@ const EXAMPLES: Record<
     path: '/v1/me/notifications/read',
     token: SHOPPER,
   },
+  getOrderPayment: {
+    path: '/v1/orders/order-1/payment',
+    token: SHOPPER,
+    setup: placeOrder,
+  },
+  payOrderWithPoints: {
+    path: '/v1/orders/order-1/pay-with-points',
+    body: { approval: { method: 'pin', pin: SAMPLE_SHOPPER_PIN } },
+    token: SHOPPER,
+    setup: placeOrder,
+  },
   setStorePointsRate: {
     path: '/v1/stores/st-alhaji-musa/points-rate',
     body: { pointsRateBps: 200 },

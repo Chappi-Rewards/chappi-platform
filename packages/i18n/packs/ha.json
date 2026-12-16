@@ -1282,6 +1282,62 @@
     "shopper.data.spendFirst": "",
     "shopper.data.doneTitle": "",
     "shopper.data.doneAccess": "",
-    "shopper.data.doneDeletion": ""
+    "shopper.data.doneDeletion": "",
+    "shopper.consent.marketing": "",
+    "shopper.consent.credit_data_share": "",
+    "shopper.consent.on": "",
+    "shopper.consent.off": "",
+    "shopper.terms.title": "",
+    "shopper.terms.rowDetail": "",
+    "shopper.terms.body": "",
+    "shopper.terms.terms": "",
+    "shopper.terms.privacy": "",
+    "shopper.points.wrong": "",
+    "shopper.shops.map": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.list.shownFor": "",
+    "shopper.list.anyShop": "",
+    "shopper.list.has": "",
+    "shopper.list.priceAt": "",
+    "shopper.list.atShop": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.list.notHere": "",
+    "shopper.list.atName": "",
+    "shopper.basket.payWith": "",
+    "shopper.basket.transfer": "",
+    "shopper.basket.points": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.basket.transferNote": "",
+    "shopper.basket.pointsNote": "",
+    "shopper.orderPay.title": "",
+    "shopper.orderPay.button": "",
+    "shopper.orderPay.amount": "",
+    "shopper.orderPay.bank": "",
+    "shopper.orderPay.account": "",
+    "shopper.orderPay.name": "",
+    "shopper.orderPay.note": "",
+    "shopper.orderPay.paid": "",
+    "shopper.order.directions": "",
+    "shopper.pay.title": "",
+    "shopper.pay.found": "",
+    "shopper.pay.available": "",
+    "shopper.pay.onlyAtShop": "",
+    "shopper.pay.earn": "",
+    "shopper.pay.decline": "",
+    "shopper.pay.withPoints": "",
+    "shopper.pay.withPointsBody": "",
+    "shopper.pay.approve": "",
+    "shopper.pay.doneTitle": "",
+    "shopper.pay.doneBody": {
+      "one": "",
+      "other": ""
+    },
+    "shopper.pay.due": ""
   }
 }

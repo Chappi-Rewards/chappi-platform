@@ -32,6 +32,7 @@ export type StoreInfo = {
   area: string;
   landmark: string;
   distanceM: number | null;
+  location: { lat: number; lng: number } | null;
 };
 export type CheckInState = {
   checkedInToday: boolean;
@@ -154,6 +155,22 @@ function toList(reply: ListReply): ShoppingList {
   };
 }
 type SessionReply = { token: string; refreshToken: string; me: Me };
+export type SaleClaimed = {
+  storeName: string;
+  totalKobo: number;
+  points: number;
+  pointsRedeemed: number;
+  amountDueKobo: number;
+};
+export type OrderPayment = {
+  orderId: string;
+  amountKobo: number;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  expiresAt: string;
+  paid: boolean;
+};
 type Sale = {
   id: string;
   storeId: string;
@@ -161,6 +178,8 @@ type Sale = {
   totalKobo: number;
   pointsEarned: number;
   brandPointsEarned: number;
+  pointsRedeemed?: number;
+  amountDueKobo?: number;
 };
 
 let apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
@@ -389,6 +408,7 @@ export const api = {
         area: string;
         landmark: string;
         distanceM: number | null;
+        location?: { lat: number; lng: number };
       }[];
     }>(session, `/v1/stores${query}`);
     return {
@@ -398,6 +418,7 @@ export const api = {
         area: s.area,
         landmark: s.landmark,
         distanceM: s.distanceM,
+        location: s.location ?? null,
       })),
     };
   },
@@ -455,6 +476,7 @@ export const api = {
       area: string;
       landmark: string;
       pointsRateBps: number;
+      location?: { lat: number; lng: number };
     }>(session, `/v1/stores/${storeId}`);
     return {
       id: store.id,
@@ -462,6 +484,7 @@ export const api = {
       area: store.area,
       landmark: store.landmark,
       distanceM: null,
+      location: store.location ?? null,
       pointsRateBps: store.pointsRateBps,
     };
   },
@@ -588,17 +611,21 @@ export const api = {
       method: 'POST',
       body: { text },
     }),
+  // Paying with points needs the shopper's PIN; earning needs nothing more than the scan.
   claimSale: async (
     session: Session,
     qrPayload: string,
-  ): Promise<{
-    storeName: string;
-    totalKobo: number;
-    points: number;
-  }> => {
+    payWithPin?: string,
+  ): Promise<SaleClaimed> => {
     const sale = await signed<Sale>(session, '/v1/sale-claims', {
       method: 'POST',
-      body: { token: qrPayload, payWithPoints: false },
+      body: payWithPin
+        ? {
+            token: qrPayload,
+            payWithPoints: true,
+            approval: { method: 'pin', pin: payWithPin },
+          }
+        : { token: qrPayload, payWithPoints: false },
     });
     const store = await signed<{ name: string }>(
       session,
@@ -608,8 +635,33 @@ export const api = {
       storeName: store?.name ?? '',
       totalKobo: sale.totalKobo,
       points: sale.pointsEarned + sale.brandPointsEarned,
+      pointsRedeemed: sale.pointsRedeemed ?? 0,
+      amountDueKobo: sale.amountDueKobo ?? sale.totalKobo,
     };
   },
+  orderPayment: (session: Session, orderId: string) =>
+    signed<OrderPayment>(session, `/v1/orders/${orderId}/payment`),
+  payOrderWithPoints: (session: Session, orderId: string, pin: string) =>
+    signed<Order>(session, `/v1/orders/${orderId}/pay-with-points`, {
+      method: 'POST',
+      body: { approval: { method: 'pin', pin } },
+    }),
+  consents: async (session: Session): Promise<Record<string, boolean>> => {
+    const list = await signed<{
+      items: { purpose: string; granted: boolean }[];
+    }>(session, '/v1/me/consents');
+    return Object.fromEntries(list.items.map((c) => [c.purpose, c.granted]));
+  },
+  setConsent: (
+    session: Session,
+    purpose: string,
+    granted: boolean,
+    policyVersion: string,
+  ) =>
+    signed<object>(session, '/v1/me/consents', {
+      method: 'POST',
+      body: { purpose, granted, policyVersion, source: 'shopper_app' },
+    }),
 };
 
 export const testing = { request, signed };

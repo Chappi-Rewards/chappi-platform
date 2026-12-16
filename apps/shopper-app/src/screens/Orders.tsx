@@ -10,26 +10,54 @@ import {
   formatDate,
   formatNaira,
 } from '../../../../packages/i18n/src/index.mjs';
-import type { Order } from '../api.js';
+import { useState } from 'react';
+import { Field } from '../../../../packages/mobile-core/src/index.js';
+import { POINT_VALUE_KOBO } from '../../../../packages/config/params.js';
+import type { Order, OrderPayment } from '../api.js';
 import { pointsFor, totalKobo, type Basket } from '../basket.js';
 import { Icon } from '../icons.js';
-import { Body, Display, Done, Line, Panel, Row, Screen } from '../ui.js';
+import {
+  Body,
+  Choices,
+  Display,
+  Done,
+  Line,
+  Notice,
+  Panel,
+  Row,
+  Screen,
+} from '../ui.js';
 
 type T = ReturnType<typeof useT>;
+
+export type PayWith = 'transfer' | 'points';
 
 export function Cart({
   basket,
   busy,
+  points,
+  pinSet,
+  problem,
   onPlace,
+  onSetPin,
   onBack,
 }: {
   basket: Basket;
   busy: boolean;
-  onPlace: () => void;
+  points: number;
+  pinSet: boolean;
+  problem: string | null;
+  onPlace: (payWith: PayWith, pin: string) => void;
+  onSetPin: () => void;
   onBack: () => void;
 }) {
   const t = useT();
   const total = totalKobo(basket);
+  const enough = points * POINT_VALUE_KOBO >= total;
+  const [payWith, setPayWith] = useState<PayWith>('transfer');
+  const [pin, setPin] = useState('');
+  const ready =
+    payWith === 'transfer' || (pinSet && enough && /^\d{4}$/.test(pin));
   return (
     <Screen
       title={t('shopper.basket.title')}
@@ -37,8 +65,10 @@ export function Cart({
       footer={
         <Button
           label={t('shopper.basket.place', { amount: formatNaira(total) })}
-          onPress={onPlace}
-          status={busy ? 'loading' : basket.lines.length ? 'ready' : 'empty'}
+          onPress={() => onPlace(payWith, pin)}
+          status={
+            busy ? 'loading' : basket.lines.length && ready ? 'ready' : 'empty'
+          }
           fullWidth
         />
       }
@@ -78,6 +108,47 @@ export function Cart({
           last
         />
       </Panel>
+      <Body small strong>
+        {t('shopper.basket.payWith')}
+      </Body>
+      <Choices
+        label={t('shopper.basket.payWith')}
+        options={[
+          { value: 'transfer', label: t('shopper.basket.transfer') },
+          {
+            value: 'points',
+            label: t('shopper.basket.points', { count: points }),
+          },
+        ]}
+        value={payWith}
+        onChange={setPayWith}
+      />
+      <Body small muted>
+        {payWith === 'transfer'
+          ? t('shopper.basket.transferNote')
+          : enough
+            ? t('shopper.basket.pointsNote')
+            : t('shopper.bills.short')}
+      </Body>
+      {payWith === 'points' && enough ? (
+        pinSet ? (
+          <Field
+            label={t('shopper.pin.enter')}
+            value={pin}
+            onChange={setPin}
+            keyboard="number-pad"
+            secure
+          />
+        ) : (
+          <Button
+            label={t('shopper.pin.setFirst')}
+            onPress={onSetPin}
+            kind="quiet"
+            fullWidth
+          />
+        )
+      ) : null}
+      {problem ? <Notice>{problem}</Notice> : null}
       <Body small muted>
         {t('shopper.basket.pickup')}
       </Body>
@@ -85,18 +156,96 @@ export function Cart({
   );
 }
 
+// Pay a pickup order by bank transfer to its own one-time account (design SOrderPay).
+export function OrderPay({
+  payment,
+  onPaid,
+  onBack,
+}: {
+  payment: OrderPayment | null;
+  onPaid: () => void;
+  onBack: () => void;
+}) {
+  const t = useT();
+  return (
+    <Screen
+      title={t('shopper.orderPay.title')}
+      onBack={onBack}
+      footer={
+        <Button
+          label={t('shopper.orderPay.paid')}
+          onPress={onPaid}
+          status={payment ? 'ready' : 'empty'}
+          fullWidth
+        />
+      }
+    >
+      {payment ? (
+        <>
+          <Panel>
+            <Line
+              label={t('shopper.orderPay.amount')}
+              value={formatNaira(payment.amountKobo)}
+            />
+            <Line label={t('shopper.orderPay.bank')} value={payment.bankName} />
+            <Line
+              label={t('shopper.orderPay.account')}
+              value={payment.accountNumber}
+            />
+            <Line
+              label={t('shopper.orderPay.name')}
+              value={payment.accountName}
+              strong
+              last
+            />
+          </Panel>
+          <Body small muted>
+            {t('shopper.orderPay.note', {
+              time: formatDate(payment.expiresAt, 'en-NG', 'time'),
+            })}
+          </Body>
+        </>
+      ) : (
+        <Body muted>{t('state.loading')}</Body>
+      )}
+    </Screen>
+  );
+}
+
 export function OrderPlaced({
   order,
+  paidWithPoints,
+  onPay,
   onOpen,
 }: {
   order: Order;
+  paidWithPoints: boolean;
+  onPay: () => void;
   onOpen: () => void;
 }) {
   const t = useT();
   return (
     <Screen
       footer={
-        <Button label={t('shopper.order.see')} onPress={onOpen} fullWidth />
+        paidWithPoints ? (
+          <Button label={t('shopper.order.see')} onPress={onOpen} fullWidth />
+        ) : (
+          <>
+            <Button
+              label={t('shopper.orderPay.button', {
+                amount: formatNaira(order.totalKobo),
+              })}
+              onPress={onPay}
+              fullWidth
+            />
+            <Button
+              label={t('shopper.order.see')}
+              onPress={onOpen}
+              kind="quiet"
+              fullWidth
+            />
+          </>
+        )
       }
     >
       <Done
@@ -138,11 +287,13 @@ export function OrderStatus({
   order,
   cancelling,
   onCancel,
+  onDirections,
   onBack,
 }: {
   order: Order;
   cancelling: boolean;
   onCancel: () => void;
+  onDirections: () => void;
   onBack: () => void;
 }) {
   const t = useT();
@@ -166,14 +317,24 @@ export function OrderStatus({
         </View>
       }
       footer={
-        order.status === 'placed' ? (
-          <Button
-            label={t('shopper.order.cancel')}
-            onPress={onCancel}
-            kind="danger"
-            status={cancelling ? 'loading' : 'ready'}
-            fullWidth
-          />
+        live ? (
+          <>
+            <Button
+              label={t('shopper.order.directions')}
+              onPress={onDirections}
+              kind="quiet"
+              fullWidth
+            />
+            {order.status === 'placed' ? (
+              <Button
+                label={t('shopper.order.cancel')}
+                onPress={onCancel}
+                kind="danger"
+                status={cancelling ? 'loading' : 'ready'}
+                fullWidth
+              />
+            ) : null}
+          </>
         ) : null
       }
     >
