@@ -268,6 +268,21 @@ select test_helpers.expect_error(
     values (gen_random_uuid(), 'airtime', 'MTN airtime', '\x01', 50000, 'store_payout', 'fake', gen_random_uuid(), 'success', 500)$$,
   '23514', 'bills: only a points purchase uses points');
 
+-- ------------------------------------------------------------ support
+select test_helpers.expect_error(
+  $$insert into support.tickets (subject, from_user_id, status) values ('No points', gen_random_uuid(), 'resolved')$$,
+  '23514', 'support: a resolved ticket names who resolved it, when and how');
+select test_helpers.expect_error(
+  $$insert into support.tickets (subject, from_user_id) values ('No points', gen_random_uuid())$$,
+  '23514', 'support: a ticket is about a store or a shopper');
+do $$ declare t uuid; begin
+  insert into support.tickets (subject, from_user_id, shopper_id) values ('No points', gen_random_uuid(), gen_random_uuid()) returning id into t;
+  insert into support.messages (ticket_id, from_side, author_user_id, author_name, text) values (t, 'customer', gen_random_uuid(), 'Aisha', 'Hello');
+  perform test_helpers.expect_error(
+    format($f$update support.messages set text = 'changed' where ticket_id = %L$f$, t),
+    '23001', 'support: messages cannot be edited');
+end $$;
+
 -- ------------------------------------------------------------- supply
 select test_helpers.expect_error(
   $$insert into supply.restock_orders (store_id, supplier_id, status, total_kobo, routing_fee_kobo, routing_fee_transaction_id)
@@ -605,7 +620,7 @@ select test_helpers.expect_error(
   $$insert into platform.event_trace_context (source_schema, event_id, traceparent) values ('', '00000000-0000-7000-8000-000000000002', 'trace')$$,
   '23514', 'trace context: empty schema is refused');
 select test_helpers.ok(
-  (select count(*) from information_schema.tables where table_name = 'outbox') = 12,
+  (select count(*) from information_schema.tables where table_name = 'outbox') = 13,
   'every publishing schema has an outbox');
 select test_helpers.ok(
   (select count(*) from ledger.fee_schedules) = 12 and

@@ -16,6 +16,7 @@ import {
 } from './modules/identity/index.js';
 import { inboxModule, NotificationsSaleCode, NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
 import { orders } from './modules/orders/index.js';
+import { support } from './modules/support/index.js';
 import { bills, FakeBillsPartner, type BillsPartner } from './modules/bills/index.js';
 import { FakePaymentPartner, payments, PAYMENTS_ORDERS_SUBSCRIBER, type PaymentPartner } from './modules/payments/index.js';
 import { barcodeRegistry, catalogueSearch, channelAdapters } from './adapters.js';
@@ -186,6 +187,14 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     roleAt: (db, caller, storeId) => users.staff.storeRole(db, caller, storeId),
     ledger: books,
   });
+  // Support tickets from the apps and the ops inbox.
+  const help = support({
+    pool,
+    nameOf: async (caller) => (await users.service.meForRead(caller)).name ?? '',
+    storeOf: async (caller) => caller.storeId ?? (await users.service.meForRead(caller)).storeIds[0] ?? null,
+    stores: shops.service,
+    activity: (db, storeId) => sales.service.storeActivity(db, storeId),
+  });
   let delivering: NodeJS.Timeout | undefined;
   let expiring: NodeJS.Timeout | undefined;
   let refunding: NodeJS.Timeout | undefined;
@@ -217,7 +226,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module, help.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };
