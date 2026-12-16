@@ -1,34 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { isOn, type Flag } from './flags';
 import { pointsFor, POINT_VALUE_TEXT } from './points';
-
-const none: Record<Flag, string | undefined> = {
-  missions: undefined,
-  placeholderPages: undefined,
-};
-const all: Record<Flag, string | undefined> = {
-  missions: 'on',
-  placeholderPages: 'on',
-};
-
-describe('flags', () => {
-  it('are off unless set', () => {
-    for (const flag of Object.keys(none) as Flag[])
-      expect(isOn(flag, none, true)).toBe(false);
-  });
-
-  it('turn on only in a development build', () => {
-    for (const flag of Object.keys(all) as Flag[]) {
-      expect(isOn(flag, all, true)).toBe(true);
-      expect(isOn(flag, all, false)).toBe(false);
-    }
-  });
-
-  it('take only the exact value on', () => {
-    expect(isOn('missions', { ...none, missions: 'true' }, true)).toBe(false);
-  });
-});
+import { streakFor } from './checkin';
+import { displayPhone, internationalPhone } from './phone';
 
 describe('points', () => {
   it('values one point at one naira', () => {
@@ -45,32 +19,96 @@ describe('points', () => {
 });
 
 describe('screens', () => {
-  const app = readFileSync('apps/shopper-app/App.tsx', 'utf8');
+  const dir = 'apps/shopper-app/src';
+  const files = [
+    'App.tsx',
+    'api.ts',
+    ...readdirSync(`${dir}/screens`).map((f) => `screens/${f}`),
+  ];
+  const code = files.map((f) => readFileSync(`${dir}/${f}`, 'utf8')).join('\n');
+  const en = JSON.parse(
+    readFileSync('packages/i18n/packs/en.json', 'utf8'),
+  ) as { strings: Record<string, unknown> };
+  const words = JSON.stringify(
+    Object.entries(en.strings).filter(([k]) => k.startsWith('shopper.')),
+  );
 
-  it('show none of the retired rates', () => {
-    expect(app).not.toMatch(/10 points/);
-    expect(app).not.toMatch(/₦10 /);
-    expect(app).not.toMatch(/Check in daily/);
+  it('show none of the retired rates or the shop-scans-shopper QR', () => {
+    expect(words).not.toMatch(/10 points = /);
+    expect(words).not.toMatch(/1\.5 points/);
+    expect(words).not.toMatch(/My QR/);
+    expect(words).not.toMatch(/Show this at the till/);
   });
 
-  it('keep missions and placeholder pages behind flags, and call no retired route', () => {
+  it('call no route of the old backend', () => {
     for (const retired of [
       '/checkins',
       '/purchases/claim',
-      '/shopping-list',
-      '/notifications',
       '/auth/request-code',
     ]) {
-      expect(app).not.toContain(retired);
+      expect(code).not.toContain(retired);
     }
-    for (const screen of [
-      'missions',
-      'security',
-      'support',
-      'privacy',
-      'terms',
-    ]) {
-      expect(app).toMatch(new RegExp(`if\\(screen==='${screen}' && isOn\\('`));
-    }
+  });
+
+  it('use only keys the English pack defines', () => {
+    const used = new Set(code.match(/'shopper\.[A-Za-z.]+'/g) ?? []);
+    for (const key of used)
+      expect(en.strings, key).toHaveProperty([key.slice(1, -1)]);
+  });
+});
+
+describe('daily check-in', () => {
+  const state = (streak: number, done: boolean, today: number) => ({
+    checkedInToday: done,
+    streak,
+    todayPoints: today,
+    lagosDay: '2026-12-16',
+  });
+
+  it('builds to 10 days at 1 point, then 2 a day', () => {
+    expect(streakFor(state(4, false, 1))).toMatchObject({
+      barDays: 4,
+      daysToBoost: 6,
+      boosted: false,
+      earned: 4,
+    });
+    expect(streakFor(state(10, false, 2))).toMatchObject({
+      barDays: 10,
+      boosted: true,
+      todayPoints: 2,
+    });
+    expect(streakFor(state(12, true, 2))).toMatchObject({
+      barDays: 10,
+      boosted: true,
+      earned: 14,
+    });
+  });
+
+  it('starts from nothing before the first check-in', () => {
+    expect(streakFor(null)).toMatchObject({
+      days: 0,
+      barDays: 0,
+      todayPoints: 1,
+      daysToBoost: 10,
+    });
+  });
+});
+
+describe('phone numbers', () => {
+  it('take the ways shoppers type them', () => {
+    for (const typed of [
+      '0806 551 4410',
+      '08065514410',
+      '8065514410',
+      '+234 806 551 4410',
+      '2348065514410',
+    ])
+      expect(internationalPhone(typed)).toBe('+2348065514410');
+    expect(displayPhone('+2348065514410')).toBe('0806 551 4410');
+  });
+
+  it('refuse what is not a Nigerian mobile number', () => {
+    for (const typed of ['', '0806 551', '01 234 5678', '0606 551 4410'])
+      expect(internationalPhone(typed)).toBeNull();
   });
 });

@@ -53,6 +53,7 @@ const me = {
   phone: '+2348031234567',
   name: 'Amina Bello',
   roles: ['shopper'],
+  language: 'ha',
 };
 
 describe('the shopper app on the Chappi API', () => {
@@ -78,6 +79,7 @@ describe('the shopper app on the Chappi API', () => {
         phone: '+2348031234567',
         name: 'Amina Bello',
         points: 69,
+        language: 'ha',
       },
     });
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
@@ -127,18 +129,34 @@ describe('the shopper app on the Chappi API', () => {
     const calls = serve([
       [
         200,
-        { id: 's-1', storeId: 'st-1', status: 'verified', totalKobo: 345_000 },
+        {
+          id: 's-1',
+          storeId: 'st-1',
+          status: 'verified',
+          totalKobo: 345_000,
+          pointsEarned: 34,
+          brandPointsEarned: 10,
+        },
       ],
       [200, { id: 'st-1', name: 'Mallam Sani Provisions' }],
       [
         200,
-        { id: 's-2', storeId: 'st-2', status: 'verified', totalKobo: 1_000 },
+        {
+          id: 's-2',
+          storeId: 'st-2',
+          status: 'verified',
+          totalKobo: 1_000,
+          pointsEarned: 0,
+          brandPointsEarned: 0,
+        },
       ],
       [500, {}],
     ]);
     const session = { token: 't-1', refreshToken: 'r-1' };
     expect(await api.claimSale(session, 'qr-token')).toEqual({
       storeName: 'Mallam Sani Provisions',
+      totalKobo: 345_000,
+      points: 44,
     });
     expect(calls[0]).toMatchObject({
       method: 'POST',
@@ -146,7 +164,9 @@ describe('the shopper app on the Chappi API', () => {
       body: { token: 'qr-token', payWithPoints: false },
     });
     expect(await api.claimSale(session, 'qr-2')).toEqual({
-      storeName: 'the shop',
+      storeName: '',
+      totalKobo: 1_000,
+      points: 0,
     });
   });
 
@@ -184,6 +204,8 @@ describe('the shopper app on the Chappi API', () => {
           points: 69,
           description: 'Points earned on a purchase',
           createdAt: '2026-12-16T10:00:00.000Z',
+          kind: 'sale_rewards',
+          storeId: 'st-1',
         },
       ],
     });

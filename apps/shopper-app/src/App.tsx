@@ -1,0 +1,573 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  BackHandler,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Translator } from '../../../packages/i18n/src/index.mjs';
+import {
+  I18nProvider,
+  color,
+  fontStyle,
+  useT,
+} from '../../../packages/mobile-core/src/index.js';
+import {
+  api,
+  ApiError,
+  onSessionChange,
+  readSession,
+  type Account,
+  type AppNotification,
+  type CheckInState,
+  type LedgerEntry,
+  type Session,
+} from './api.js';
+import { Icon, type IconName } from './icons.js';
+import { internationalPhone } from './phone.js';
+import { session as storage } from './platform.js';
+import { checkForUpdate, fromWebsite, type UpdateOffer } from './updates.js';
+import { Notice } from './ui.js';
+import { CheckIn } from './screens/CheckIn.js';
+import { Home, type HomeAction } from './screens/Home.js';
+import { Me } from './screens/Me.js';
+import { Notices } from './screens/Notices.js';
+import { Points, PointsDetail } from './screens/Points.js';
+import { GiveNumber, Scan, ScanDone } from './screens/Scan.js';
+import { EnterCode, Language, SignIn } from './screens/SignIn.js';
+
+const SESSION_KEY = 'chappi_session_token';
+const LANGUAGE_KEY = 'chappi_language';
+
+export type Place =
+  | 'signIn'
+  | 'code'
+  | 'language'
+  | 'home'
+  | 'checkIn'
+  | 'notices'
+  | 'points'
+  | 'pointsDetail'
+  | 'scan'
+  | 'giveNumber'
+  | 'scanDone'
+  | 'me';
+
+type Tab = 'home' | 'scan' | 'me';
+const TABS: {
+  place: Tab;
+  icon: IconName;
+  key: 'shopper.tab.home' | 'shopper.tab.scan' | 'shopper.tab.me';
+}[] = [
+  { place: 'home', icon: 'home', key: 'shopper.tab.home' },
+  { place: 'scan', icon: 'scan', key: 'shopper.tab.scan' },
+  { place: 'me', icon: 'user', key: 'shopper.tab.me' },
+];
+
+// Where Back goes from each screen that is not a tab.
+const PARENT: Record<Exclude<Place, Tab | 'signIn'>, Place> = {
+  code: 'signIn',
+  language: 'me',
+  checkIn: 'home',
+  notices: 'home',
+  points: 'home',
+  pointsDetail: 'points',
+  giveNumber: 'scan',
+  scanDone: 'home',
+};
+
+function isTab(place: Place): place is Tab {
+  return TABS.some((tab) => tab.place === place);
+}
+
+export function App({ testVersion }: { testVersion: boolean }) {
+  // The language is kept on the phone and, once signed in, on the account, so it follows the
+  // shopper to any phone.
+  const { translator, saveToAccount } = useMemo(() => {
+    const account: { save: ((code: string) => Promise<void>) | null } = {
+      save: null,
+    };
+    const translator = new Translator(undefined, {
+      load: () => storage.get(LANGUAGE_KEY),
+      save: async (code) => {
+        await storage.set(LANGUAGE_KEY, code);
+        await account.save?.(code);
+      },
+    });
+    void translator.restore();
+    return {
+      translator,
+      saveToAccount: (save: ((code: string) => Promise<void>) | null) => {
+        account.save = save;
+      },
+    };
+  }, []);
+  return (
+    <I18nProvider translator={translator}>
+      <Shell
+        testVersion={testVersion}
+        translator={translator}
+        saveToAccount={saveToAccount}
+      />
+    </I18nProvider>
+  );
+}
+
+function Shell({
+  testVersion,
+  translator,
+  saveToAccount,
+}: {
+  testVersion: boolean;
+  translator: Translator;
+  saveToAccount: (save: ((code: string) => Promise<void>) | null) => void;
+}) {
+  const t = useT();
+  const [place, setPlace] = useState<Place>('signIn');
+  const [languageBack, setLanguageBack] = useState<Place>('me');
+  const [restoring, setRestoring] = useState(true);
+  const [token, setToken] = useState<Session | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [phone, setPhone] = useState('');
+  const [signInProblem, setSignInProblem] = useState<string | null>(null);
+  const [signInBusy, setSignInBusy] = useState(false);
+  const [checkIn, setCheckIn] = useState<CheckInState | null>(null);
+  const [checkingIn, setCheckingIn] = useState(false);
+  const [notices, setNotices] = useState<AppNotification[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [history, setHistory] = useState<LedgerEntry[]>([]);
+  const [stores, setStores] = useState<Record<string, string>>({});
+  const [entry, setEntry] = useState<LedgerEntry | null>(null);
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanProblem, setScanProblem] = useState<string | null>(null);
+  const [claimed, setClaimed] = useState<{
+    storeName: string;
+    totalKobo: number;
+    points: number;
+  } | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [update, setUpdate] = useState<UpdateOffer | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const explain = useCallback(
+    (error: unknown) =>
+      error instanceof ApiError && error.status < 500
+        ? error.message
+        : t('state.error'),
+    [t],
+  );
+
+  const go = useCallback((next: Place) => {
+    setProblem(null);
+    setPlace(next);
+  }, []);
+  const back = useCallback(() => {
+    if (place === 'language') return go(languageBack);
+    if (isTab(place) || place === 'signIn') return go('home');
+    go(PARENT[place]);
+  }, [place, languageBack, go]);
+
+  // A renewed session is kept for the next launch; an ended one is forgotten.
+  useEffect(() => {
+    onSessionChange((next) => {
+      if (next) {
+        void storage.set(SESSION_KEY, JSON.stringify(next));
+        setToken(next);
+      } else {
+        void storage.remove(SESSION_KEY);
+        setToken(null);
+        setAccount(null);
+        setPlace('signIn');
+      }
+    });
+  }, []);
+
+  const enter = useCallback(
+    async (next: Session, nextAccount: Account) => {
+      setToken(next);
+      setAccount(nextAccount);
+      saveToAccount(async (code) => {
+        await api.setLanguage(next, code);
+      });
+      // A language chosen on another phone follows the shopper here.
+      if (nextAccount.language && nextAccount.language !== translator.language)
+        await translator
+          .setLanguage(nextAccount.language)
+          .catch(() => undefined);
+      setPlace('home');
+    },
+    [saveToAccount, translator],
+  );
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const saved = readSession(await storage.get(SESSION_KEY));
+      if (!saved) {
+        await storage.remove(SESSION_KEY);
+        return;
+      }
+      try {
+        const restored = await api.account(saved);
+        if (active) await enter(saved, restored);
+      } catch (error) {
+        // The session has ended: sign in again.
+        if (error instanceof ApiError && error.status === 401)
+          await storage.remove(SESSION_KEY);
+      }
+    })().finally(() => {
+      if (active) setRestoring(false);
+    });
+    if (fromWebsite()) void checkForUpdate().then(setUpdate);
+    return () => {
+      active = false;
+    };
+  }, [enter]);
+
+  const refresh = useCallback(async () => {
+    if (!token) return;
+    const [nextAccount, nextCheckIn, inbox] = await Promise.all([
+      api.account(token),
+      api.checkInState(token),
+      api.notifications(token),
+    ]);
+    setAccount(nextAccount);
+    setCheckIn(nextCheckIn);
+    setNotices(inbox.notifications);
+    setUnread(inbox.unread);
+  }, [token]);
+
+  useEffect(() => {
+    if (place === 'home')
+      refresh().catch((error) => setProblem(explain(error)));
+  }, [place, refresh, explain]);
+
+  useEffect(() => {
+    if (!token || (place !== 'points' && place !== 'pointsDetail')) return;
+    let active = true;
+    setLoading(true);
+    Promise.all([api.history(token), api.stores(token)])
+      .then(([page, list]) => {
+        if (!active) return;
+        setHistory(page.entries);
+        setStores(Object.fromEntries(list.stores.map((s) => [s.id, s.name])));
+      })
+      .catch((error) => active && setProblem(explain(error)))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [token, place === 'points', explain]);
+
+  // Android's back button follows the same map as the Back arrow.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (place === 'home' || place === 'signIn') return false;
+      back();
+      return true;
+    });
+    return () => sub.remove();
+  }, [place, back]);
+
+  const sendCode = async () => {
+    const full = internationalPhone(phone);
+    if (!full) return setSignInProblem(t('shopper.signIn.invalid'));
+    setSignInBusy(true);
+    setSignInProblem(null);
+    try {
+      await api.sendCode(full);
+      go('code');
+    } catch (error) {
+      setSignInProblem(explain(error));
+    } finally {
+      setSignInBusy(false);
+    }
+  };
+
+  const signIn = async (code: string) => {
+    const full = internationalPhone(phone);
+    if (!full || signInBusy) return;
+    setSignInBusy(true);
+    setSignInProblem(null);
+    try {
+      const result = await api.signIn(full, code);
+      await storage.set(SESSION_KEY, JSON.stringify(result.session));
+      await enter(result.session, result.account);
+    } catch (error) {
+      setSignInProblem(explain(error));
+    } finally {
+      setSignInBusy(false);
+    }
+  };
+
+  const doCheckIn = async () => {
+    if (!token) return;
+    setCheckingIn(true);
+    try {
+      const result = await api.checkIn(token);
+      setCheckIn(result.state);
+      setAccount(await api.account(token));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409)
+        setCheckIn(await api.checkInState(token).catch(() => checkIn));
+      else setProblem(explain(error));
+    } finally {
+      setCheckingIn(false);
+    }
+  };
+
+  const claim = async (payload: string) => {
+    if (!token) return;
+    setScanBusy(true);
+    setScanProblem(null);
+    try {
+      setClaimed(await api.claimSale(token, payload));
+      go('scanDone');
+    } catch (error) {
+      setScanProblem(explain(error));
+    } finally {
+      setScanBusy(false);
+    }
+  };
+
+  const openNotices = async () => {
+    go('notices');
+    if (!token || unread === 0) return;
+    try {
+      const result = await api.markNotificationsRead(token);
+      setUnread(result.unread);
+      setNotices((items) => items.map((item) => ({ ...item, read: true })));
+    } catch (error) {
+      setProblem(explain(error));
+    }
+  };
+
+  const signOut = async () => {
+    if (!token) return;
+    setSigningOut(true);
+    try {
+      await api.signOut(token);
+    } catch {
+      // Ending the session on this phone matters more than telling the server.
+    }
+    await storage.remove(SESSION_KEY);
+    saveToAccount(null);
+    setToken(null);
+    setAccount(null);
+    setCheckIn(null);
+    setNotices([]);
+    setUnread(0);
+    setHistory([]);
+    setSigningOut(false);
+    setPlace('signIn');
+  };
+
+  const homeActions: HomeAction[] = [
+    { icon: 'scan', label: t('shopper.tab.scan'), onPress: () => go('scan') },
+    {
+      icon: 'star',
+      label: t('shopper.points.title'),
+      onPress: () => go('points'),
+    },
+  ];
+
+  const banner = update ? (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => void Linking.openURL(update.url)}
+    >
+      <Notice>{t('shopper.update', { version: update.version })}</Notice>
+    </Pressable>
+  ) : null;
+
+  const screen = (() => {
+    if (place === 'language')
+      return <Language onBack={() => go(languageBack)} />;
+    if (!account || !token) {
+      if (place === 'code')
+        return (
+          <EnterCode
+            phone={phone}
+            onBack={() => go('signIn')}
+            onSubmit={(code) => void signIn(code)}
+            onResend={() => void sendCode()}
+            problem={signInProblem}
+            busy={signInBusy}
+          />
+        );
+      return (
+        <SignIn
+          phone={phone}
+          setPhone={setPhone}
+          onSend={() => void sendCode()}
+          onLanguage={() => {
+            setLanguageBack('signIn');
+            go('language');
+          }}
+          problem={signInProblem}
+          busy={signInBusy || restoring}
+          testVersion={testVersion}
+        />
+      );
+    }
+    switch (place) {
+      case 'checkIn':
+        return (
+          <CheckIn
+            state={checkIn}
+            busy={checkingIn}
+            onCheckIn={() => void doCheckIn()}
+            onBack={back}
+          />
+        );
+      case 'notices':
+        return (
+          <Notices
+            items={notices}
+            loading={false}
+            onBack={back}
+            onOpen={() => go('points')}
+          />
+        );
+      case 'points':
+        return (
+          <Points
+            balance={account.points}
+            entries={history}
+            stores={stores}
+            loading={loading}
+            onBack={back}
+            onOpen={(next) => {
+              setEntry(next);
+              go('pointsDetail');
+            }}
+          />
+        );
+      case 'pointsDetail':
+        return entry ? (
+          <PointsDetail
+            entry={entry}
+            storeName={entry.storeId ? stores[entry.storeId] : undefined}
+            onBack={back}
+          />
+        ) : null;
+      case 'scan':
+        return (
+          <Scan
+            busy={scanBusy}
+            problem={scanProblem}
+            onScanned={(payload) => void claim(payload)}
+            onRetry={() => setScanProblem(null)}
+            onClose={() => go('home')}
+            onPhone={() => go('giveNumber')}
+          />
+        );
+      case 'giveNumber':
+        return <GiveNumber phone={account.phone} onDone={back} />;
+      case 'scanDone':
+        return claimed ? (
+          <ScanDone {...claimed} onHome={() => go('home')} />
+        ) : null;
+      case 'me':
+        return (
+          <Me
+            account={account}
+            links={[]}
+            onLanguage={() => {
+              setLanguageBack('me');
+              go('language');
+            }}
+            onSignOut={() => void signOut()}
+            signingOut={signingOut}
+          />
+        );
+      default:
+        return (
+          <Home
+            account={account}
+            checkIn={checkIn}
+            checkingIn={checkingIn}
+            unread={unread}
+            onCheckIn={() => void doCheckIn()}
+            onRules={() => go('checkIn')}
+            onPoints={() => go('points')}
+            onNotices={() => void openNotices()}
+            actions={homeActions}
+            banner={banner}
+          />
+        );
+    }
+  })();
+
+  const signedIn = Boolean(account && token);
+  const showTabs = signedIn && isTab(place) && place !== 'scan';
+  return (
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      {testVersion ? (
+        <View style={styles.testBar}>
+          <Text style={styles.testText}>{t('shopper.test.bar')}</Text>
+        </View>
+      ) : null}
+      {problem ? (
+        <Pressable onPress={() => setProblem(null)} style={styles.problem}>
+          <Notice>{problem}</Notice>
+        </Pressable>
+      ) : null}
+      <View style={styles.main}>{screen}</View>
+      {showTabs ? (
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {TABS.map((tab) => {
+            const on = place === tab.place;
+            return (
+              <Pressable
+                key={tab.place}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                onPress={() => go(tab.place)}
+                style={styles.tab}
+              >
+                <Icon
+                  name={tab.icon}
+                  size={22}
+                  tint={on ? color.blue : color.muted}
+                />
+                <Text style={[styles.tabText, on && styles.tabOn]}>
+                  {t(tab.key)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: color.white },
+  main: { flex: 1 },
+  testBar: { backgroundColor: '#FFF4D6', paddingVertical: 4 },
+  testText: {
+    ...fontStyle('text', 700),
+    textAlign: 'center',
+    fontSize: 11,
+    color: '#7A5600',
+  },
+  problem: { paddingHorizontal: 20, paddingTop: 8 },
+  tabs: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: color.line,
+    backgroundColor: color.white,
+    paddingVertical: 8,
+  },
+  tab: { flex: 1, alignItems: 'center', gap: 2, minHeight: 44 },
+  tabText: { ...fontStyle('text', 700), fontSize: 11, color: color.muted },
+  tabOn: { color: color.blue },
+});

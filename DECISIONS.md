@@ -280,3 +280,9 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   Lagos days), funded from Chappi's engagement budget. The shopping list is the new Orders
   module's first service; it prices each item at the lowest in-stock offer. Until the API is
   online, chappi.store/app/ carries a test version that runs on the contract mock in the page.
+
+- U06 (16 Dec): the project owner made the "Chappi pilot interfaces" design the source of truth
+  for the shopper app, bringing the current app's features into it (the update banner, the test
+  version bar, help, privacy and terms pages, redemption). The middle tab is Scan, not My QR,
+  because the shopper scans the sale QR at the till. The app is rebuilt in parts (U06a to U06d)
+  on the shared mobile kit, with its words in the language packs.
