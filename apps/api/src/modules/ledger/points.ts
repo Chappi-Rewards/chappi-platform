@@ -5,8 +5,17 @@ import type { AccountRef, Purpose } from './accounts.js';
 // The database functions count 100 kobo to a point (migration 0014); params.ts must agree.
 if (POINT_VALUE_KOBO !== 100) throw new Error('ledger.spend_points and expire_points assume 1 point = 100 kobo');
 
-// Who paid for points: a merchant (its store), a brand, or Chappi's launch budget.
-export type Funder = { type: 'merchant'; id: string } | { type: 'brand'; id: string } | { type: 'chappi_launch' };
+// Who paid for points: a merchant (its store), a brand, Chappi's launch budget, or Chappi's
+// engagement budget (daily check-ins).
+export type Funder =
+  | { type: 'merchant'; id: string }
+  | { type: 'brand'; id: string }
+  | { type: 'chappi_launch' }
+  | { type: 'chappi_engagement' };
+
+function chappiFunded(funder: Funder): funder is { type: 'chappi_launch' } | { type: 'chappi_engagement' } {
+  return funder.type === 'chappi_launch' || funder.type === 'chappi_engagement';
+}
 
 export interface SpentLot {
   lotId: string;
@@ -21,18 +30,21 @@ export function wholePoints(points: number): void {
 
 // The funder's account is debited and the shopper's points account for that funder credited.
 export function issueAccounts(shopperId: string, funder: Funder): { from: AccountRef; to: AccountRef } {
-  if (funder.type !== 'chappi_launch' && !funder.id) throw new Error(`A ${funder.type} funder needs its ID`);
+  if (!chappiFunded(funder) && !funder.id) throw new Error(`A ${funder.type} funder needs its ID`);
   const purpose: Record<Funder['type'], Purpose> = {
     merchant: 'points_merchant_funded',
     brand: 'points_brand_funded',
     chappi_launch: 'points_launch_funded',
+    chappi_engagement: 'points_engagement_funded',
   };
   const from: AccountRef =
     funder.type === 'merchant'
       ? { ownerType: 'merchant', ownerId: funder.id, purpose: 'merchant_payable' }
       : funder.type === 'brand'
         ? { ownerType: 'brand', ownerId: funder.id, purpose: 'brand_wallet' }
-        : { ownerType: 'chappi', purpose: 'launch_budget' };
+        : funder.type === 'chappi_launch'
+          ? { ownerType: 'chappi', purpose: 'launch_budget' }
+          : { ownerType: 'chappi', purpose: 'engagement_budget' };
   return { from, to: { ownerType: 'shopper', ownerId: shopperId, purpose: purpose[funder.type] } };
 }
 
@@ -48,7 +60,7 @@ export async function addLot(
       lot.shopperId,
       lot.accountId,
       lot.funder.type,
-      lot.funder.type === 'chappi_launch' ? null : lot.funder.id,
+      chappiFunded(lot.funder) ? null : lot.funder.id,
       lot.transactionId,
       lot.points,
       lot.at,

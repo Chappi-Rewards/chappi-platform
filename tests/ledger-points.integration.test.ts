@@ -11,6 +11,7 @@ import {
 } from '../apps/api/src/modules/identity/index.js';
 import {
   ledger,
+  CheckIns,
   ledgerModule,
   type Funder,
 } from '../apps/api/src/modules/ledger/index.js';
@@ -336,5 +337,114 @@ describe.skipIf(!enabled)('points in the ledger', () => {
         (i) => i.kind,
       ),
     ).toEqual(['sale_rewards']);
+  });
+
+  it('checks a shopper in once a Lagos day: 1 point, 2 from the 11th day in a row, 1 again after a miss', async () => {
+    const shopperId = randomUUID();
+    const checkIns = new CheckIns(books);
+    // 08:00 Lagos is 07:00 UTC.
+    const day = (n: number) => new Date(Date.UTC(2026, 9, 1 + n, 7, 0));
+    const earned: number[] = [];
+    for (let n = 0; n < 12; n++)
+      earned.push(
+        (await inTransaction((c) => checkIns.checkIn(c, shopperId, day(n))))
+          .awarded,
+      );
+    expect(earned).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2]);
+    expect(
+      await inTransaction((c) =>
+        checkIns.checkIn(c, shopperId, new Date(day(11).getTime() + 3_600_000)),
+      ),
+    ).toMatchObject({ awarded: 0 });
+    expect(await checkIns.state(pool, shopperId, day(12))).toEqual({
+      checkedInToday: false,
+      streak: 12,
+      todayPoints: 2,
+      lagosDay: '2026-10-13',
+    });
+    // Day 13 is missed: the streak starts again.
+    expect(await checkIns.state(pool, shopperId, day(14))).toMatchObject({
+      checkedInToday: false,
+      streak: 0,
+      todayPoints: 1,
+    });
+    expect(
+      (await inTransaction((c) => checkIns.checkIn(c, shopperId, day(14))))
+        .state,
+    ).toMatchObject({ streak: 1, todayPoints: 1 });
+    // 23:30 Lagos on one day and 00:30 the next are two days.
+    const late = randomUUID();
+    await inTransaction((c) =>
+      checkIns.checkIn(c, late, new Date(Date.UTC(2026, 9, 20, 22, 30))),
+    );
+    expect(
+      (
+        await inTransaction((c) =>
+          checkIns.checkIn(c, late, new Date(Date.UTC(2026, 9, 20, 23, 30))),
+        )
+      ).awarded,
+    ).toBe(1);
+    // Every point came from the engagement budget, as a lot that expires back to it.
+    const lots = await pool.query<{
+      funder_type: string;
+      funder_id: string | null;
+    }>(
+      'SELECT DISTINCT funder_type, funder_id FROM ledger.point_lots WHERE shopper_user_id = $1',
+      [shopperId],
+    );
+    expect(lots.rows).toEqual([
+      { funder_type: 'chappi_engagement', funder_id: null },
+    ]);
+    expect(
+      await books.balance(pool, {
+        ownerType: 'shopper',
+        ownerId: shopperId,
+        purpose: 'points_engagement_funded',
+      }),
+    ).toBe(-1_500);
+  });
+
+  it('checks the signed-in shopper in over the API, once a day', async () => {
+    const shopperId = randomUUID();
+    const token = users.authenticator['tokens'].issue(shopperId, [
+      'shopper',
+    ]).token;
+    const call = (method: string) =>
+      fetch(`${base}/v1/me/check-ins`, {
+        method,
+        headers: {
+          authorization: `Bearer ${token}`,
+          ...(method === 'POST' ? { 'idempotency-key': randomUUID() } : {}),
+        },
+      });
+    expect(await (await call('GET')).json()).toMatchObject({
+      checkedInToday: false,
+      streak: 0,
+      todayPoints: 1,
+    });
+    const first = await call('POST');
+    expect(first.status).toBe(201);
+    expect(await first.json()).toMatchObject({
+      awarded: 1,
+      state: { checkedInToday: true, streak: 1 },
+    });
+    const again = await call('POST');
+    expect(again.status).toBe(409);
+    expect((await again.json()).error).toBe('already_checked_in');
+    expect(await books.pointsOf(pool, shopperId)).toBe(1);
+    expect(
+      (
+        await (
+          await fetch(`${base}/v1/me/points/history`, {
+            headers: { authorization: `Bearer ${token}` },
+          })
+        ).json()
+      ).items[0],
+    ).toMatchObject({
+      kind: 'check_in',
+      description: 'Daily check-in',
+      points: 1,
+      storeId: null,
+    });
   });
 });

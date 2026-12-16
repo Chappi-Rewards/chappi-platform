@@ -46,6 +46,11 @@ T04-1 built postings, T04-2 fee schedules and the merchant fee cap, T04-3 points
 - Route: `GET /v1/me/points/history` (shopper): what moved the shopper's points, newest first,
   one line per transaction with its points, kind, an English description and the store on the
   other side when there is one (`service.pointsHistory`).
+- `CheckIns`: the shopper's daily check-in, one per Lagos day (`lagosDay`, UTC+1). It earns 1
+  point, or 2 once the streak passes `CHECK_IN_STREAK_DAYS`; a missed day resets the streak.
+  Points are funded by Chappi's engagement budget (`chappi_engagement` funder,
+  `engagement_budget` account), recorded in `ledger.check_ins` (migration 0029).
+  Routes: `GET /v1/me/check-ins` and `POST /v1/me/check-ins` (201, or 409 `already_checked_in`).
 - An account is named by party and purpose (`AccountRef`); it opens the first time it is used.
   Chappi and partner accounts have no owner; revenue accounts name their revenue line.
 

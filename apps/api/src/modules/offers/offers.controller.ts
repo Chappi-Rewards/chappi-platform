@@ -20,6 +20,16 @@ type Signed = GatewayRequest & { caller: Caller };
 export class OffersController {
   constructor(@Inject(OffersService) private readonly offers: OffersService) {}
 
+  @Get()
+  listStores(
+    @Query('lat') lat?: string,
+    @Query('lng') lng?: string,
+    @Query('radiusM') radiusM?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.offers.listStores({ lat, lng, radiusM, limit: limit ? Number(limit) || undefined : undefined });
+  }
+
   @Get(':storeId')
   getStore(@Param('storeId') storeId: string) {
     return this.offers.storeById(storeId);

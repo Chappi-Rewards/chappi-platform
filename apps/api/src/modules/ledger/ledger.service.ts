@@ -33,7 +33,8 @@ export type TransactionKind =
   | 'credit_referral'
   | 'points_expiry'
   | 'migration'
-  | 'adjustment';
+  | 'adjustment'
+  | 'check_in';
 
 // Positive kobo is a debit, negative a credit. Every posting sums to zero.
 export interface Entry {
@@ -97,6 +98,13 @@ const signature = (rows: { account: string; amount: number }[]) =>
 
 // The only module that changes balances (rule 14). Callers pass their own database
 // transaction, so a posting commits or rolls back with the change that caused it.
+const ISSUE_KIND: Record<Funder['type'], TransactionKind> = {
+  merchant: 'sale_rewards',
+  brand: 'campaign_reward',
+  chappi_launch: 'migration',
+  chappi_engagement: 'check_in',
+};
+
 export interface PointsActivity {
   id: string;
   points: number;
@@ -116,6 +124,7 @@ const ACTIVITY: Record<string, string> = {
   reversal: 'A purchase was reversed',
   clawback: 'Unspent points taken back from a reversed purchase',
   adjustment: 'Points adjusted by Chappi',
+  check_in: 'Daily check-in',
 };
 
 export class LedgerService {
@@ -339,7 +348,7 @@ export class LedgerService {
     const { from, to } = issueAccounts(request.shopperId, request.funder);
     const kobo = request.points * 100;
     const posted = await this.post(client, {
-      kind: request.funder.type === 'brand' ? 'campaign_reward' : request.funder.type === 'chappi_launch' ? 'migration' : 'sale_rewards',
+      kind: ISSUE_KIND[request.funder.type],
       idempotencyKey: request.idempotencyKey,
       entries: [
         { account: from, amountKobo: kobo },

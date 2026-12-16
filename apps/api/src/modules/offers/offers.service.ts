@@ -596,6 +596,54 @@ export class OffersService {
     return priced;
   }
 
+  // Chappi shops for the shopper app: the nearest first when the shopper shares a location,
+  // within the radius; otherwise every active shop by name.
+  async listStores(at: { lat?: unknown; lng?: unknown; radiusM?: unknown; limit?: number } = {}): Promise<{
+    items: (Store & { distanceM: number | null })[];
+  }> {
+    const limit = Math.min(100, Math.max(1, at.limit ?? 50));
+    const located = at.lat !== undefined || at.lng !== undefined;
+    if (!located) {
+      const rows = await this.deps.pool.query<StoreRow>(
+        `SELECT ${STORE_COLUMNS} FROM offers.stores WHERE status = 'active' ORDER BY name, id LIMIT $1`,
+        [limit],
+      );
+      return { items: rows.rows.map((r) => ({ ...toStore(r), distanceM: null })) };
+    }
+    const lat = Number(at.lat);
+    const lng = Number(at.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      throw failure(400, 'invalid_location', 'Give lat and lng');
+    }
+    const radius = at.radiusM === undefined ? NEARBY_DEFAULT_RADIUS_METRES : Number(at.radiusM);
+    if (!Number.isFinite(radius) || radius < NEARBY_MIN_RADIUS_METRES || radius > NEARBY_MAX_RADIUS_METRES) {
+      throw failure(400, 'invalid_radius', `The radius is ${NEARBY_MIN_RADIUS_METRES} to ${NEARBY_MAX_RADIUS_METRES} metres`);
+    }
+    const rows = await this.deps.pool.query<StoreRow & { distance: number }>(
+      `WITH here AS (SELECT extensions.st_setsrid(extensions.st_makepoint($2, $1), 4326)::extensions.geography AS g)
+       SELECT ${STORE_COLUMNS}, extensions.st_distance(location, here.g) AS distance
+       FROM offers.stores, here
+       WHERE status = 'active' AND extensions.st_dwithin(location, here.g, $3)
+       ORDER BY distance, id LIMIT $4`,
+      [lat, lng, radius, limit],
+    );
+    return { items: rows.rows.map((r) => ({ ...toStore(r), distanceM: Math.round(Number(r.distance)) })) };
+  }
+
+  // The lowest current price of each product at any active shop with it in stock and
+  // confirmed, for shopping list estimates. Products nobody stocks are left out.
+  async lowestPrices(db: Db, productIds: string[]): Promise<Map<string, number>> {
+    const found = await db.query<{ product_id: string; price: string }>(
+      `SELECT o.product_id, min(o.price_kobo) AS price
+       FROM offers.offers o JOIN offers.stores s ON s.id = o.store_id
+       WHERE o.product_id = ANY($1::uuid[]) AND o.listed AND o.stock_qty > 0 AND s.status = 'active'
+         AND o.last_confirmed_at > now() - make_interval(days => $2)
+       GROUP BY o.product_id`,
+      [productIds.filter((id) => UUID.test(id)), OFFER_CONFIRMATION_EXPIRY_DAYS],
+    );
+    return new Map(found.rows.map((r) => [r.product_id, Number(r.price)]));
+  }
+
   // The points a store gives on each sale, in basis points (the Ledger posts them).
   async pointsRateOf(db: Db, storeId: string): Promise<number> {
     const found = await db.query<{ rate: number }>('SELECT points_rate_bps AS rate FROM offers.stores WHERE id = $1', [storeId]);

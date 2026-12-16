@@ -347,6 +347,17 @@ select test_helpers.expect_error(
             '00000000-0000-7000-8000-0000000000f4', 100000, 100, 10, now(), 'posted', now())$$,
   '23514', 'ledger: posted points cite their transaction');
 
+select test_helpers.expect_error(
+  $$insert into ledger.point_lots (account_id, shopper_user_id, funder_type, funder_id, points_initial, points_remaining, earned_at, expires_at, source_transaction_id)
+    select a.id, '00000000-0000-7000-8000-0000000000a9', 'chappi_engagement', '00000000-0000-7000-8000-0000000000aa', 1, 1, now(), now() + interval '1 year',
+           (select id from ledger.transactions limit 1)
+      from ledger.accounts a limit 1$$,
+  '23514', 'ledger: engagement-funded points name no outside funder');
+select test_helpers.expect_error(
+  $$insert into ledger.check_ins (shopper_id, lagos_day, streak, points, transaction_id)
+    values ('00000000-0000-7000-8000-0000000000a9', current_date, 0, 1, '00000000-0000-7000-8000-0000000000ab')$$,
+  '23514', 'ledger: a check-in starts its streak at 1');
+
 -- ------------------------------------------------------------- grants
 do $$ begin
   set local role svc_catalogue;

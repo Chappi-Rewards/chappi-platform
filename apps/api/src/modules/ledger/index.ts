@@ -3,6 +3,7 @@ import { Module, type DynamicModule } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { LEDGER_POOL, LedgerController } from './ledger.controller.js';
 import type { Subscriber } from '../../events.js';
+import { CheckIns } from './checkins.js';
 import { LedgerService } from './ledger.service.js';
 import { rewardsSubscribers, SaleRewards, type RewardsDependencies } from './rewards.js';
 
@@ -22,6 +23,7 @@ export type {
   TransactionKind,
 } from './ledger.service.js';
 export { LedgerService };
+export { CheckIns, lagosDay, type CheckInState } from './checkins.js';
 export { LEDGER_RISK_SUBSCRIBER, LEDGER_SALES_SUBSCRIBER, SaleRewards, type CheckedSale } from './rewards.js';
 
 // Rewards on verified sales: the service and the two subscribers that drive it.
@@ -45,6 +47,7 @@ export function ledgerModule(service: LedgerService, pool: Pool): DynamicModule 
     providers: [
       { provide: LedgerService, useValue: service },
       { provide: LEDGER_POOL, useValue: pool },
+      { provide: CheckIns, useValue: new CheckIns(service) },
     ],
   };
 }

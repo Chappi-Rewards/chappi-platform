@@ -274,3 +274,9 @@ U01: the merchant app uses Expo SDK 58 (expo, expo-crypto, expo-font, expo-statu
   them back on new routes. GET /v1/me/points/history was added for the history screen. The API
   allows browser calls only from WEB_APP_ORIGINS (https://chappi.store), without credentials.
 
+
+- D03 (16 Dec): the shopper app's daily check-in, shops list, shopping list and inbox are back,
+  on new routes. Check-in follows the owner's rule (1 point a day, 2 after a 10-day streak,
+  Lagos days), funded from Chappi's engagement budget. The shopping list is the new Orders
+  module's first service; it prices each item at the lowest in-stock offer. Until the API is
+  online, chappi.store/app/ carries a test version that runs on the contract mock in the page.

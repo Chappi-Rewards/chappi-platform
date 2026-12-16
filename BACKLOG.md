@@ -80,7 +80,8 @@ T10 gate: a flow test against staging (sign in, open store, add offer, record sa
 Notifications: retry failed queued deliveries with backoff; a receipt when a sale's rewards are reversed.
 T11: confirm Payrep's national microfinance licence, data-use clause and settlement file before building its shop account and terminal adapters.
 Shopper app: register the push token after sign-in (PUT /v1/me/push-token) so receipts reach the phone; with T20.
-Shopper app: an in-app inbox route for receipts and messages (notify.messages), and nearby shops for the Stores tab; with U06 and T20.
 App downloads: a workflow that builds the web app and opens a pull request on the Website repository (needs a token for that repository in Actions secrets).
 App downloads: test the sale QR scanner in Safari on a real iPhone; the phone code covers any phone where it fails.
 App downloads: replace the Home Screen icons with exports from the vector brand mark.
+Shopper app: ask for location in the Stores tab and pass lat and lng, so nearby shops come first.
+App downloads: an EXPO_TOKEN for the Chappi Expo organisation in Actions secrets, then a workflow that builds the Android file.

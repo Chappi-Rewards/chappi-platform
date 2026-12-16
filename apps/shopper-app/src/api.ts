@@ -21,7 +21,19 @@ export type LedgerEntry = {
   createdAt: string;
 };
 
-export type StoreInfo = { id: string; name: string };
+export type StoreInfo = {
+  id: string;
+  name: string;
+  area: string;
+  landmark: string;
+  distanceM: number | null;
+};
+export type CheckInState = {
+  checkedInToday: boolean;
+  streak: number;
+  todayPoints: number;
+  lagosDay: string;
+};
 export type Product = { id: string; name: string; priceKobo: number };
 export type ShoppingItem = Product & { quantity: number; available: boolean };
 export type ShoppingList = {
@@ -37,10 +49,41 @@ export type AppNotification = {
 };
 
 type Me = { id: string; phone: string; name: string };
+type ListReply = {
+  items: {
+    id: string;
+    productId: string;
+    name: string;
+    quantity: number;
+    priceKobo: number | null;
+    available: boolean;
+  }[];
+  estimate: { totalKobo: number; points: number } | null;
+};
+// Items nobody stocks show without a price.
+function toList(reply: ListReply): ShoppingList {
+  return {
+    items: reply.items.map((i) => ({
+      id: i.productId,
+      name: i.name,
+      priceKobo: i.priceKobo ?? 0,
+      quantity: i.quantity,
+      available: i.available,
+    })),
+    estimate: reply.estimate,
+  };
+}
 type SessionReply = { token: string; refreshToken: string; me: Me };
 type Sale = { id: string; storeId: string; status: string; totalKobo: number };
 
-const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
+let apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
+let transport: typeof fetch = (input, init) => fetch(input, init);
+
+// The website's test version answers from a built-in test server instead of the Chappi API.
+export function connectTo(url: string, fetchFn: typeof fetch): void {
+  apiUrl = url.replace(/\/+$/, '');
+  transport = fetchFn;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -70,7 +113,7 @@ async function request<T>(
     body?: object;
     method?: 'GET' | 'POST' | 'PUT';
   } = {},
-  fetchFn: typeof fetch = fetch,
+  fetchFn: typeof fetch = transport,
 ): Promise<T> {
   if (!apiUrl)
     throw new Error('Set EXPO_PUBLIC_API_URL to the Chappi API address.');
@@ -216,6 +259,86 @@ export const api = {
   },
   // The shopper scans the sale QR. The sale is verified at once; its points post a few seconds
   // later, once the fraud check has run.
+  checkInState: (session: Session) =>
+    signed<CheckInState>(session, '/v1/me/check-ins'),
+  // A second check-in the same day is refused with already_checked_in (409).
+  checkIn: (session: Session) =>
+    signed<{ awarded: number; state: CheckInState }>(
+      session,
+      '/v1/me/check-ins',
+      { method: 'POST' },
+    ),
+  stores: async (
+    session: Session,
+    near?: { lat: number; lng: number },
+  ): Promise<{ stores: StoreInfo[] }> => {
+    const query = near ? `?lat=${near.lat}&lng=${near.lng}` : '';
+    const page = await signed<{
+      items: {
+        id: string;
+        name: string;
+        area: string;
+        landmark: string;
+        distanceM: number | null;
+      }[];
+    }>(session, `/v1/stores${query}`);
+    return {
+      stores: page.items.map((s) => ({
+        id: s.id,
+        name: s.name,
+        area: s.area,
+        landmark: s.landmark,
+        distanceM: s.distanceM,
+      })),
+    };
+  },
+  // Products to add to the list come from a catalogue search.
+  searchProducts: async (
+    session: Session,
+    words: string,
+  ): Promise<{ products: Product[] }> => {
+    if (!words.trim()) return { products: [] };
+    const page = await signed<{
+      items: { id: string; name: string; size?: string | null }[];
+    }>(
+      session,
+      `/v1/catalogue/products?q=${encodeURIComponent(words.trim())}&limit=20`,
+    );
+    return {
+      products: page.items.map((p) => ({
+        id: p.id,
+        name: p.size ? `${p.name} ${p.size}` : p.name,
+        priceKobo: 0,
+      })),
+    };
+  },
+  shoppingList: async (session: Session): Promise<ShoppingList> =>
+    toList(await signed<ListReply>(session, '/v1/me/shopping-list')),
+  updateShoppingItem: async (
+    session: Session,
+    productId: string,
+    quantity: number,
+  ): Promise<ShoppingList> =>
+    toList(
+      await signed<ListReply>(
+        session,
+        `/v1/me/shopping-list/items/${productId}`,
+        { method: 'PUT', body: { quantity } },
+      ),
+    ),
+  notifications: async (
+    session: Session,
+  ): Promise<{ notifications: AppNotification[]; unread: number }> => {
+    const inbox = await signed<{ items: AppNotification[]; unread: number }>(
+      session,
+      '/v1/me/notifications',
+    );
+    return { notifications: inbox.items, unread: inbox.unread };
+  },
+  markNotificationsRead: (session: Session) =>
+    signed<{ unread: number }>(session, '/v1/me/notifications/read', {
+      method: 'POST',
+    }),
   claimSale: async (
     session: Session,
     qrPayload: string,
