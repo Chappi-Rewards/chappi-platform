@@ -107,6 +107,10 @@ export class Money {
     if (!MONEY_ROLES.has(role)) throw failure(403, 'forbidden', 'Only the owner or manager sees the money');
   }
 
+  async hasAccount(db: Db, storeId: string): Promise<boolean> {
+    return (await this.account(db, storeId)) !== null;
+  }
+
   async banks(): Promise<{ items: { code: string; name: string }[] }> {
     return { items: await this.deps.partner.banks() };
   }

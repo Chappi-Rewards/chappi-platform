@@ -101,3 +101,4 @@ Campaigns: listSupplierCampaigns, the other campaign types, and the results CSV 
 Campaigns: notify the shopper of brand points earned (the store-points receipt covers store points only).
 Staging: move from the temporary Render host to Nobus staging once Nobus is live.
 Credit: the live Sterling lending adapter (decisions, paying distributors); Partner Store approval by ops before growth credit (stores meeting every rule are treated as Partner Stores today).
+Field: ops screens to add field people, hubs and planned shops (staging uses the demo); object storage for photos in production; a bank identity check (BVN or NIN) at onboarding; fraud-requested and display-check audits raised from cases and campaigns.

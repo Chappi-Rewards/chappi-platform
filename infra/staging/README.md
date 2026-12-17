@@ -13,7 +13,8 @@ PostGIS, and Redis, on Render's free plans, described in `render.yaml` at the re
   set, startup loads invented-brand products, two shops in each city owned by the first
   phone, and the Arewa Dairy brand for the second, with approved claims and a funded wallet
   (`apps/api/src/staging-demo.ts`). Northern Star Distributors serves the demo shops; set
-  `STAGING_DEMO_DISTRIBUTOR_PHONE` in the dashboard to sign in as it. Add both phones to `STAGING_TEST_PHONES` to sign in.
+  `STAGING_DEMO_DISTRIBUTOR_PHONE` in the dashboard to sign in as it. `STAGING_DEMO_FIELD_PHONE`
+  and `STAGING_DEMO_OPS_PHONE` add a field agent and an ops admin (supervisor, Abuja city manager). Add both phones to `STAGING_TEST_PHONES` to sign in.
 - `WEB_APP_ORIGINS` lets the test version at chappi.store call the API.
 
 The same image runs anywhere with Docker: `docker build -f infra/staging/Dockerfile .`, then

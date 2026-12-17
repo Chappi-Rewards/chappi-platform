@@ -522,6 +522,19 @@ export class VerificationService {
     );
   }
 
+  // A store's first verified sale, and its verified sales since a time (field follow-ups).
+  async salesSummary(db: Db, storeId: string, since: Date): Promise<{ firstAt: Date | null; firstKobo: number | null; count: number; sinceCount: number }> {
+    const found = await db.query<{ first_at: Date | null; first_kobo: string | null; n: string; since_n: string }>(
+      `SELECT min(verified_at) AS first_at,
+              (SELECT total_kobo FROM verification.sales WHERE store_id = $1 AND status = 'verified' ORDER BY verified_at LIMIT 1) AS first_kobo,
+              count(*) AS n, count(*) FILTER (WHERE verified_at >= $2) AS since_n
+       FROM verification.sales WHERE store_id = $1 AND status = 'verified'`,
+      [storeId, since],
+    );
+    const r = found.rows[0];
+    return { firstAt: r.first_at, firstKobo: r.first_kobo === null ? null : Number(r.first_kobo), count: Number(r.n), sinceCount: Number(r.since_n) };
+  }
+
   // How many of the last N weeks had at least one verified sale at the store.
   async weeksWithSales(db: Db, storeId: string, weeks: number, at: Date): Promise<number> {
     const found = await db.query<{ n: string }>(

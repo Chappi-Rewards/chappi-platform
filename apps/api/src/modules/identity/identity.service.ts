@@ -243,6 +243,19 @@ export class IdentityService {
   }
 
   // The brands a person works for, for Brand Hub routes.
+  // Field onboarding: the owner of a new store, and how often they have used the app since.
+  async grantStoreOwner(client: PoolClient, userId: string, storeId: string): Promise<void> {
+    await client.query(
+      `INSERT INTO identity.memberships (user_id, org_type, org_id, role) VALUES ($1, 'store', $2, 'owner') ON CONFLICT DO NOTHING`,
+      [userId, storeId],
+    );
+  }
+
+  async appUsesSince(db: Pool | PoolClient, userId: string, since: Date): Promise<number> {
+    const found = await db.query<{ n: string }>('SELECT count(*) AS n FROM identity.refresh_tokens WHERE user_id = $1 AND issued_at >= $2', [userId, since]);
+    return Number(found.rows[0].n);
+  }
+
   async supplierIdsOf(userId: string): Promise<string[]> {
     const found = await this.deps.pool.query<{ org_id: string }>(
       `SELECT org_id FROM identity.memberships WHERE user_id = $1 AND org_type = 'supplier' AND revoked_at IS NULL`,

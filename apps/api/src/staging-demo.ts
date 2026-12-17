@@ -57,21 +57,32 @@ export interface StagingDemoDependencies {
 export interface DemoPhones {
   ownerPhone: string;
   brandPhone: string;
-  // Optional: a tester who signs in as the demo distributor.
+  // Optional testers: the demo distributor, a field agent, and an ops admin who is also the
+  // agent's supervisor and Abuja's city manager.
   distributorPhone?: string;
+  fieldPhone?: string;
+  opsPhone?: string;
 }
 
 export function stagingDemo(env: Record<string, string | undefined>): DemoPhones | undefined {
   const ownerPhone = env.STAGING_DEMO_OWNER_PHONE;
   const brandPhone = env.STAGING_DEMO_BRAND_PHONE;
   const distributorPhone = env.STAGING_DEMO_DISTRIBUTOR_PHONE || undefined;
+  const fieldPhone = env.STAGING_DEMO_FIELD_PHONE || undefined;
+  const opsPhone = env.STAGING_DEMO_OPS_PHONE || undefined;
   if (!ownerPhone && !brandPhone) return undefined;
   if (env.NODE_ENV === 'production') throw new Error('The staging demo is not available in production');
   const phone = /^\+234\d{10}$/;
-  if (!ownerPhone || !brandPhone || !phone.test(ownerPhone) || !phone.test(brandPhone) || (distributorPhone && !phone.test(distributorPhone))) {
+  if (!ownerPhone || !brandPhone || !phone.test(ownerPhone) || !phone.test(brandPhone) || [distributorPhone, fieldPhone, opsPhone].some((p) => p && !phone.test(p))) {
     throw new Error('STAGING_DEMO_OWNER_PHONE and STAGING_DEMO_BRAND_PHONE must both be +234 and 10 digits');
   }
-  return { ownerPhone, brandPhone, ...(distributorPhone ? { distributorPhone } : {}) };
+  if (Boolean(fieldPhone) !== Boolean(opsPhone)) throw new Error('STAGING_DEMO_FIELD_PHONE and STAGING_DEMO_OPS_PHONE go together');
+  return {
+    ownerPhone,
+    brandPhone,
+    ...(distributorPhone ? { distributorPhone } : {}),
+    ...(fieldPhone && opsPhone ? { fieldPhone, opsPhone } : {}),
+  };
 }
 
 export const DEMO_DISTRIBUTOR = 'Northern Star Distributors';
@@ -142,6 +153,8 @@ export async function loadStagingDemo(
     }
   }
 
+  if (phones.fieldPhone && phones.opsPhone) await loadFieldDemo(client, deps, phones.fieldPhone, phones.opsPhone);
+
   const brandUser = await deps.userForPhone(client, phones.brandPhone);
   const brandId = (await client.query<{ id: string }>('SELECT id FROM catalogue.brands WHERE name = $1', [DEMO_BRAND])).rows[0].id;
   await client.query(
@@ -156,4 +169,51 @@ export async function loadStagingDemo(
   );
   await deps.fundWallet(client, brandId, DEMO_WALLET_KOBO, 'staging-demo-opening-balance');
   return { shops };
+}
+
+// A hub in Abuja, the ops tester as supervisor and city manager, and an agent with a stocked bag
+// and three shops planned for today.
+async function loadFieldDemo(client: PoolClient, deps: StagingDemoDependencies, fieldPhone: string, opsPhone: string): Promise<void> {
+  const hub = (
+    await client.query<{ id: string }>(
+      `INSERT INTO field.hubs (name, city, qr_stands, shelf_strips, door_stickers) VALUES ('Wuse hub', 'abuja', 60, 400, 150)
+       ON CONFLICT (name) DO UPDATE SET name = excluded.name RETURNING id`,
+    )
+  ).rows[0].id;
+  const ops = await deps.userForPhone(client, opsPhone);
+  const agent = await deps.userForPhone(client, fieldPhone);
+  for (const [user, role] of [
+    [ops, 'ops_admin'],
+    [ops, 'ops_field_supervisor'],
+    [ops, 'ops_city_manager'],
+    [agent, 'ops_field'],
+  ]) {
+    await client.query(
+      `INSERT INTO identity.memberships (user_id, org_type, org_id, role) VALUES ($1, 'chappi', '00000000-0000-7000-8000-00000000c4a9', $2) ON CONFLICT DO NOTHING`,
+      [user, role],
+    );
+  }
+  await client.query(
+    `INSERT INTO field.people (user_id, name, kind, city, areas) VALUES ($1, 'Demo Supervisor', 'supervisor', 'abuja', '{Wuse 2,Garki}')
+     ON CONFLICT (user_id) DO NOTHING`,
+    [ops],
+  );
+  const added = await client.query(
+    `INSERT INTO field.people (user_id, name, kind, city, areas, supervisor_id, hub_id, monthly_target, bag_qr_stands, bag_shelf_strips, bag_door_stickers)
+     VALUES ($1, 'Demo Agent', 'agent', 'abuja', '{Wuse 2,Garki}', $2, $3, 40, 10, 60, 20) ON CONFLICT (user_id) DO NOTHING`,
+    [agent, ops, hub],
+  );
+  if (!added.rowCount) return;
+  const planned = [
+    ['Iya Basira Provisions', 'Wuse 2', 'Behind the bus stop', 'Basira Lawal', '4417', 'field'],
+    ['Musa Kiosk', 'Garki', 'Area 10 market gate', 'Musa Danjuma', '2280', 'rep_referral'],
+    ['Blessing Mini Mart', 'Wuse 2', 'Opposite the pharmacy', 'Blessing Okafor', '9031', 'walk_in'],
+  ];
+  for (const [i, [shop, area, landmark, owner, last4, source]] of planned.entries()) {
+    await client.query(
+      `INSERT INTO field.prospects (agent_id, shop_name, area, landmark, planned_at, owner_name, phone_last4, source, referred_by)
+       VALUES ($1, $2, $3, $4, now() + ($5 || ' hours')::interval, $6, $7, $8, $9)`,
+      [agent, shop, area, landmark, String(i + 1), owner, last4, source, source === 'rep_referral' ? 'Sani Musa' : null],
+    );
+  }
 }
