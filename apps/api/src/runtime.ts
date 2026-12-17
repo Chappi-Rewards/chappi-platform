@@ -21,6 +21,7 @@ import { support } from './modules/support/index.js';
 import { loadStagingDemo, stagingDemo } from './staging-demo.js';
 import { supply } from './modules/supply/index.js';
 import { DatabasePhotoStore, field } from './modules/field/index.js';
+import { ops } from './modules/ops/index.js';
 import { credit, FakeCreditPartner, type CreditPartner } from './modules/credit/index.js';
 import { campaigns, CAMPAIGNS_RISK_SUBSCRIBER, CAMPAIGNS_SALES_SUBSCRIBER } from './modules/campaigns/index.js';
 import { bills, FakeBillsPartner, type BillsPartner } from './modules/bills/index.js';
@@ -271,6 +272,17 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     payoutAccount: (db, storeId) => storeMoney.service.hasAccount(db, storeId),
     distributorsIn: (db, city) => restock.service.signedIn(db, city),
   });
+  // The Ops console's people screens.
+  const opsConsole = ops({
+    pool,
+    people: users.service,
+    requests: users.account,
+    stores: shops.service,
+    money: books,
+    pointsOf: (db, shopperId) => books.pointsOf(db, shopperId),
+    creditOwed: (db, storeId) => lending.service.owed(db, storeId),
+    openCases: (db, storeId) => risk.cases.openFor(db, storeId),
+  });
   // Order payments: held by Chappi until handover, settled to the store, or refunded.
   const pay = payments({
     pool,
@@ -349,7 +361,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module, help.module, brandCampaigns.module, storeMoney.module, restock.module, lending.module, fieldOps.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module, help.module, brandCampaigns.module, storeMoney.module, restock.module, lending.module, fieldOps.module, opsConsole.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };

@@ -106,6 +106,15 @@ function noteOf(body: Record<string, unknown>): string | null {
 export class CasesService {
   constructor(private readonly deps: CasesDependencies) {}
 
+  // A store's cases that are not closed.
+  async openFor(db: Pool | PoolClient, storeId: string): Promise<string[]> {
+    const found = await db.query<{ id: string }>(
+      `SELECT id FROM risk.cases WHERE subject_type = 'store' AND subject_id = $1 AND status = 'open' ORDER BY opened_at`,
+      [storeId],
+    );
+    return found.rows.map((r) => r.id);
+  }
+
   // The share of a store's checked sales in the last 90 days that were flagged, in basis points.
   async flagRateBps(db: Pool | PoolClient, storeId: string, at: Date): Promise<number> {
     const found = await db.query<{ total: string; flagged: string }>(

@@ -231,4 +231,45 @@ export class AccountService {
       requestedAt: row.requested_at.toISOString(), completedAt: null, note: null,
     };
   }
+
+  // Ops: open requests first, then the last month's completed ones.
+  async dataRequests(db: Pool | PoolClient): Promise<{ items: DataRequest[] }> {
+    const found = await db.query<{ id: string; user_id: string; kind: 'access' | 'deletion'; status: string; requested_at: Date; completed_at: Date | null; note: string | null }>(
+      `SELECT id, user_id, kind, status, requested_at, completed_at, note FROM identity.deletion_requests
+       WHERE status IN ('received', 'in_progress') OR completed_at > now() - interval '30 days'
+       ORDER BY (status = 'completed'), requested_at`,
+    );
+    return { items: found.rows.map((r) => this.requestView(r)) };
+  }
+
+  async completeDataRequest(client: PoolClient, requestId: string, note: string): Promise<DataRequest> {
+    const found = await client.query<{ id: string; user_id: string; kind: 'access' | 'deletion'; status: string; requested_at: Date; completed_at: Date | null; note: string | null }>(
+      `SELECT id, user_id, kind, status, requested_at, completed_at, note FROM identity.deletion_requests WHERE id = $1 FOR UPDATE`,
+      [requestId],
+    );
+    const row = found.rows[0];
+    if (!row) throw failure(404, 'not_found', 'No such request');
+    if (row.status === 'completed') throw failure(409, 'already_completed', 'This request is complete');
+    const done = await client.query<{ completed_at: Date }>(
+      `UPDATE identity.deletion_requests SET status = 'completed', completed_at = now(), note = $2 WHERE id = $1 RETURNING completed_at`,
+      [requestId, note],
+    );
+    await publishEvent(client, {
+      schema: 'identity', aggregateType: 'user', aggregateId: row.user_id,
+      eventType: 'data_request.completed', payload: { userId: row.user_id, requestId, kind: row.kind },
+    });
+    return this.requestView({ ...row, status: 'completed', completed_at: done.rows[0].completed_at, note });
+  }
+
+  private requestView(r: { id: string; user_id: string; kind: 'access' | 'deletion'; status: string; requested_at: Date; completed_at: Date | null; note: string | null }): DataRequest {
+    return {
+      id: r.id,
+      shopperId: r.user_id,
+      kind: r.kind,
+      status: r.status === 'completed' ? 'completed' : 'received',
+      requestedAt: r.requested_at.toISOString(),
+      completedAt: r.completed_at?.toISOString() ?? null,
+      note: r.note,
+    };
+  }
 }

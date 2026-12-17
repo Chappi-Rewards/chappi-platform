@@ -691,8 +691,14 @@ select test_helpers.expect_error(
   $$insert into field.hubs (name, city, qr_stands) values ('Invariant hub', 'abuja', -1)$$,
   '23514', 'field: hub stock is never negative');
 
+-- 0039 ops console
+insert into ops.merchant_notes (id, store_id, author_id, author_name, text) values ('00000000-0000-7000-8000-0000000c0039', platform.uuid_v7(), platform.uuid_v7(), 'Ops', 'Called the owner');
+select test_helpers.expect_error(
+  $$update ops.merchant_notes set text = 'Changed' where id = '00000000-0000-7000-8000-0000000c0039'$$,
+  '23001', 'ops: a merchant note stays as written');
+
 select test_helpers.ok(
-  (select count(*) from information_schema.tables where table_name = 'outbox') = 14,
+  (select count(*) from information_schema.tables where table_name = 'outbox') = 15,
   'every publishing schema has an outbox');
 select test_helpers.ok(
   (select count(*) from ledger.fee_schedules) = 12 and
