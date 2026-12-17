@@ -18,6 +18,9 @@ export interface IdentityOptions {
   redis: PinRedis;
   keys: IdentityKeys;
   sendCode: SendCode;
+  // Staging only (refused by the runtime in production): these phones, as +234 and 10 digits,
+  // get this code instead of a random one.
+  testers?: { phones: string[]; code: string };
   // Keycloak for web users; leave out to accept only phone sign-in tokens.
   web?: { issuer: string; clients: string[]; keys: SigningKeySource };
 }
@@ -36,7 +39,12 @@ export class IdentityModule {}
 export function identity(options: IdentityOptions): Identity {
   const cipher = new FieldCipher(options.keys);
   const tokens = new AccessTokens(options.keys.token);
-  const codes = new SignInCodes(options.redis, (code) => cipher.lookup(`code:${code}`).toString('hex'));
+  const testerKeys = new Set((options.testers?.phones ?? []).map((phone) => cipher.lookup(phone).toString('hex')));
+  const codes = new SignInCodes(
+    options.redis,
+    (code) => cipher.lookup(`code:${code}`).toString('hex'),
+    options.testers ? (phoneKey) => (testerKeys.has(phoneKey) ? options.testers!.code : undefined) : undefined,
+  );
   const service = new IdentityService({ pool: options.pool, cipher, codes, sendCode: options.sendCode, tokens });
   const staff = new StaffService({
     pool: options.pool,

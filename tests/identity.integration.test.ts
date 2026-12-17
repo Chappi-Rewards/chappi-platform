@@ -107,6 +107,17 @@ describe.skipIf(!enabled)('identity sign-in against PostgreSQL and Redis', () =>
     expect(count.rows[0].n).toBe(1);
   });
 
+  it('gives a listed staging test phone its fixed code and any other phone a random one', async () => {
+    const tester = newPhone();
+    const other = newPhone();
+    const staging = new FakeSendCode();
+    const stagingUsers = identity({ pool, redis, keys, sendCode: staging, testers: { phones: [tester], code: '135790' } });
+    await stagingUsers.service.sendCode(tester, `device-${tester}`);
+    await stagingUsers.service.sendCode(other, `device-${other}`);
+    expect(staging.lastCode(tester)).toBe('135790');
+    expect(staging.lastCode(other)).toMatch(/^[0-9]{6}$/);
+  });
+
   it('answers GET /v1/me and saves the language for the signed-in user only', async () => {
     const session = await signIn(newPhone());
     expect((await call('GET', '/v1/me')).status).toBe(401);

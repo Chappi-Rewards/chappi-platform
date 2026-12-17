@@ -25,7 +25,7 @@ vi.mock('ioredis', () => ({ default: class { constructor() { return mocks.redis;
 vi.mock('@nestjs/core', () => ({ NestFactory: { create: vi.fn().mockResolvedValue(mocks.app) } }));
 vi.mock('../apps/api/src/app.js', () => ({ appModule: vi.fn(() => ({})), configureGateway: vi.fn() }));
 
-import { paymentPartner, saleCodeAdapter, sendCodeAdapter, startApi } from '../apps/api/src/runtime.js';
+import { paymentPartner, saleCodeAdapter, sendCodeAdapter, stagingTesters, startApi } from '../apps/api/src/runtime.js';
 
 const key = Buffer.alloc(32, 7).toString('base64');
 
@@ -82,6 +82,17 @@ describe('API startup', () => {
     process.env.DATABASE_URL = 'postgres://test';
     process.env.REDIS_URL = 'redis://test';
     await expect(startApi({ shutdown: async () => undefined })).rejects.toThrow('IDENTITY_FIELD_KEY');
+  });
+
+  it('gives listed test phones a fixed sign-in code on staging only', () => {
+    expect(stagingTesters({})).toBeUndefined();
+    expect(stagingTesters({ STAGING_TEST_PHONES: '+2348030000002, +2348030000003', STAGING_TEST_CODE: '246810' })).toEqual({
+      phones: ['+2348030000002', '+2348030000003'],
+      code: '246810',
+    });
+    expect(() => stagingTesters({ STAGING_TEST_PHONES: '+2348030000002', STAGING_TEST_CODE: '1' })).toThrow(/digits/);
+    expect(() => stagingTesters({ STAGING_TEST_PHONES: '08030000002', STAGING_TEST_CODE: '246810' })).toThrow(/\+234/);
+    expect(() => stagingTesters({ STAGING_TEST_PHONES: '+2348030000002', STAGING_TEST_CODE: '246810', NODE_ENV: 'production' })).toThrow(/production/);
   });
 
   it('uses the fake payment partner only outside production, and no partner without its adapter', () => {

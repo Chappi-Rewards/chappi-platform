@@ -58,10 +58,12 @@ export class SignInCodes {
   constructor(
     private readonly redis: CodeRedis,
     private readonly hash: (value: string) => string,
+    // Staging only: listed test phones always get the same code, since no SMS is sent there.
+    private readonly testerCode?: (phoneKey: string) => string | undefined,
   ) {}
 
   async issue(phoneKey: string, deviceKey: string): Promise<IssueResult> {
-    const code = String(randomInt(0, 10 ** SIGN_IN_CODE_DIGITS)).padStart(SIGN_IN_CODE_DIGITS, '0');
+    const code = this.testerCode?.(phoneKey) ?? String(randomInt(0, 10 ** SIGN_IN_CODE_DIGITS)).padStart(SIGN_IN_CODE_DIGITS, '0');
     const wait = await this.redis.eval(
       issueScript,
       4,

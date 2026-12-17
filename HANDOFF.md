@@ -17,6 +17,8 @@
 - T22 campaigns: set-up, certificate, brand wallet funding by transfer, launch with setup fee
   and holdout, store joins, shopper offers, rewards on cleared sales, bonus hold, results;
   migration 0034. Ledger fix: account IDs opened in a rolled-back transaction are not cached.
+- Staging: Docker image and Render Blueprint (`render.yaml`, infra/staging) until Nobus is
+  live; tester sign-in codes (STAGING_TEST_PHONES, refused in production).
 
 ## Gate
 - T10 staging flow and sign-off still open (needs Nobus, T01-2). Work continues past it on the
@@ -24,7 +26,6 @@
 
 ## Open
 - The Payrep adapter needs Payrep's API documentation and keys (BACKLOG.md).
-- 93 contract routes had no API before T19; the build order is in DECISIONS.md and BACKLOG.md.
 
 ## Next task
 - Data requests, paying a sale with points, then merchant money.
