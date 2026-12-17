@@ -337,6 +337,18 @@ export class PickupOrders {
 
   // Orders the store did not accept in time are cancelled and refunded, and the store's missed
   // confirmation is counted. Run by a scheduled worker; returns the orders it ended.
+  // Of the store's pickup orders decided in the last 90 days, the share it accepted, in basis points.
+  async acceptanceBps(db: Db, storeId: string, at: Date): Promise<number | null> {
+    const found = await db.query<{ accepted: string; total: string }>(
+      `SELECT count(*) FILTER (WHERE accepted_at IS NOT NULL) AS accepted,
+              count(*) FILTER (WHERE accepted_at IS NOT NULL OR cancel_reason IN ('not_accepted_in_time', 'merchant_declined')) AS total
+       FROM orders.orders WHERE store_id = $1 AND placed_at > $2::timestamptz - interval '90 days'`,
+      [storeId, at],
+    );
+    const total = Number(found.rows[0].total);
+    return total ? Math.floor((Number(found.rows[0].accepted) * 10_000) / total) : null;
+  }
+
   async expireUnaccepted(client: PoolClient): Promise<string[]> {
     const due = await client.query<OrderRow>(
       `SELECT ${COLUMNS} FROM orders.orders WHERE status = 'placed' AND accept_by < $1 ORDER BY accept_by

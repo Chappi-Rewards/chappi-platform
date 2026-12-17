@@ -522,6 +522,16 @@ export class VerificationService {
     );
   }
 
+  // How many of the last N weeks had at least one verified sale at the store.
+  async weeksWithSales(db: Db, storeId: string, weeks: number, at: Date): Promise<number> {
+    const found = await db.query<{ n: string }>(
+      `SELECT count(DISTINCT floor(extract(epoch FROM ($3::timestamptz - verified_at)) / 604800)) AS n FROM verification.sales
+       WHERE store_id = $1 AND status = 'verified' AND verified_at > $3::timestamptz - ($2::int * interval '7 days') AND verified_at <= $3`,
+      [storeId, weeks, at],
+    );
+    return Number(found.rows[0].n);
+  }
+
   // Verified units of a product a store has sold since a time (distributor sell-through).
   async unitsSold(db: Db, storeId: string, productId: string, since: Date): Promise<number> {
     const found = await db.query<{ units: string }>(

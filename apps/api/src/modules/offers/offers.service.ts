@@ -757,6 +757,17 @@ export class OffersService {
     }
   }
 
+  // When the store joined and how many stock confirmations it has missed (Credit rail facts).
+  async creditFacts(db: Db, storeId: string): Promise<{ openedAt: Date; missedConfirmations: number }> {
+    const found = await db.query<{ created_at: Date; missed: string }>(
+      `SELECT s.created_at, coalesce((SELECT sum(o.missed_confirmations) FROM offers.offers o WHERE o.store_id = s.id), 0) AS missed
+       FROM offers.stores s WHERE s.id = $1`,
+      [storeId],
+    );
+    if (!found.rows[0]) throw new Error(`No store ${storeId}`);
+    return { openedAt: found.rows[0].created_at, missedConfirmations: Number(found.rows[0].missed) };
+  }
+
   // Goods a store confirmed receiving from a restock order go into its stock, once per order and
   // product. A product the store has no offer for is left for the owner to add with a price.
   async receiveRestock(

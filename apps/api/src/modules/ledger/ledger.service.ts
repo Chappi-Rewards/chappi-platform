@@ -574,6 +574,18 @@ export class LedgerService {
     }));
   }
 
+  // Points redemptions at a store over the last 90 days, as a monthly average (Credit rail).
+  async monthlyRedemptions(db: Pool | PoolClient, storeId: string, at: Date): Promise<number> {
+    const found = await db.query<{ n: string }>(
+      `SELECT count(DISTINCT t.id) AS n FROM ledger.transactions t JOIN ledger.entries e ON e.transaction_id = t.id
+       JOIN ledger.accounts a ON a.id = e.account_id
+       WHERE t.kind = 'redemption' AND a.owner_type = 'merchant' AND a.owner_id = $1
+         AND t.occurred_at > $2::timestamptz - interval '90 days' AND t.occurred_at <= $2`,
+      [storeId, at],
+    );
+    return Math.floor(Number(found.rows[0].n) / 3);
+  }
+
   // Stores Chappi owes money to, for the daily payout run.
   async merchantsOwed(db: Pool | PoolClient): Promise<{ storeId: string; dueKobo: number }[]> {
     const found = await db.query<{ owner_id: string; balance_kobo: string }>(

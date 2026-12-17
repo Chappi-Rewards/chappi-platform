@@ -100,3 +100,4 @@ Campaigns: take back unspent brand points when a sale is reversed (held bonuses 
 Campaigns: listSupplierCampaigns, the other campaign types, and the results CSV export.
 Campaigns: notify the shopper of brand points earned (the store-points receipt covers store points only).
 Staging: move from the temporary Render host to Nobus staging once Nobus is live.
+Credit: the live Sterling lending adapter (decisions, paying distributors); Partner Store approval by ops before growth credit (stores meeting every rule are treated as Partner Stores today).

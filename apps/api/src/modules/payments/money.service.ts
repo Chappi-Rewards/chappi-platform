@@ -43,6 +43,8 @@ export interface MoneyDependencies {
   cipher: { encrypt(value: string): Buffer; decrypt(value: Buffer): string };
   roleAt: (db: Db, caller: Caller, storeId: string) => Promise<string | null>;
   stores: { nameOf(db: Db, storeId: string): Promise<string | null> };
+  // Repays stock credit from a payout before it is sent (Credit rail); returns what it took.
+  repayFromPayout?: (client: PoolClient, input: { storeId: string; payoutLineId: string; payoutKobo: number }) => Promise<number>;
   // Money held by open fraud cases, by store (Fraud and risk).
   holds: () => Promise<{ storeId: string; heldKobo: number }[]>;
   ledger: {
@@ -317,7 +319,9 @@ export class Money {
     );
     for (const line of lines.rows) {
       const due = (await this.deps.ledger.merchantFigures(client, line.party_id, this.now())).dueKobo;
-      const amount = Math.min(Number(line.amount_kobo), due);
+      const gross = Math.min(Number(line.amount_kobo), due);
+      const repaid = gross > 0 && this.deps.repayFromPayout ? await this.deps.repayFromPayout(client, { storeId: line.party_id, payoutLineId: line.id, payoutKobo: gross }) : 0;
+      const amount = gross - repaid;
       if (amount <= 0) {
         await client.query(`UPDATE payments.payout_lines SET status = 'failed', attempts = attempts + 1 WHERE id = $1`, [line.id]);
         continue;

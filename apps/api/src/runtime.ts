@@ -3,7 +3,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { SIGN_IN_CODE_DIGITS } from '../../../packages/config/params.js';
 import { NestFactory } from '@nestjs/core';
 import Redis from 'ioredis';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import type { NodeSDK } from '@opentelemetry/sdk-node';
 import { appModule, configureGateway } from './app.js';
 import {
@@ -20,6 +20,7 @@ import { orders } from './modules/orders/index.js';
 import { support } from './modules/support/index.js';
 import { loadStagingDemo, stagingDemo } from './staging-demo.js';
 import { supply } from './modules/supply/index.js';
+import { credit, FakeCreditPartner, type CreditPartner } from './modules/credit/index.js';
 import { campaigns, CAMPAIGNS_RISK_SUBSCRIBER, CAMPAIGNS_SALES_SUBSCRIBER } from './modules/campaigns/index.js';
 import { bills, FakeBillsPartner, type BillsPartner } from './modules/bills/index.js';
 import { FakePaymentPartner, money, payments, PAYMENTS_ORDERS_SUBSCRIBER, type PaymentPartner } from './modules/payments/index.js';
@@ -78,6 +79,14 @@ export function saleCodeAdapter(env: Record<string, string | undefined>, notific
   if (choice === 'notifications' && notifications) return new NotificationsSaleCode(notifications);
   if (choice === 'fake' && env.NODE_ENV !== 'production') return new FakeSaleCodeSender();
   throw new Error(`SEND_CODE_ADAPTER=${choice} is not available`);
+}
+
+// The finance partner for stock and growth credit (Sterling, DECISIONS.md Option 2). CREDIT_PARTNER=sterling
+// needs its lending API documentation and keys; until then the fake runs outside production.
+export function creditPartner(env: Record<string, string | undefined>): CreditPartner {
+  const choice = env.CREDIT_PARTNER ?? 'fake';
+  if (choice === 'fake' && env.NODE_ENV !== 'production') return new FakeCreditPartner();
+  throw new Error(`CREDIT_PARTNER=${choice} is not available`);
 }
 
 // Staging sign-in for testers while no SMS partner is connected: STAGING_TEST_PHONES (comma
@@ -208,16 +217,34 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     cipher: lookup,
     roleAt: (db, caller, storeId) => users.staff.storeRole(db, caller, storeId),
     stores: { nameOf: (db, storeId) => shops.service.nameOf(storeId, db) },
+    repayFromPayout: (client, input) => lending.service.repayFromPayout(client, input),
     holds: async () => (await risk.cases.list('holding')).items.map((c) => ({ storeId: c.storeId, heldKobo: c.heldKobo })),
     ledger: books,
   });
-  // Stock credit comes from the Credit rail (T16); until it is built no store has a line.
-  const stockCredit = {
-    available: async () => 0,
-    draw: async () => {
-      throw new Error('Stock credit is not available');
+  // Stock and growth credit from the finance partner, on what each module knows of the store.
+  const lending = credit({
+    pool,
+    partner: creditPartner(process.env),
+    roleAt: (db, caller, storeId) => users.staff.storeRole(db, caller, storeId),
+    facts: async (db, storeId, at) => {
+      const store = await shops.service.creditFacts(db, storeId);
+      const months = (await books.merchantMonths(db, storeId)).slice(0, 3);
+      const purchases = await restock.service.creditFacts(db, storeId, at);
+      return {
+        openedAt: store.openedAt,
+        missedConfirmations: store.missedConfirmations,
+        weeksWithSales: await sales.service.weeksWithSales(db, storeId, 8, at),
+        averageMonthlySalesKobo: months.length ? Math.floor(months.reduce((sum, m) => sum + m.salesKobo, 0) / months.length) : 0,
+        averageMonthlyRedemptions: await books.monthlyRedemptions(db, storeId, at),
+        fraudFlagBps: await risk.cases.flagRateBps(db, storeId, at),
+        orderAcceptanceBps: await lists.pickup.acceptanceBps(db, storeId, at),
+        ...purchases,
+      };
     },
-  };
+    suppliersOf: (db, storeId) => restock.service.linkedSuppliers(db, storeId),
+    ledger: books,
+  });
+  const stockCredit = { available: (db: Pool | PoolClient, storeId: string) => lending.service.available(db, storeId), draw: lending.service.draw.bind(lending.service) };
   // Restock orders between stores and the distributors that serve them.
   const restock = supply({
     pool,
@@ -311,7 +338,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module, help.module, brandCampaigns.module, storeMoney.module, restock.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module, help.module, brandCampaigns.module, storeMoney.module, restock.module, lending.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };
