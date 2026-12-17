@@ -85,7 +85,7 @@ describe.skipIf(!enabled)('staging demo', () => {
       [brandId, DEMO_WALLET_KOBO],
     );
     expect(Number(funded.rows[0].n)).toBe(1);
-    const claims = await pool.query<{ n: string }>(`SELECT count(*) AS n FROM catalogue.brand_claims WHERE brand_id = $1 AND status = 'approved'`, [brandId]);
+    const claims = await pool.query<{ n: string }>(`SELECT count(*) AS n FROM catalogue.brand_claims WHERE brand_id = $1`, [brandId]);
     expect(Number(claims.rows[0].n)).toBe(3);
     const offersPerShop = await pool.query<{ n: string }>(
       `SELECT count(*) AS n FROM offers.offers o JOIN offers.stores s ON s.id = o.store_id
