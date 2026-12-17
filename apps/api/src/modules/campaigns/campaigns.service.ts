@@ -563,6 +563,38 @@ export class Campaigns {
     return this.storeView(client, fresh, storeId, true);
   }
 
+  // Distributor portal: running campaigns on products it carries, with how many of its shops joined.
+  async forDistributor(db: Db, productIds: string[], storeIds: string[]) {
+    const today = lagosDate(this.now());
+    const found = await db.query<Row>(
+      `SELECT ${COLUMNS} FROM campaigns.campaigns c WHERE c.status IN ('scheduled', 'live', 'paused')
+       AND EXISTS (SELECT 1 FROM campaigns.campaign_products p WHERE p.campaign_id = c.id AND p.product_id = ANY ($1::uuid[]))
+       ORDER BY c.starts_at, c.id`,
+      [productIds],
+    );
+    const items = [];
+    for (const row of found.rows) {
+      const status = this.effective(row, today).status;
+      if (status !== 'scheduled' && status !== 'live' && status !== 'paused') continue;
+      const joined = await db.query<{ n: string }>(
+        `SELECT count(*) AS n FROM campaigns.campaign_stores WHERE campaign_id = $1 AND store_id = ANY ($2::uuid[])
+         AND opted_in_at IS NOT NULL AND opted_out_at IS NULL`,
+        [row.id, storeIds],
+      );
+      items.push({
+        campaignId: row.id,
+        brandName: (await this.deps.claims.brandName(db, row.brand_id)) ?? '',
+        name: row.name,
+        productIds: row.product_ids,
+        startsOn: row.starts_on,
+        endsOn: row.ends_on,
+        status,
+        storesJoined: Number(joined.rows[0].n),
+      });
+    }
+    return items;
+  }
+
   // Shoppers: live campaigns and the stores taking part.
   async offers(db: Db) {
     const today = lagosDate(this.now());

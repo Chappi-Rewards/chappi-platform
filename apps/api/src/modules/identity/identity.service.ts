@@ -243,6 +243,14 @@ export class IdentityService {
   }
 
   // The brands a person works for, for Brand Hub routes.
+  async supplierIdsOf(userId: string): Promise<string[]> {
+    const found = await this.deps.pool.query<{ org_id: string }>(
+      `SELECT org_id FROM identity.memberships WHERE user_id = $1 AND org_type = 'supplier' AND revoked_at IS NULL`,
+      [userId],
+    );
+    return found.rows.map((row) => row.org_id);
+  }
+
   async brandIdsOf(userId: string): Promise<string[]> {
     const found = await this.deps.pool.query<{ org_id: string }>(
       `SELECT org_id FROM identity.memberships WHERE user_id = $1 AND org_type = 'brand' AND revoked_at IS NULL`,
