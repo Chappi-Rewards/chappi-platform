@@ -639,6 +639,16 @@ select test_helpers.expect_error(
   $$insert into campaigns.brand_wallets (brand_id, partner, bank_name, account_number, account_name) values (platform.uuid_v7(), 'fake', 'Bank', '12345', 'X')$$,
   '23514', 'campaigns: a wallet account number has ten digits');
 
+-- 0035 payouts
+insert into payments.payout_runs (id, partner, business_date) values ('00000000-0000-7000-8000-0000000c0035', 'invariant', '2020-01-01');
+insert into payments.payout_run_approvals (run_id, approved_by) values ('00000000-0000-7000-8000-0000000c0035', platform.uuid_v7());
+select test_helpers.expect_error(
+  $$delete from payments.payout_run_approvals where run_id = '00000000-0000-7000-8000-0000000c0035'$$,
+  '23001', 'payouts: an approval is never taken back');
+select test_helpers.expect_error(
+  $$update payments.payout_runs set held_kobo = -1 where id = '00000000-0000-7000-8000-0000000c0035'$$,
+  '23514', 'payouts: held money is never negative');
+
 select test_helpers.ok(
   (select count(*) from information_schema.tables where table_name = 'outbox') = 13,
   'every publishing schema has an outbox');

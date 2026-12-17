@@ -28,6 +28,11 @@ export interface PaymentPartner {
     accountName: string;
     expiresAt: Date;
   }): Promise<OrderAccount>;
+  // Banks a store can be paid into, and the name on an account (name enquiry).
+  banks(): Promise<{ code: string; name: string }[]>;
+  resolveAccount(bankCode: string, accountNumber: string): Promise<{ accountName: string } | null>;
+  // Sends one payout; the partner's reference comes back, and settled is true once it has landed.
+  sendPayout(input: { reference: string; bankCode: string; accountNumber: string; accountName: string; amountKobo: number }): Promise<{ partnerRef: string; settled: boolean }>;
   // A brand's standing funding account; transfers to it come back with this reference.
   openWalletAccount(input: { reference: string; accountName: string }): Promise<{ bankName: string; accountNumber: string; accountName: string }>;
   // The partner's callback, checked for its signature; null when the signature is wrong.
@@ -37,6 +42,17 @@ export interface PaymentPartner {
 }
 
 // Signs callbacks with a shared secret, as a bank would; tests and the test version use it.
+const FAKE_BANKS = [
+  { code: '232', name: 'Sterling Bank' },
+  { code: '058', name: 'GTBank' },
+  { code: '044', name: 'Access Bank' },
+  { code: '011', name: 'First Bank' },
+  { code: '033', name: 'UBA' },
+  { code: '057', name: 'Zenith Bank' },
+  { code: '50515', name: 'Moniepoint MFB' },
+  { code: '999992', name: 'OPay' },
+];
+
 export class FakePaymentPartner implements PaymentPartner {
   readonly name = 'fake';
   readonly refunds: { reference: string; amountKobo: number }[] = [];
@@ -51,6 +67,23 @@ export class FakePaymentPartner implements PaymentPartner {
       accountName: input.accountName,
       partnerRef: `fake-acct-${input.reference}`,
     };
+  }
+
+  readonly payouts: { reference: string; amountKobo: number }[] = [];
+
+  async banks(): Promise<{ code: string; name: string }[]> {
+    return FAKE_BANKS;
+  }
+
+  // Any ten digits resolve except numbers ending 0000, which the fake bank does not know.
+  async resolveAccount(bankCode: string, accountNumber: string): Promise<{ accountName: string } | null> {
+    if (!FAKE_BANKS.some((b) => b.code === bankCode) || accountNumber.endsWith('0000')) return null;
+    return { accountName: `TEST ACCOUNT ${accountNumber.slice(-4)}` };
+  }
+
+  async sendPayout(input: { reference: string; amountKobo: number }): Promise<{ partnerRef: string; settled: boolean }> {
+    this.payouts.push({ reference: input.reference, amountKobo: input.amountKobo });
+    return { partnerRef: `fake-payout-${input.reference}`, settled: true };
   }
 
   async openWalletAccount(input: { reference: string; accountName: string }): Promise<{ bankName: string; accountNumber: string; accountName: string }> {
