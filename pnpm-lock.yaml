@@ -82,6 +82,25 @@ importers:
         specifier: 3.2.7
         version: 3.2.7(@types/node@24.19.4)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.9.1)
 
+  apps/brand-hub:
+    dependencies:
+      next:
+        specifier: 16.5.1
+        version: 16.5.1(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+
   apps/field-app:
     dependencies:
       '@expo-google-fonts/lato':

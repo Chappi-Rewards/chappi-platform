@@ -28,3 +28,6 @@ next-env.d.ts
 
 # Local Redis data from test runs
 dump.rdb
+
+# Static exports of the web apps
+apps/*/out/
