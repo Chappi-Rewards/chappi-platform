@@ -425,6 +425,24 @@ export class Supply {
     return this.orderView(client, (await this.order(client, row.id))!);
   }
 
+  // Distributors linked to a store (growth credit is paid to one of them).
+  async linkedSuppliers(db: Db, storeId: string): Promise<string[]> {
+    const found = await db.query<{ supplier_id: string }>('SELECT supplier_id FROM supply.supplier_stores WHERE store_id = $1', [storeId]);
+    return found.rows.map((r) => r.supplier_id);
+  }
+
+  // Credit rail facts: the store's average weekly restock purchases over the last 8 weeks, and
+  // what its open stock-credit orders hold.
+  async creditFacts(db: Db, storeId: string, at: Date): Promise<{ averageWeeklyPurchasesKobo: number; openStockCreditKobo: number }> {
+    const found = await db.query<{ delivered: string; open: string }>(
+      `SELECT coalesce(sum(delivered_kobo) FILTER (WHERE delivered_confirmed_at > $2::timestamptz - interval '56 days'), 0) AS delivered,
+              coalesce(sum(total_kobo) FILTER (WHERE payment = 'stock_credit' AND status IN ('placed', 'accepted', 'dispatched')), 0) AS open
+       FROM supply.restock_orders WHERE store_id = $1`,
+      [storeId, at],
+    );
+    return { averageWeeklyPurchasesKobo: Math.floor(Number(found.rows[0].delivered) / 8), openStockCreditKobo: Number(found.rows[0].open) };
+  }
+
   // Distributor portal.
   async profile(db: Db, caller: Caller, supplierId: string) {
     await this.distributor(caller, supplierId, db);

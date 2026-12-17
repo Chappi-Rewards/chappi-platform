@@ -665,6 +665,20 @@ select test_helpers.expect_error(
   $$update supply.suppliers set cities = array['lagos'] where id = '00000000-0000-7000-8000-0000000c0036'$$,
   '23514', 'restock: distributors serve Chappi cities');
 
+-- 0037 credit rail
+insert into credit.applications (id, store_id, partner, requested_kobo, approved_kobo, status, type)
+  values ('00000000-0000-7000-8000-0000000c0037', '00000000-0000-7000-8000-0000000c5037', 'invariant', 100, 100, 'approved', 'stock');
+select test_helpers.expect_error(
+  $$insert into credit.applications (store_id, partner, requested_kobo, approved_kobo, status, type)
+    values ('00000000-0000-7000-8000-0000000c5037', 'invariant', 100, 100, 'approved', 'stock')$$,
+  '23505', 'credit: one live stock credit line per store');
+select test_helpers.expect_error(
+  $$insert into credit.applications (store_id, partner, requested_kobo, status, type) values (platform.uuid_v7(), 'invariant', 100, 'declined', 'stock')$$,
+  '23514', 'credit: a decline says why');
+select test_helpers.expect_error(
+  $$insert into credit.applications (store_id, partner, requested_kobo, approved_kobo, status, type) values (platform.uuid_v7(), 'invariant', 100, 100, 'approved', 'growth')$$,
+  '23514', 'credit: approved growth credit has a term and a supplier');
+
 select test_helpers.ok(
   (select count(*) from information_schema.tables where table_name = 'outbox') = 13,
   'every publishing schema has an outbox');

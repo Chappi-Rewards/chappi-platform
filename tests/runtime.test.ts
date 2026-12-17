@@ -25,7 +25,7 @@ vi.mock('ioredis', () => ({ default: class { constructor() { return mocks.redis;
 vi.mock('@nestjs/core', () => ({ NestFactory: { create: vi.fn().mockResolvedValue(mocks.app) } }));
 vi.mock('../apps/api/src/app.js', () => ({ appModule: vi.fn(() => ({})), configureGateway: vi.fn() }));
 
-import { paymentPartner, saleCodeAdapter, sendCodeAdapter, stagingTesters, startApi } from '../apps/api/src/runtime.js';
+import { creditPartner, paymentPartner, saleCodeAdapter, sendCodeAdapter, stagingTesters, startApi } from '../apps/api/src/runtime.js';
 
 const key = Buffer.alloc(32, 7).toString('base64');
 
@@ -82,6 +82,12 @@ describe('API startup', () => {
     process.env.DATABASE_URL = 'postgres://test';
     process.env.REDIS_URL = 'redis://test';
     await expect(startApi({ shutdown: async () => undefined })).rejects.toThrow('IDENTITY_FIELD_KEY');
+  });
+
+  it('uses the fake credit partner only outside production', () => {
+    expect(creditPartner({}).name).toBe('fake');
+    expect(() => creditPartner({ NODE_ENV: 'production' })).toThrow(/CREDIT_PARTNER=fake/);
+    expect(() => creditPartner({ CREDIT_PARTNER: 'sterling' })).toThrow(/sterling/);
   });
 
   it('gives listed test phones a fixed sign-in code on staging only', () => {

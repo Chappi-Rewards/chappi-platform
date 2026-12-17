@@ -106,6 +106,17 @@ function noteOf(body: Record<string, unknown>): string | null {
 export class CasesService {
   constructor(private readonly deps: CasesDependencies) {}
 
+  // The share of a store's checked sales in the last 90 days that were flagged, in basis points.
+  async flagRateBps(db: Pool | PoolClient, storeId: string, at: Date): Promise<number> {
+    const found = await db.query<{ total: string; flagged: string }>(
+      `SELECT count(DISTINCT sale_id) AS total, count(DISTINCT sale_id) FILTER (WHERE outcome = 'flagged') AS flagged
+       FROM risk.sale_units WHERE store_id = $1 AND sold_at > $2::timestamptz - interval '90 days'`,
+      [storeId, at],
+    );
+    const total = Number(found.rows[0].total);
+    return total ? Math.floor((Number(found.rows[0].flagged) * 10_000) / total) : 0;
+  }
+
   async list(status?: string): Promise<{ items: FraudCase[] }> {
     const rows = await this.deps.pool.query<CaseRow>(
       `SELECT id, subject_id, status, decision, opened_at FROM risk.cases WHERE subject_type = 'store'
