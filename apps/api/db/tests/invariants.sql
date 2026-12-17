@@ -679,8 +679,20 @@ select test_helpers.expect_error(
   $$insert into credit.applications (store_id, partner, requested_kobo, approved_kobo, status, type) values (platform.uuid_v7(), 'invariant', 100, 100, 'approved', 'growth')$$,
   '23514', 'credit: approved growth credit has a term and a supplier');
 
+-- 0038 field operations
+insert into field.checklist (city, item_id, done_by, note) values ('kano', 'kit_printed', platform.uuid_v7(), 'Invariant print run');
+select test_helpers.expect_error(
+  $$delete from field.checklist where city = 'kano' and item_id = 'kit_printed'$$,
+  '23001', 'field: a done checklist item stays done');
+select test_helpers.expect_error(
+  $$insert into field.people (user_id, name, kind, city) values (platform.uuid_v7(), 'Agent', 'agent', 'abuja')$$,
+  '23514', 'field: an agent has a supervisor and a hub');
+select test_helpers.expect_error(
+  $$insert into field.hubs (name, city, qr_stands) values ('Invariant hub', 'abuja', -1)$$,
+  '23514', 'field: hub stock is never negative');
+
 select test_helpers.ok(
-  (select count(*) from information_schema.tables where table_name = 'outbox') = 13,
+  (select count(*) from information_schema.tables where table_name = 'outbox') = 14,
   'every publishing schema has an outbox');
 select test_helpers.ok(
   (select count(*) from ledger.fee_schedules) = 12 and

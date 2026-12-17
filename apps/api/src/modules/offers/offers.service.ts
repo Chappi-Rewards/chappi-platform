@@ -78,6 +78,8 @@ export interface NewStore {
   landmark?: string;
   lat: number;
   lng: number;
+  // A store made during field onboarding stays out of shopper lists until it is activated.
+  status?: 'onboarding' | 'active';
 }
 
 export interface OffersDependencies {
@@ -184,7 +186,7 @@ export class OffersService {
     const made = await client.query<StoreRow>(
       `INSERT INTO offers.stores (owner_user_id, name, store_type, shop_type, city, area_name, landmark, location, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7,
-               extensions.st_setsrid(extensions.st_makepoint($9, $8), 4326)::extensions.geography, 'active')
+               extensions.st_setsrid(extensions.st_makepoint($9, $8), 4326)::extensions.geography, $10)
        RETURNING ${STORE_COLUMNS}`,
       [
         input.ownerUserId,
@@ -196,6 +198,7 @@ export class OffersService {
         input.landmark?.trim() || null,
         input.lat,
         input.lng,
+        input.status ?? 'active',
       ],
     );
     const store = toStore(made.rows[0]);
@@ -755,6 +758,28 @@ export class OffersService {
       ).rows[0];
       await this.lowStock(client, before, after);
     }
+  }
+
+  // Field onboarding finished: the store starts trading and shows to shoppers.
+  async activate(client: PoolClient, storeId: string): Promise<void> {
+    const done = await client.query(`UPDATE offers.stores SET status = 'active', updated_at = now() WHERE id = $1 AND status = 'onboarding'`, [storeId]);
+    if (done.rowCount) {
+      await publishEvent(client, { schema: 'offers', aggregateType: 'store', aggregateId: storeId, eventType: 'store.activated', payload: { storeId } });
+    }
+  }
+
+  async offerCount(db: Db, storeId: string): Promise<number> {
+    const found = await db.query<{ n: string }>('SELECT count(*) AS n FROM offers.offers WHERE store_id = $1', [storeId]);
+    return Number(found.rows[0].n);
+  }
+
+  // Active stores in a city, for random audits.
+  async activeIn(db: Db, city: string): Promise<{ id: string; name: string; area: string }[]> {
+    const found = await db.query<{ id: string; name: string; area_name: string }>(
+      `SELECT id, name, area_name FROM offers.stores WHERE status = 'active' AND city = $1 ORDER BY id`,
+      [city],
+    );
+    return found.rows.map((r) => ({ id: r.id, name: r.name, area: r.area_name }));
   }
 
   // When the store joined and how many stock confirmations it has missed (Credit rail facts).

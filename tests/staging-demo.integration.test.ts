@@ -21,6 +21,7 @@ describe('staging demo settings', () => {
       brandPhone: '+2348030000004',
     });
     expect(() => stagingDemo({ STAGING_DEMO_OWNER_PHONE: '+2348030000003' })).toThrow(/must both/);
+    expect(() => stagingDemo({ STAGING_DEMO_OWNER_PHONE: '+2348030000003', STAGING_DEMO_BRAND_PHONE: '+2348030000004', STAGING_DEMO_FIELD_PHONE: '+2348030000006' })).toThrow(/go together/);
     expect(() => stagingDemo({ STAGING_DEMO_OWNER_PHONE: '+2348030000003', STAGING_DEMO_BRAND_PHONE: '+2348030000004', NODE_ENV: 'production' })).toThrow(/production/);
   });
 });
@@ -73,7 +74,7 @@ describe.skipIf(!enabled)('staging demo', () => {
   });
 
   it('loads shops, offers, the brand and its wallet once, however often it runs', async () => {
-    const phones = { ownerPhone: phone(), brandPhone: phone() };
+    const phones = { ownerPhone: phone(), brandPhone: phone(), distributorPhone: phone(), fieldPhone: phone(), opsPhone: phone() };
     await load(phones);
     const count = async () => Number((await pool.query<{ n: string }>('SELECT count(*) AS n FROM offers.stores')).rows[0].n);
     const before = await count();
@@ -93,5 +94,7 @@ describe.skipIf(!enabled)('staging demo', () => {
       [brandId],
     );
     expect(Number(offersPerShop.rows[0].n)).toBeGreaterThanOrEqual(3);
+    const agents = await pool.query<{ n: string }>(`SELECT count(*) AS n FROM field.people WHERE name = 'Demo Agent'`);
+    expect(Number(agents.rows[0].n)).toBeGreaterThanOrEqual(1);
   });
 });

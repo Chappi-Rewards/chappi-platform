@@ -425,6 +425,12 @@ export class Supply {
     return this.orderView(client, (await this.order(client, row.id))!);
   }
 
+  // Active distributors signed in a city (city launch condition).
+  async signedIn(db: Db, city: string): Promise<number> {
+    const found = await db.query<{ n: string }>(`SELECT count(*) AS n FROM supply.suppliers WHERE status = 'active' AND $1 = ANY (cities)`, [city]);
+    return Number(found.rows[0].n);
+  }
+
   // Distributors linked to a store (growth credit is paid to one of them).
   async linkedSuppliers(db: Db, storeId: string): Promise<string[]> {
     const found = await db.query<{ supplier_id: string }>('SELECT supplier_id FROM supply.supplier_stores WHERE store_id = $1', [storeId]);

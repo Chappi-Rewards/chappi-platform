@@ -20,6 +20,7 @@ import { orders } from './modules/orders/index.js';
 import { support } from './modules/support/index.js';
 import { loadStagingDemo, stagingDemo } from './staging-demo.js';
 import { supply } from './modules/supply/index.js';
+import { DatabasePhotoStore, field } from './modules/field/index.js';
 import { credit, FakeCreditPartner, type CreditPartner } from './modules/credit/index.js';
 import { campaigns, CAMPAIGNS_RISK_SUBSCRIBER, CAMPAIGNS_SALES_SUBSCRIBER } from './modules/campaigns/index.js';
 import { bills, FakeBillsPartner, type BillsPartner } from './modules/bills/index.js';
@@ -260,6 +261,16 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     campaigns: brandCampaigns.service,
     ledger: books,
   });
+  // Field operations: onboarding makes the store, which goes live when the owner is set up.
+  const fieldOps = field({
+    pool,
+    photos: new DatabasePhotoStore(process.env.PUBLIC_API_URL ?? process.env.RENDER_EXTERNAL_URL ?? ''),
+    identity: users.service,
+    stores: shops.service,
+    sales: sales.service,
+    payoutAccount: (db, storeId) => storeMoney.service.hasAccount(db, storeId),
+    distributorsIn: (db, city) => restock.service.signedIn(db, city),
+  });
   // Order payments: held by Chappi until handover, settled to the store, or refunded.
   const pay = payments({
     pool,
@@ -338,12 +349,22 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module, help.module, brandCampaigns.module, storeMoney.module, restock.module, lending.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module, help.module, brandCampaigns.module, storeMoney.module, restock.module, lending.module, fieldOps.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };
       }) => void): void;
     } = app.getHttpAdapter().getInstance();
+    // Field photos kept by the database photo store (staging); production serves them from storage.
+    const photos = app.getHttpAdapter().getInstance() as {
+      get(path: string, handler: (request: { params: { file: string } }, response: { status(code: number): { end(): void }; type(t: string): { send(b: Buffer): void } }) => void): void;
+    };
+    photos.get('/photos/:file', (request, response) => {
+      void fieldOps.service.photo(pool, request.params.file.replace(/\.jpg$/, '')).then(
+        (data) => (data ? response.type('image/jpeg').send(data) : response.status(404).end()),
+        () => response.status(404).end(),
+      );
+    });
     express.get('/health', (_request, response) => response.status(200).json({ status: 'ok' }));
     express.get('/ready', (_request, response) => {
       void ready(pool, redis, relay).then((up) => response.status(up ? 200 : 503).json({ ready: up }));
@@ -391,6 +412,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
           await client.query('BEGIN');
           const settled = await brandCampaigns.service.settleAll(client);
           const released = await brandCampaigns.service.releaseBonuses(client);
+          await fieldOps.service.scheduleAudits(client);
           // Yesterday's payout run, built once and left for two approvals.
           await storeMoney.service.buildRun(client, new Date(Date.now() - 23 * 3_600_000).toISOString().slice(0, 10));
           await client.query('COMMIT');
