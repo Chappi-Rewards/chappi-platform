@@ -1,5 +1,7 @@
 // The shopper app's calls to the Chappi API (packages/contracts/openapi.json).
 
+import { APP_REQUEST_TIMEOUT_SECONDS } from '../../../packages/config/params.js';
+
 declare const process: { env: { EXPO_PUBLIC_API_URL?: string } };
 
 // The signed-in user and their spendable points.
@@ -227,20 +229,37 @@ async function request<T>(
     throw new Error('The production API address must use HTTPS.');
   const method = options.method || 'GET';
   let response: Response;
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // A sleeping or lost server gives up after the time limit instead of spinning forever.
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error('timeout'));
+    }, APP_REQUEST_TIMEOUT_SECONDS * 1000);
+  });
   try {
-    response = await fetchFn(`${apiUrl}${path}`, {
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(method === 'GET' ? {} : { 'Idempotency-Key': idempotencyKey() }),
-        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
-      },
-      ...(options.body ? { body: JSON.stringify(options.body) } : {}),
-    });
+    response = await Promise.race([
+      fetchFn(`${apiUrl}${path}`, {
+        signal: controller.signal,
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(method === 'GET' ? {} : { 'Idempotency-Key': idempotencyKey() }),
+          ...(options.token
+            ? { Authorization: `Bearer ${options.token}` }
+            : {}),
+        },
+        ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+      }),
+      late,
+    ]);
   } catch {
     throw new Error(
       'Cannot reach Chappi. Check your connection and try again.',
     );
+  } finally {
+    clearTimeout(timer);
   }
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
