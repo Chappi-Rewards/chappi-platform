@@ -1,30 +1,26 @@
 # Handoff
 
-## What changed
-- T10 rewards posting: after the fraud check, the Ledger posts the store's points to the
-  shopper and the 0.5% rewards fee, once per sale; reversal and claw-back undo both
-  (migration 0028). Points rate per store, default 1%, 0.5% to 5%.
-- Shopper app (D01 to D03, U06a to U06e): rebuilt on the pilot design, every design screen;
-  test version at chappi.store/app/ (08030000002, code 246810, PIN 1357). EXPO_TOKEN pending.
-- T19 pickup orders (API): place, list, get, accept, ready, handover (a verified online sale),
-  cancel, and the 10-minute expiry worker; migration 0030.
-- T11a order payments: one-time transfer account (fake partner), signed callbacks, points with
-  the PIN, settlement less commission at handover, refunds on cancel; migration 0031.
-- T13 bills: billers, purchases with points and the PIN or from a store's payout, Chappi's 1%,
-  electricity tokens, fake aggregator; migration 0032.
-- Support tickets: open, reply, my tickets, ops inbox and detail, resolve into the audit log
-  (shared `recordAudit`); migration 0033.
-- T22 campaigns: set-up, certificate, brand wallet funding by transfer, launch with setup fee
-  and holdout, store joins, shopper offers, rewards on cleared sales, bonus hold, results;
-  migration 0034. Ledger fix: account IDs opened in a rolled-back transaction are not cached.
-- Staging: Docker image and Render Blueprint (`render.yaml`, infra/staging) until Nobus is
-  live; tester sign-in codes (STAGING_TEST_PHONES, refused in production).
+## What changed (T22 to T26, staging, web builds)
+- T22 campaigns: brand wallets funded through the payments callback, holdouts, pilot rules.
+- T11b store money: wallet, statements, payout account, payout runs with two approvals.
+- T15 restock routing (supply module), T16 credit rail (fake Sterling partner), T17 field, T18 ops.
+- T26 Brand Hub, pilot scope: overview, campaigns, 4-step builder, wallet, catalogue claims.
+- All 154 contract routes now have an API.
+- Staging on Render (blueprint chappi-staging, free plans): API, Postgres, Redis, demo data.
+- Every app builds as a static page against staging; the website serves them at
+  /app, /merchant, /field, /brands, /ops and /distributor (noindex).
 
-## Gate
-- T10 staging sign-off still open (needs Nobus); work continues on the owner's instruction.
+## Decisions
+- Testers sign in with STAGING_TEST_PHONES and STAGING_TEST_CODE; refused in production.
+- Demo roles: owner ...0003, brand ...0004, distributor ...0005, field ...0006, ops ...0007.
+- Ops and distributor item pages take ?id= so they export statically.
+- Merchant and field web builds keep saved work in browser storage; phones keep SQLite.
 
-## Open
-- The Payrep adapter needs Payrep's API documentation and keys (BACKLOG.md).
+## Open issues
+- Live adapters: Payrep, Sterling (SeaBaas), SMS (Termii or Africa's Talking).
+- Move staging to Nobus when the account is live; free Render sleeps when idle.
+- Expo store builds wait on EXPO_TOKEN, the project ID and the keystore upload.
+- Brand Hub remainder and the other D* distributor screens are in BACKLOG.md.
 
 ## Next task
-- Data requests, paying a sale with points, then merchant money.
+- End-to-end walk on staging, shopper to merchant to brand, then the Nobus move.
