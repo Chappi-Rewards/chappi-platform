@@ -21,8 +21,7 @@
   live; tester sign-in codes (STAGING_TEST_PHONES, refused in production).
 
 ## Gate
-- T10 staging flow and sign-off still open (needs Nobus, T01-2). Work continues past it on the
-  owner's instruction (DECISIONS.md, T19).
+- T10 staging sign-off still open (needs Nobus); work continues on the owner's instruction.
 
 ## Open
 - The Payrep adapter needs Payrep's API documentation and keys (BACKLOG.md).
