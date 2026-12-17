@@ -138,7 +138,7 @@ export function FieldMonth() {
               rows={s.agents}
               status={s.agents.length === 0 ? 'empty' : 'ready'}
               rowKey={(row) => row.id}
-              onRowPress={(row) => router.push(`/field/${row.id}`)}
+              onRowPress={(row) => router.push(`/field/view/?id=${row.id}`)}
               columns={[
                 {
                   key: 'name',
@@ -314,7 +314,7 @@ export function Cities() {
           status={!cities ? 'loading' : cities.length === 0 ? 'empty' : 'ready'}
           rows={cities ?? []}
           rowKey={(row) => row.city}
-          onRowPress={(row) => router.push(`/cities/${row.city}`)}
+          onRowPress={(row) => router.push(`/cities/view/?id=${row.city}`)}
           columns={[
             {
               key: 'city',

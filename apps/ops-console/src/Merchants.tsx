@@ -84,7 +84,7 @@ export function Merchants() {
           onRetry={() => load()}
           rows={rows}
           rowKey={(row) => row.storeId}
-          onRowPress={(row) => router.push(`/merchants/${row.storeId}`)}
+          onRowPress={(row) => router.push(`/merchants/view/?id=${row.storeId}`)}
           columns={[
             {
               key: 'shop',

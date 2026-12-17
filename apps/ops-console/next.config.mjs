@@ -7,8 +7,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // .mjs extensions, as Node's ESM rules require. webpack maps those to the .ts, .tsx and .mts
 // files; .mts goes through mts-loader.cjs, as Next's compiler reads it as JavaScript.
 /** @type {import('next').NextConfig} */
+// NEXT_PUBLIC_BASE_PATH lets the static export live under a path, such as chappi.store/ops.
 const config = {
   reactStrictMode: true,
+  output: 'export',
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH || undefined,
+  trailingSlash: true,
+  images: { unoptimized: true },
   experimental: { externalDir: true },
   webpack(webpackConfig) {
     webpackConfig.resolve.extensionAlias = {

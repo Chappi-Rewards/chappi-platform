@@ -64,7 +64,7 @@ export function Inbox() {
           onRetry={load}
           rows={tickets ?? []}
           rowKey={(row) => row.id}
-          onRowPress={(row) => router.push(`/support/${row.id}`)}
+          onRowPress={(row) => router.push(`/support/view/?id=${row.id}`)}
           columns={[
             {
               key: 'from',
