@@ -19,3 +19,19 @@ PostGIS, and Redis, on Render's free plans, described in `render.yaml` at the re
 
 The same image runs anywhere with Docker: `docker build -f infra/staging/Dockerfile .`, then
 set the variables above.
+
+## Test builds on chappi.store
+
+Every app also builds as a static web page that talks to this server. Build each one with the
+staging address and copy the output into the website repo under `public/`:
+
+| App | Path | Build |
+| --- | --- | --- |
+| Shopper | /app | `EXPO_PUBLIC_API_URL=<staging> EXPO_PUBLIC_DISTRIBUTION=website EXPO_PUBLIC_DOWNLOADS_URL=https://chappi.store npx expo export --platform web` |
+| Merchant | /merchant | `EXPO_PUBLIC_API_MODE=live EXPO_PUBLIC_API_URL=<staging> npx expo export --platform web` |
+| Field | /field | same as Merchant |
+| Brand Hub | /brands | `NEXT_PUBLIC_API_MODE=live NEXT_PUBLIC_API_URL=<staging> NEXT_PUBLIC_BASE_PATH=/brands npx next build` |
+| Ops console | /ops | same, with `NEXT_PUBLIC_BASE_PATH=/ops` |
+| Distributor portal | /distributor | same, with `NEXT_PUBLIC_BASE_PATH=/distributor` |
+
+`WEB_APP_ORIGINS` on the server must list https://chappi.store for the browser calls to pass.

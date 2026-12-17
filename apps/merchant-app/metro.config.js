@@ -15,7 +15,8 @@ const resolve = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, name, platform) => {
   const next = resolve ?? context.resolveRequest;
   if (name.startsWith('.') && /\.m?js$/.test(name)) {
-    for (const ext of ['.ts', '.tsx', '.mts']) {
+    // Without an extension first, so platform files such as storage.web.ts win on web.
+    for (const ext of ['', '.ts', '.tsx', '.mts']) {
       try {
         return next(context, name.replace(/\.m?js$/, ext), platform);
       } catch {

@@ -74,7 +74,7 @@ export function OrderInbox() {
         <StateView status="empty" />
       ) : (
         items.map((o) => (
-          <Link key={o.id} href={`/orders/${o.id}`} style={page.item}>
+          <Link key={o.id} href={`/orders/view/?id=${o.id}`} style={page.item}>
             <div style={page.spread}>
               <p style={page.body}>
                 {t('dist.orders.line', { id: o.id, shop: o.storeName })}

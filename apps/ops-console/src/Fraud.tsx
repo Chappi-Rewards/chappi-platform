@@ -113,7 +113,7 @@ export function FraudCases() {
           onRetry={load}
           rows={cases}
           rowKey={(row) => row.id}
-          onRowPress={(row) => router.push(`/fraud/${row.id}`)}
+          onRowPress={(row) => router.push(`/fraud/view/?id=${row.id}`)}
           columns={[
             {
               key: 'shop',

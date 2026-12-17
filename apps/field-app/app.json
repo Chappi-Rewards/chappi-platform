@@ -28,6 +28,13 @@
           "locationWhenInUsePermission": "Chappi Field records where a shop is when you onboard it."
         }
       ]
-    ]
+    ],
+    "experiments": {
+      "baseUrl": "/field"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
   }
 }
