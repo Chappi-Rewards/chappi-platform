@@ -99,5 +99,4 @@ Campaigns: rewards for a sale Fraud flagged and later cleared by a case (flagged
 Campaigns: take back unspent brand points when a sale is reversed (held bonuses come back today; points stay with the shopper).
 Campaigns: listSupplierCampaigns, the other campaign types, and the results CSV export.
 Campaigns: notify the shopper of brand points earned (the store-points receipt covers store points only).
-Staging: demo shops with stock in Abuja, Kaduna and Kano, so testers see shops before field agents onboard real ones.
 Staging: move from the temporary Render host to Nobus staging once Nobus is live.

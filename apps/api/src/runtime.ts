@@ -18,6 +18,7 @@ import {
 import { inboxModule, NotificationsSaleCode, NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
 import { orders } from './modules/orders/index.js';
 import { support } from './modules/support/index.js';
+import { loadStagingDemo, stagingDemo } from './staging-demo.js';
 import { campaigns, CAMPAIGNS_RISK_SUBSCRIBER, CAMPAIGNS_SALES_SUBSCRIBER } from './modules/campaigns/index.js';
 import { bills, FakeBillsPartner, type BillsPartner } from './modules/bills/index.js';
 import { FakePaymentPartner, payments, PAYMENTS_ORDERS_SUBSCRIBER, type PaymentPartner } from './modules/payments/index.js';
@@ -253,6 +254,22 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
       await client.query('BEGIN');
       const opened = await books.syncFeeSchedules(client, new Date());
       await loadCatalogueSeed(client, CATALOGUE_SEED);
+      const demo = stagingDemo(process.env);
+      if (demo) {
+        const loaded = await loadStagingDemo(
+          client,
+          {
+            userForPhone: (c, phone) => users.service.userForPhone(c, phone),
+            createStore: (c, input) => shops.service.createStore(c, input),
+            fundWallet: async (c, brandId, amountKobo, reference) => {
+              await brandCampaigns.service.openWallet(c, brandId);
+              return brandCampaigns.service.fundWallet(c, { reference: `wallet:${brandId}`, partnerRef: reference, amountKobo, paidAt: new Date(), partner: 'staging' });
+            },
+          },
+          demo,
+        );
+        log('info', 'Staging demo loaded', loaded);
+      }
       await client.query('COMMIT');
       if (opened.length) log('info', 'Fee schedules updated from params.ts', { opened });
     } catch (error) {
