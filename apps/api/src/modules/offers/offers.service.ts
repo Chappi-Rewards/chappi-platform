@@ -28,6 +28,18 @@ export interface Store {
   plan: 'basic' | 'pro';
 }
 
+export interface OpsStoreRow {
+  id: string;
+  name: string;
+  owner_user_id: string;
+  city: 'abuja' | 'kaduna' | 'kano';
+  area: string;
+  landmark: string;
+  plan: 'basic' | 'pro';
+  status: 'onboarding' | 'active' | 'suspended' | 'closed';
+  created_at: Date;
+}
+
 export interface Offer {
   storeId: string;
   product: Product;
@@ -758,6 +770,32 @@ export class OffersService {
       ).rows[0];
       await this.lowStock(client, before, after);
     }
+  }
+
+  // Ops console: stores by name and city, with their owner and status.
+  async forOps(db: Db, query: { q?: string; city?: string; offset: number; limit: number }): Promise<OpsStoreRow[]> {
+    const found = await db.query<OpsStoreRow>(
+      `SELECT id, name, owner_user_id, city, coalesce(area_name, '') AS area, coalesce(landmark, '') AS landmark, plan, status, created_at
+       FROM offers.stores WHERE status <> 'closed' AND ($1::text IS NULL OR name ILIKE '%' || $1 || '%') AND ($2::text IS NULL OR city = $2)
+       ORDER BY name, id OFFSET $3 LIMIT $4`,
+      [query.q?.trim() || null, query.city || null, query.offset, query.limit],
+    );
+    return found.rows;
+  }
+
+  async opsStore(db: Db, storeId: string): Promise<OpsStoreRow | null> {
+    const found = await db.query<OpsStoreRow>(
+      `SELECT id, name, owner_user_id, city, coalesce(area_name, '') AS area, coalesce(landmark, '') AS landmark, plan, status, created_at
+       FROM offers.stores WHERE id = $1`,
+      [storeId],
+    );
+    return found.rows[0] ?? null;
+  }
+
+  // Ops suspends a store (it leaves shopper lists) or reinstates it.
+  async setStatus(client: PoolClient, storeId: string, status: 'active' | 'suspended', reason: string): Promise<void> {
+    await client.query(`UPDATE offers.stores SET status = $2, updated_at = now() WHERE id = $1`, [storeId, status]);
+    await publishEvent(client, { schema: 'offers', aggregateType: 'store', aggregateId: storeId, eventType: `store.${status === 'active' ? 'reinstated' : 'suspended'}`, payload: { storeId, reason } });
   }
 
   // Field onboarding finished: the store starts trading and shows to shoppers.

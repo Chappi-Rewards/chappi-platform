@@ -243,6 +243,44 @@ export class IdentityService {
   }
 
   // The brands a person works for, for Brand Hub routes.
+  // Ops console: a person as support sees them (name, last four digits, language, joined).
+  async card(db: Pool | PoolClient, userId: string): Promise<{ id: string; name: string; phoneLast4: string; language: string | null; joinedOn: string } | null> {
+    const found = await db.query<{ id: string; phone_enc: Buffer | null; language: string | null; created_at: Date; name_enc: Buffer | null }>(
+      `SELECT u.id, u.phone_enc, u.language, u.created_at, p.name_enc FROM identity.users u
+       LEFT JOIN identity.shopper_profiles p ON p.user_id = u.id WHERE u.id = $1`,
+      [userId],
+    );
+    const row = found.rows[0];
+    if (!row) return null;
+    let phone = '';
+    try {
+      phone = row.phone_enc ? this.deps.cipher.decrypt(row.phone_enc) : '';
+    } catch {
+      phone = '';
+    }
+    return {
+      id: row.id,
+      name: row.name_enc ? this.deps.cipher.decrypt(row.name_enc) : '',
+      phoneLast4: phone.slice(-4).padStart(4, '0'),
+      language: row.language,
+      joinedOn: new Date(row.created_at.getTime() + 3_600_000).toISOString().slice(0, 10),
+    };
+  }
+
+  async userIdForPhone(db: Pool | PoolClient, phone: string): Promise<string | null> {
+    if (!PHONE.test(phone)) return null;
+    const found = await db.query<{ id: string }>('SELECT id FROM identity.users WHERE phone_hash = $1', [this.deps.cipher.lookup(phone)]);
+    return found.rows[0]?.id ?? null;
+  }
+
+  // How many people hold each Chappi staff role.
+  async staffCounts(db: Pool | PoolClient): Promise<Map<string, number>> {
+    const found = await db.query<{ role: string; n: string }>(
+      `SELECT role, count(DISTINCT user_id) AS n FROM identity.memberships WHERE org_type = 'chappi' AND revoked_at IS NULL GROUP BY role`,
+    );
+    return new Map(found.rows.map((r) => [r.role, Number(r.n)]));
+  }
+
   // Field onboarding: the owner of a new store, and how often they have used the app since.
   async grantStoreOwner(client: PoolClient, userId: string, storeId: string): Promise<void> {
     await client.query(

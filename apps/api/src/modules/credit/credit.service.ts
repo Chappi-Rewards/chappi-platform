@@ -140,7 +140,7 @@ export class Credit {
     return found.rows[0] ?? null;
   }
 
-  private async owed(db: Db, storeId: string): Promise<number> {
+  async owed(db: Db, storeId: string): Promise<number> {
     const found = await db.query<{ drawn: string; repaid: string }>(
       `SELECT (SELECT coalesce(sum(amount_kobo), 0) FROM credit.draws WHERE store_id = $1) AS drawn,
               (SELECT coalesce(sum(amount_kobo), 0) FROM credit.payout_repayments WHERE store_id = $1) AS repaid`,

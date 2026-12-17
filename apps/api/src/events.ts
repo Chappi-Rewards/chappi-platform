@@ -7,7 +7,7 @@ import { retryDelayMilliseconds } from './retry-policy.js';
 
 export const schemas = [
   'identity', 'catalogue', 'offers', 'verification', 'ledger', 'campaigns',
-  'payments', 'orders', 'supply', 'bills', 'risk', 'credit', 'support', 'field',
+  'payments', 'orders', 'supply', 'bills', 'risk', 'credit', 'support', 'field', 'ops',
 ] as const;
 const schemaSet = new Set<string>(schemas);
 
