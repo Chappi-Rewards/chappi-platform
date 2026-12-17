@@ -82,6 +82,21 @@ export class ClaimsService {
     return this.view(client, made.rows[0]);
   }
 
+  // Products a brand may run campaigns on: its approved claims valid on the day.
+  async approvedProducts(db: Pool | PoolClient, brandId: string, on: string): Promise<string[]> {
+    const found = await db.query<{ product_id: string }>(
+      `SELECT product_id FROM catalogue.brand_claims WHERE brand_id = $1 AND status = 'approved'
+       AND (valid_from IS NULL OR valid_from <= $2::date) AND (valid_until IS NULL OR valid_until >= $2::date)`,
+      [brandId, on],
+    );
+    return found.rows.map((r) => r.product_id);
+  }
+
+  async brandName(db: Pool | PoolClient, brandId: string): Promise<string | null> {
+    const found = await db.query<{ name: string }>('SELECT name FROM catalogue.brands WHERE id = $1', [brandId]);
+    return found.rows[0]?.name ?? null;
+  }
+
   async ofBrand(brandIds: string[], brandId: string): Promise<{ items: BrandClaim[] }> {
     if (!brandIds.includes(brandId)) throw failure(403, 'not_your_brand', 'You do not work for this brand');
     const rows = await this.deps.pool.query<ClaimRow>(

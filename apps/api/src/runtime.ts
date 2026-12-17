@@ -17,6 +17,7 @@ import {
 import { inboxModule, NotificationsSaleCode, NotificationsSendCode, NotificationsService, type ContactBook } from './modules/notifications/index.js';
 import { orders } from './modules/orders/index.js';
 import { support } from './modules/support/index.js';
+import { campaigns, CAMPAIGNS_RISK_SUBSCRIBER, CAMPAIGNS_SALES_SUBSCRIBER } from './modules/campaigns/index.js';
 import { bills, FakeBillsPartner, type BillsPartner } from './modules/bills/index.js';
 import { FakePaymentPartner, payments, PAYMENTS_ORDERS_SUBSCRIBER, type PaymentPartner } from './modules/payments/index.js';
 import { barcodeRegistry, catalogueSearch, channelAdapters } from './adapters.js';
@@ -168,10 +169,27 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     codeKey: createHmac('sha256', qrKey).update('orders.handover').digest(),
   });
   const inbox = inboxModule(pool);
+  const partner = paymentPartner(process.env);
+  // Brand campaigns: funded through the brand's wallet account at the partner bank; rewards
+  // follow Fraud's clearance and come off when a sale is reversed or clawed back.
+  const brandCampaigns = campaigns({
+    pool,
+    brandsOf: (caller) => users.service.brandIdsOf(caller.id),
+    claims: products.claims,
+    products: products.service,
+    stores: shops.service,
+    roleAt: (db, caller, storeId) => users.staff.storeRole(db, caller, storeId),
+    saleLines: (db, saleId) => sales.service.saleLines(db, saleId),
+    wallets: partner,
+    ledger: books,
+  });
+  subscribers.verification.push(brandCampaigns.salesSubscriber);
+  subscribers.risk.push(brandCampaigns.riskSubscriber);
   // Order payments: held by Chappi until handover, settled to the store, or refunded.
   const pay = payments({
     pool,
-    partner: paymentPartner(process.env),
+    partner,
+    walletFunding: (client, notice) => brandCampaigns.service.fundWallet(client, notice),
     orders: lists.pickup,
     approve: (db, userId, approval) => users.account.approveSpending(db, userId, approval as Parameters<typeof users.account.approveSpending>[2]),
     ledger: books,
@@ -198,6 +216,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   let delivering: NodeJS.Timeout | undefined;
   let expiring: NodeJS.Timeout | undefined;
   let refunding: NodeJS.Timeout | undefined;
+  let campaigning: NodeJS.Timeout | undefined;
   let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined;
   try {
     await pool.query('SELECT 1');
@@ -213,6 +232,8 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     await registerSubscriber(pool, 'verification', LEDGER_SALES_SUBSCRIBER);
     await registerSubscriber(pool, 'risk', LEDGER_RISK_SUBSCRIBER);
     await registerSubscriber(pool, 'orders', PAYMENTS_ORDERS_SUBSCRIBER);
+    await registerSubscriber(pool, 'verification', CAMPAIGNS_SALES_SUBSCRIBER);
+    await registerSubscriber(pool, 'risk', CAMPAIGNS_RISK_SUBSCRIBER);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -226,7 +247,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module, help.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module, help.module, brandCampaigns.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };
@@ -271,11 +292,31 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
       pay.orders.sendRefunds().catch((error: unknown) => log('error', 'Refunds failed', { error: String(error) }));
     }, 30_000);
     refunding.unref();
+    // Campaigns go live and end on their dates; held store bonuses are released after the hold.
+    campaigning = setInterval(() => {
+      void (async () => {
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+          const settled = await brandCampaigns.service.settleAll(client);
+          const released = await brandCampaigns.service.releaseBonuses(client);
+          await client.query('COMMIT');
+          if (settled || released) log('info', 'Campaigns settled', { campaigns: settled, bonuses: released });
+        } catch (error) {
+          await client.query('ROLLBACK');
+          log('error', 'Campaign settling failed', { error: String(error) });
+        } finally {
+          client.release();
+        }
+      })();
+    }, 60_000);
+    campaigning.unref();
     const close = async () => {
       clearInterval(indexing);
       clearInterval(delivering);
       clearInterval(expiring);
       clearInterval(refunding);
+      clearInterval(campaigning);
       await relay.stop();
       await app?.close();
       await Promise.all([pool.end(), redis.quit()]);

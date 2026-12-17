@@ -28,6 +28,8 @@ export interface PaymentPartner {
     accountName: string;
     expiresAt: Date;
   }): Promise<OrderAccount>;
+  // A brand's standing funding account; transfers to it come back with this reference.
+  openWalletAccount(input: { reference: string; accountName: string }): Promise<{ bankName: string; accountNumber: string; accountName: string }>;
   // The partner's callback, checked for its signature; null when the signature is wrong.
   readTransferNotice(headers: Record<string, string | string[] | undefined>, body: unknown): TransferNotice | null;
   // Sends a held payment back to the payer.
@@ -48,6 +50,15 @@ export class FakePaymentPartner implements PaymentPartner {
       accountNumber: String(8_000_000_000 + (digest.readUInt32BE(0) % 1_000_000_000)),
       accountName: input.accountName,
       partnerRef: `fake-acct-${input.reference}`,
+    };
+  }
+
+  async openWalletAccount(input: { reference: string; accountName: string }): Promise<{ bankName: string; accountNumber: string; accountName: string }> {
+    const digest = createHmac('sha256', this.secret).update(`wallet:${input.reference}`).digest();
+    return {
+      bankName: 'Sterling Bank',
+      accountNumber: String(5_000_000_000 + (digest.readUInt32BE(0) % 1_000_000_000)),
+      accountName: input.accountName,
     };
   }
 

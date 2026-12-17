@@ -522,6 +522,15 @@ export class VerificationService {
     );
   }
 
+  // The products and units on a sale, for campaign rewards.
+  async saleLines(db: Db, saleId: string): Promise<{ productId: string; quantity: number; campaignEligible: boolean }[]> {
+    return (await this.lines(db, saleId)).map((l) => ({
+      productId: l.product_id,
+      quantity: l.quantity,
+      campaignEligible: l.campaign_eligible,
+    }));
+  }
+
   // How a store's day is going, for support: its last verified sale and today's count.
   async storeActivity(db: Db, storeId: string): Promise<{ lastSaleAt: string | null; salesToday: number }> {
     const found = await db.query<{ last: Date | null; today: string }>(

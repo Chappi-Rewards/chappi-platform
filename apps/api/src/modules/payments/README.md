@@ -23,7 +23,7 @@ in T11 and T12.
 | --- | --- | --- |
 | GET /v1/orders/{orderId}/payment | the order's shopper | The one-time account to pay the order by transfer, opened the first time; `paid` once the money is in. |
 | POST /v1/orders/{orderId}/pay-with-points | the order's shopper | Approved with the PIN or fingerprint; the points must cover the total. Nothing is spent until handover. |
-| POST /v1/payments/callbacks/{partner} | the partner, signed | A transfer notice. Recorded once per transfer; a short or late payment goes back to the payer. |
+| POST /v1/payments/callbacks/{partner} | the partner, signed | A transfer notice. Recorded once per transfer; a short or late payment goes back to the payer. A `wallet:` reference funds a brand's campaign wallet (`walletFunding`, from Campaigns). |
 
 ## Money
 
