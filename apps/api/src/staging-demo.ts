@@ -54,21 +54,32 @@ export interface StagingDemoDependencies {
   fundWallet: (client: PoolClient, brandId: string, amountKobo: number, reference: string) => Promise<unknown>;
 }
 
-export function stagingDemo(env: Record<string, string | undefined>): { ownerPhone: string; brandPhone: string } | undefined {
+export interface DemoPhones {
+  ownerPhone: string;
+  brandPhone: string;
+  // Optional: a tester who signs in as the demo distributor.
+  distributorPhone?: string;
+}
+
+export function stagingDemo(env: Record<string, string | undefined>): DemoPhones | undefined {
   const ownerPhone = env.STAGING_DEMO_OWNER_PHONE;
   const brandPhone = env.STAGING_DEMO_BRAND_PHONE;
+  const distributorPhone = env.STAGING_DEMO_DISTRIBUTOR_PHONE || undefined;
   if (!ownerPhone && !brandPhone) return undefined;
   if (env.NODE_ENV === 'production') throw new Error('The staging demo is not available in production');
-  if (!ownerPhone || !brandPhone || !/^\+234\d{10}$/.test(ownerPhone) || !/^\+234\d{10}$/.test(brandPhone)) {
+  const phone = /^\+234\d{10}$/;
+  if (!ownerPhone || !brandPhone || !phone.test(ownerPhone) || !phone.test(brandPhone) || (distributorPhone && !phone.test(distributorPhone))) {
     throw new Error('STAGING_DEMO_OWNER_PHONE and STAGING_DEMO_BRAND_PHONE must both be +234 and 10 digits');
   }
-  return { ownerPhone, brandPhone };
+  return { ownerPhone, brandPhone, ...(distributorPhone ? { distributorPhone } : {}) };
 }
+
+export const DEMO_DISTRIBUTOR = 'Northern Star Distributors';
 
 export async function loadStagingDemo(
   client: PoolClient,
   deps: StagingDemoDependencies,
-  phones: { ownerPhone: string; brandPhone: string },
+  phones: DemoPhones,
 ): Promise<{ shops: number }> {
   await loadCatalogueSeed(client, DEMO_SEED);
   const products = (
@@ -80,6 +91,31 @@ export async function loadStagingDemo(
   const priceOf = new Map(PRODUCTS.map((p) => [p[1], p[4]]));
 
   const ownerId = await deps.userForPhone(client, phones.ownerPhone);
+  let supplierId = (await client.query<{ id: string }>('SELECT id FROM supply.suppliers WHERE name = $1', [DEMO_DISTRIBUTOR])).rows[0]?.id;
+  if (!supplierId) {
+    supplierId = (
+      await client.query<{ id: string }>(
+        `INSERT INTO supply.suppliers (name, kind, cities, categories) VALUES ($1, 'distributor', $2, $3) RETURNING id`,
+        [DEMO_DISTRIBUTOR, ['abuja', 'kaduna', 'kano'], [...new Set(PRODUCTS.map((p) => p[3]))]],
+      )
+    ).rows[0].id;
+    await client.query(`INSERT INTO supply.supplier_reps (supplier_id, name) VALUES ($1, 'Sani Musa'), ($1, 'Hauwa Bello')`, [supplierId]);
+  }
+  const rep = (await client.query<{ id: string }>(`SELECT id FROM supply.supplier_reps WHERE supplier_id = $1 ORDER BY name DESC LIMIT 1`, [supplierId])).rows[0].id;
+  for (const product of products) {
+    await client.query(
+      `INSERT INTO supply.supplier_offers (supplier_id, product_id, price_kobo, min_order_qty) VALUES ($1, $2, $3, 6)
+       ON CONFLICT (supplier_id, product_id) DO NOTHING`,
+      [supplierId, product.id, Math.floor(((priceOf.get(product.name) ?? 10_000) * 85) / 100)],
+    );
+  }
+  if (phones.distributorPhone) {
+    const distributorUser = await deps.userForPhone(client, phones.distributorPhone);
+    await client.query(
+      `INSERT INTO identity.memberships (user_id, org_type, org_id, role) VALUES ($1, 'supplier', $2, 'supplier_admin') ON CONFLICT DO NOTHING`,
+      [distributorUser, supplierId],
+    );
+  }
   let shops = 0;
   for (const shop of SHOPS) {
     const existing = await client.query<{ id: string }>('SELECT id FROM offers.stores WHERE name = $1 AND city = $2', [shop.name, shop.city]);
@@ -92,6 +128,10 @@ export async function loadStagingDemo(
       `INSERT INTO identity.memberships (user_id, org_type, org_id, role) VALUES ($1, 'store', $2, 'owner')
        ON CONFLICT DO NOTHING`,
       [ownerId, storeId],
+    );
+    await client.query(
+      `INSERT INTO supply.supplier_stores (supplier_id, store_id, rep_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+      [supplierId, storeId, rep],
     );
     for (const [i, product] of products.entries()) {
       await client.query(

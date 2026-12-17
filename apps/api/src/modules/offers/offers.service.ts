@@ -757,6 +757,32 @@ export class OffersService {
     }
   }
 
+  // Goods a store confirmed receiving from a restock order go into its stock, once per order and
+  // product. A product the store has no offer for is left for the owner to add with a price.
+  async receiveRestock(
+    client: PoolClient,
+    receipt: { restockId: string; storeId: string; at: Date; lines: { productId: string; quantity: number }[] },
+  ): Promise<void> {
+    for (const line of receipt.lines) {
+      if (line.quantity <= 0) continue;
+      const found = await client.query<OfferRow>(
+        `SELECT ${OFFER_COLUMNS} FROM offers.offers WHERE store_id = $1 AND product_id = $2 FOR UPDATE`,
+        [receipt.storeId, line.productId],
+      );
+      if (!found.rows[0]) continue;
+      const before = found.rows[0];
+      const applied = await client.query(
+        `SELECT 1 FROM offers.stock_movements WHERE offer_id = $1 AND reason = 'restock' AND source_ref = $2`,
+        [before.id, receipt.restockId],
+      );
+      if (applied.rows[0]) continue;
+      await client.query(
+        `INSERT INTO offers.stock_movements (offer_id, delta, reason, source_ref, occurred_at) VALUES ($1, $2, 'restock', $3, $4)`,
+        [before.id, line.quantity, receipt.restockId, receipt.at],
+      );
+    }
+  }
+
   private async lowStock(
     client: PoolClient,
     before: OfferRow,

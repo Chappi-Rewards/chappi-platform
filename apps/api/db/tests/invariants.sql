@@ -649,6 +649,22 @@ select test_helpers.expect_error(
   $$update payments.payout_runs set held_kobo = -1 where id = '00000000-0000-7000-8000-0000000c0035'$$,
   '23514', 'payouts: held money is never negative');
 
+-- 0036 restock routing
+insert into supply.suppliers (id, name, kind, cities) values ('00000000-0000-7000-8000-0000000c0036', 'Invariant Distributors', 'distributor', array['abuja']);
+insert into supply.restock_orders (id, store_id, supplier_id, total_kobo) values ('00000000-0000-7000-8000-0000000c1036', platform.uuid_v7(), '00000000-0000-7000-8000-0000000c0036', 10000);
+select test_helpers.expect_error(
+  $$update supply.restock_orders set routing_fee_kobo = 100, routing_fee_transaction_id = platform.uuid_v7() where id = '00000000-0000-7000-8000-0000000c1036'$$,
+  '23514', 'restock: no routing fee before delivery');
+select test_helpers.expect_error(
+  $$update supply.restock_orders set status = 'delivered', delivered_confirmed_at = now(), delivered_kobo = 20000 where id = '00000000-0000-7000-8000-0000000c1036'$$,
+  '23514', 'restock: delivered value never passes the order');
+select test_helpers.expect_error(
+  $$update supply.restock_orders set status = 'declined' where id = '00000000-0000-7000-8000-0000000c1036'$$,
+  '23514', 'restock: a decline says why');
+select test_helpers.expect_error(
+  $$update supply.suppliers set cities = array['lagos'] where id = '00000000-0000-7000-8000-0000000c0036'$$,
+  '23514', 'restock: distributors serve Chappi cities');
+
 select test_helpers.ok(
   (select count(*) from information_schema.tables where table_name = 'outbox') = 13,
   'every publishing schema has an outbox');

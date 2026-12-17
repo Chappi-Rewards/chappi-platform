@@ -19,6 +19,7 @@ import { inboxModule, NotificationsSaleCode, NotificationsSendCode, Notification
 import { orders } from './modules/orders/index.js';
 import { support } from './modules/support/index.js';
 import { loadStagingDemo, stagingDemo } from './staging-demo.js';
+import { supply } from './modules/supply/index.js';
 import { campaigns, CAMPAIGNS_RISK_SUBSCRIBER, CAMPAIGNS_SALES_SUBSCRIBER } from './modules/campaigns/index.js';
 import { bills, FakeBillsPartner, type BillsPartner } from './modules/bills/index.js';
 import { FakePaymentPartner, money, payments, PAYMENTS_ORDERS_SUBSCRIBER, type PaymentPartner } from './modules/payments/index.js';
@@ -210,6 +211,28 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     holds: async () => (await risk.cases.list('holding')).items.map((c) => ({ storeId: c.storeId, heldKobo: c.heldKobo })),
     ledger: books,
   });
+  // Stock credit comes from the Credit rail (T16); until it is built no store has a line.
+  const stockCredit = {
+    available: async () => 0,
+    draw: async () => {
+      throw new Error('Stock credit is not available');
+    },
+  };
+  // Restock orders between stores and the distributors that serve them.
+  const restock = supply({
+    pool,
+    suppliersOf: (caller) => users.service.supplierIdsOf(caller.id),
+    roleAt: (db, caller, storeId) => users.staff.storeRole(db, caller, storeId),
+    stores: shops.service,
+    products: products.service,
+    sales: {
+      unitsSold: (db, storeId, productId, since) => sales.service.unitsSold(db, storeId, productId, since),
+      storeActivity: (db, storeId) => sales.service.storeActivity(db, storeId),
+    },
+    credit: stockCredit,
+    campaigns: brandCampaigns.service,
+    ledger: books,
+  });
   // Order payments: held by Chappi until handover, settled to the store, or refunded.
   const pay = payments({
     pool,
@@ -288,7 +311,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module, help.module, brandCampaigns.module, storeMoney.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module, help.module, brandCampaigns.module, storeMoney.module, restock.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };

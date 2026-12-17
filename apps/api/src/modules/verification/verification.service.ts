@@ -522,6 +522,16 @@ export class VerificationService {
     );
   }
 
+  // Verified units of a product a store has sold since a time (distributor sell-through).
+  async unitsSold(db: Db, storeId: string, productId: string, since: Date): Promise<number> {
+    const found = await db.query<{ units: string }>(
+      `SELECT coalesce(sum(l.quantity), 0) AS units FROM verification.sale_lines l JOIN verification.sales s ON s.id = l.sale_id
+       WHERE s.store_id = $1 AND l.product_id = $2 AND s.status = 'verified' AND s.verified_at >= $3`,
+      [storeId, productId, since],
+    );
+    return Number(found.rows[0].units);
+  }
+
   // The products and units on a sale, for campaign rewards.
   async saleLines(db: Db, saleId: string): Promise<{ productId: string; quantity: number; campaignEligible: boolean }[]> {
     return (await this.lines(db, saleId)).map((l) => ({
