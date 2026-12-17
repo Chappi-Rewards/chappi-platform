@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { createHmac, randomBytes } from 'node:crypto';
+import { SIGN_IN_CODE_DIGITS } from '../../../packages/config/params.js';
 import { NestFactory } from '@nestjs/core';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
@@ -77,6 +78,18 @@ export function saleCodeAdapter(env: Record<string, string | undefined>, notific
   throw new Error(`SEND_CODE_ADAPTER=${choice} is not available`);
 }
 
+// Staging sign-in for testers while no SMS partner is connected: STAGING_TEST_PHONES (comma
+// separated, +234 and 10 digits) all get STAGING_TEST_CODE. Refused in production.
+export function stagingTesters(env: Record<string, string | undefined>): { phones: string[]; code: string } | undefined {
+  const phones = (env.STAGING_TEST_PHONES ?? '').split(',').map((p) => p.trim()).filter(Boolean);
+  if (!phones.length) return undefined;
+  if (env.NODE_ENV === 'production') throw new Error('STAGING_TEST_PHONES is not available in production');
+  const code = env.STAGING_TEST_CODE ?? '';
+  if (!new RegExp(`^\\d{${SIGN_IN_CODE_DIGITS}}$`).test(code)) throw new Error(`STAGING_TEST_CODE must be ${SIGN_IN_CODE_DIGITS} digits`);
+  if (phones.some((p) => !/^\+234\d{10}$/.test(p))) throw new Error('STAGING_TEST_PHONES must be +234 and 10 digits each');
+  return { phones, code };
+}
+
 // Keycloak signs web users' tokens. Without KEYCLOAK_ISSUER (the realm's URL) only phone
 // sign-in is accepted.
 export function webSignIn(env: Record<string, string | undefined>): IdentityOptions['web'] {
@@ -122,6 +135,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     keys,
     sendCode: sendCodeAdapter(process.env, notifications),
     web: webSignIn(process.env),
+    testers: stagingTesters(process.env),
   });
   book.contacts = users.service;
   const books = ledger();
