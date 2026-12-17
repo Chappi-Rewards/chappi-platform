@@ -39,3 +39,18 @@ in T11 and T12.
 
 `payments.checkouts` (one live checkout per order; a transfer checkout names its account),
 `payments.collections` (one per partner transfer). Migration 0031 with database checks.
+
+## Store money (`money(deps)`)
+
+| Route | Who | What |
+| --- | --- | --- |
+| GET /v1/banks | store staff | Banks from the payment partner. |
+| PUT /v1/stores/{storeId}/payout-account | store owner | Named by the bank first; the number is kept encrypted with its last four digits. |
+| GET /v1/stores/{storeId}/wallet | owner or manager | Owed now, held bonuses, today's verified sales and points, the month's fees and cap. |
+| GET /v1/stores/{storeId}/payouts, GET /v1/payouts/{id} | owner or manager | Each day's payout with its lines by kind (Ledger `merchantLines`). |
+| GET /v1/stores/{storeId}/statements | owner or manager | Monthly sales, fees before and after the 2.5% cap, lines. |
+| GET /v1/ops/payout-runs, POST .../{runId}/approve | ops_finance, ops_admin | The daily run, less open fraud holds; the second different approver sends it (PAYOUT_RUN_APPROVALS). |
+| GET /v1/ops/shoppers/{shopperId}/points | ops | A shopper's points movements and balance. |
+
+The API's worker builds yesterday's run once (migration 0035). Sending posts each line off the
+store's payable and calls the partner's `sendPayout`.

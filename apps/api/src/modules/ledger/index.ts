@@ -23,6 +23,7 @@ export type {
   TransactionKind,
 } from './ledger.service.js';
 export { LedgerService };
+export { merchantLineKind, type MerchantFigures, type MerchantLine, type MerchantLineKind } from './ledger.service.js';
 export { CheckIns, lagosDay, type CheckInState } from './checkins.js';
 export { LEDGER_RISK_SUBSCRIBER, LEDGER_SALES_SUBSCRIBER, SaleRewards, type CheckedSale } from './rewards.js';
 

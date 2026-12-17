@@ -21,7 +21,7 @@ import { support } from './modules/support/index.js';
 import { loadStagingDemo, stagingDemo } from './staging-demo.js';
 import { campaigns, CAMPAIGNS_RISK_SUBSCRIBER, CAMPAIGNS_SALES_SUBSCRIBER } from './modules/campaigns/index.js';
 import { bills, FakeBillsPartner, type BillsPartner } from './modules/bills/index.js';
-import { FakePaymentPartner, payments, PAYMENTS_ORDERS_SUBSCRIBER, type PaymentPartner } from './modules/payments/index.js';
+import { FakePaymentPartner, money, payments, PAYMENTS_ORDERS_SUBSCRIBER, type PaymentPartner } from './modules/payments/index.js';
 import { barcodeRegistry, catalogueSearch, channelAdapters } from './adapters.js';
 import { registerSubscriber, type Subscriber } from './events.js';
 import {
@@ -200,6 +200,16 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
   });
   subscribers.verification.push(brandCampaigns.salesSubscriber);
   subscribers.risk.push(brandCampaigns.riskSubscriber);
+  // Store money and the daily payout run, approved by two finance staff before it is sent.
+  const storeMoney = money({
+    pool,
+    partner,
+    cipher: lookup,
+    roleAt: (db, caller, storeId) => users.staff.storeRole(db, caller, storeId),
+    stores: { nameOf: (db, storeId) => shops.service.nameOf(storeId, db) },
+    holds: async () => (await risk.cases.list('holding')).items.map((c) => ({ storeId: c.storeId, heldKobo: c.heldKobo })),
+    ledger: books,
+  });
   // Order payments: held by Chappi until handover, settled to the store, or refunded.
   const pay = payments({
     pool,
@@ -278,7 +288,7 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
     } finally {
       client.release();
     }
-    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module, help.module, brandCampaigns.module]), { logger: new JsonLogger() });
+    app = await NestFactory.create(appModule([users.module, ledgerModule(books, pool), products.module, shops.module, sales.module, risk.module, lists.module, inbox.module, pay.module, billing.module, help.module, brandCampaigns.module, storeMoney.module]), { logger: new JsonLogger() });
     const express: {
       get(path: string, handler: (request: unknown, response: {
         status(code: number): { json(body: unknown): void };
@@ -331,6 +341,8 @@ export async function startApi(sdk: Pick<NodeSDK, 'shutdown'>): Promise<void> {
           await client.query('BEGIN');
           const settled = await brandCampaigns.service.settleAll(client);
           const released = await brandCampaigns.service.releaseBonuses(client);
+          // Yesterday's payout run, built once and left for two approvals.
+          await storeMoney.service.buildRun(client, new Date(Date.now() - 23 * 3_600_000).toISOString().slice(0, 10));
           await client.query('COMMIT');
           if (settled || released) log('info', 'Campaigns settled', { campaigns: settled, bonuses: released });
         } catch (error) {

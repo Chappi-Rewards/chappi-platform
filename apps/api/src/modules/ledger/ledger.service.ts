@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import { POINT_VALUE_KOBO } from '../../../../../packages/config/params.js';
+import { MERCHANT_MONTHLY_FEE_CAP_BPS, POINT_VALUE_KOBO } from '../../../../../packages/config/params.js';
 import { publishEvent } from '../../events.js';
 import { Accounts, type AccountRef, type RevenueLine } from './accounts.js';
 import { merchantMonth, recordMerchantSales, splitAtCap, type MerchantMonth } from './cap.js';
@@ -503,6 +503,86 @@ export class LedgerService {
   }
 
   // Read APIs. A balance is signed like an entry: credit balances are negative.
+  // A store's money in a period, by kind (the MoneyLine of the API): positive is paid to the
+  // store, negative is taken from it. Payouts themselves are left out.
+  async merchantLines(db: Pool | PoolClient, storeId: string, from: Date, to: Date): Promise<MerchantLine[]> {
+    const payable = await this.accounts.idOf(db, { ownerType: 'merchant', ownerId: storeId, purpose: 'merchant_payable' });
+    const found = await db.query<{ kind: string; fee_schedule_id: string | null; revenue_line: string | null; amount: string; source: string }>(
+      `SELECT coalesce(rt.kind, t.kind) AS kind, e.fee_schedule_id,
+              (SELECT a2.revenue_line FROM ledger.entries e2 JOIN ledger.accounts a2 ON a2.id = e2.account_id
+                WHERE e2.transaction_id = coalesce(rt.id, t.id) AND a2.purpose = 'revenue' LIMIT 1) AS revenue_line,
+              e.amount_kobo AS amount, coalesce(t.source_id::text, t.id::text) AS source
+       FROM ledger.entries e JOIN ledger.transactions t ON t.id = e.transaction_id
+       LEFT JOIN ledger.transactions rt ON rt.id = t.reverses_id
+       WHERE e.account_id = $1 AND t.occurred_at >= $2 AND t.occurred_at < $3 AND coalesce(rt.kind, t.kind) <> 'payout'`,
+      [payable, from, to],
+    );
+    const lines = new Map<MerchantLineKind, { amountKobo: number; sources: Set<string> }>();
+    for (const row of found.rows) {
+      const kind = merchantLineKind(row.kind, row.fee_schedule_id !== null, row.revenue_line);
+      const line = lines.get(kind) ?? { amountKobo: 0, sources: new Set<string>() };
+      line.amountKobo -= Number(row.amount);
+      line.sources.add(row.source);
+      lines.set(kind, line);
+    }
+    return [...lines].map(([kind, line]) => ({ kind, amountKobo: line.amountKobo, count: line.sources.size }));
+  }
+
+  // What a store is owed now, its held campaign bonuses, today's verified sales and points, and
+  // the month's sales, fees and fee cap (revenue rule 3).
+  async merchantFigures(db: Pool | PoolClient, storeId: string, at: Date): Promise<MerchantFigures> {
+    const due = -(await this.balance(db, { ownerType: 'merchant', ownerId: storeId, purpose: 'merchant_payable' }));
+    const held = -(await this.balance(db, { ownerType: 'merchant', ownerId: storeId, purpose: 'merchant_bonus_held' }));
+    const today = await db.query<{ n: string; kobo: string; points: string }>(
+      `SELECT count(*) AS n, coalesce(sum(sale_kobo), 0) AS kobo, coalesce(sum(points), 0) AS points FROM ledger.sale_rewards
+       WHERE store_id = $1 AND status = 'posted' AND platform.lagos_date(sold_at) = platform.lagos_date($2)`,
+      [storeId, at],
+    );
+    const month = await db.query<{ sales: string; fees: string; cap_bps: number }>(
+      `SELECT chappi_sales_kobo AS sales, fees_charged_kobo AS fees, cap_bps FROM ledger.merchant_fee_months
+       WHERE store_id = $1 AND month = date_trunc('month', platform.lagos_date($2))::date`,
+      [storeId, at],
+    );
+    const m = month.rows[0];
+    const sales = m ? Number(m.sales) : 0;
+    return {
+      dueKobo: Math.max(0, due),
+      heldBonusKobo: Math.max(0, held),
+      todaySalesKobo: Number(today.rows[0].kobo),
+      todayVerifiedSales: Number(today.rows[0].n),
+      todayPointsGiven: Number(today.rows[0].points),
+      monthSalesKobo: sales,
+      monthFeesKobo: m ? Number(m.fees) : 0,
+      monthFeeCapKobo: Math.floor((sales * (m?.cap_bps ?? MERCHANT_MONTHLY_FEE_CAP_BPS)) / 10_000),
+    };
+  }
+
+  // Each month's sales, fees before and after the cap, for a store's statements.
+  async merchantMonths(db: Pool | PoolClient, storeId: string): Promise<{ month: string; salesKobo: number; feesChargedKobo: number; feesRebatedKobo: number; capBps: number }[]> {
+    const found = await db.query<{ month: string; sales: string; charged: string; rebated: string; cap_bps: number }>(
+      `SELECT to_char(month, 'YYYY-MM') AS month, chappi_sales_kobo AS sales, fees_charged_kobo AS charged,
+              fees_rebated_kobo AS rebated, cap_bps
+       FROM ledger.merchant_fee_months WHERE store_id = $1 ORDER BY month DESC LIMIT 24`,
+      [storeId],
+    );
+    return found.rows.map((r) => ({
+      month: r.month,
+      salesKobo: Number(r.sales),
+      feesChargedKobo: Number(r.charged),
+      feesRebatedKobo: Number(r.rebated),
+      capBps: r.cap_bps,
+    }));
+  }
+
+  // Stores Chappi owes money to, for the daily payout run.
+  async merchantsOwed(db: Pool | PoolClient): Promise<{ storeId: string; dueKobo: number }[]> {
+    const found = await db.query<{ owner_id: string; balance_kobo: string }>(
+      `SELECT a.owner_id, b.balance_kobo FROM ledger.balances b JOIN ledger.accounts a ON a.id = b.account_id
+       WHERE a.owner_type = 'merchant' AND a.purpose = 'merchant_payable' AND b.balance_kobo < 0 ORDER BY a.owner_id`,
+    );
+    return found.rows.map((r) => ({ storeId: r.owner_id, dueKobo: -Number(r.balance_kobo) }));
+  }
+
   async balance(db: Pool | PoolClient, account: AccountRef): Promise<number> {
     const id = await this.accounts.idOf(db, account);
     const found = await db.query<{ balance_kobo: string }>('SELECT balance_kobo FROM ledger.balances WHERE account_id = $1', [id]);
@@ -543,3 +623,57 @@ export class LedgerService {
     return { totalKobo: kobo(found.rows[0].total), transactions: found.rows[0].transactions };
   }
 }
+
+export type MerchantLineKind =
+  | 'order_payments'
+  | 'redemptions'
+  | 'collections'
+  | 'bonuses_released'
+  | 'rewards_fee'
+  | 'order_commission'
+  | 'collections_fee'
+  | 'points_funded'
+  | 'credit_repayment'
+  | 'bill_purchases'
+  | 'cap_rebate';
+
+export interface MerchantLine {
+  kind: MerchantLineKind;
+  amountKobo: number;
+  count: number;
+}
+
+export interface MerchantFigures {
+  dueKobo: number;
+  heldBonusKobo: number;
+  todaySalesKobo: number;
+  todayVerifiedSales: number;
+  todayPointsGiven: number;
+  monthSalesKobo: number;
+  monthFeesKobo: number;
+  monthFeeCapKobo: number;
+}
+
+const FEE_LINES: Record<string, MerchantLineKind> = {
+  order_commission: 'order_commission',
+  collections: 'collections_fee',
+  rewards_fee: 'rewards_fee',
+};
+
+const KIND_LINES: Record<string, MerchantLineKind> = {
+  order_settlement: 'order_payments',
+  order_refund: 'order_payments',
+  redemption: 'redemptions',
+  collection: 'collections',
+  bonus_release: 'bonuses_released',
+  clawback: 'bonuses_released',
+  credit_repayment: 'credit_repayment',
+  bill_purchase: 'bill_purchases',
+};
+
+// Which line of a store's money a posting on its payable belongs to.
+export function merchantLineKind(kind: string, isFee: boolean, revenueLine: string | null): MerchantLineKind {
+  if (kind === 'fee' || (kind === 'sale_rewards' && isFee)) return FEE_LINES[revenueLine ?? ''] ?? 'rewards_fee';
+  return KIND_LINES[kind] ?? 'points_funded';
+}
+

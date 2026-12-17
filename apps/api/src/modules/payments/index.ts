@@ -8,10 +8,13 @@ import {
   type OrderPaymentsDependencies,
 } from './order-payments.service.js';
 import type { Subscriber } from '../../events.js';
+import { MoneyController } from './money.controller.js';
+import { Money, type MoneyDependencies } from './money.service.js';
+import { MONEY_POOL } from './tokens.js';
 
 export { FakePaymentPartner, type PaymentPartner, type TransferNotice } from './partners.js';
 export { PAYMENTS_ORDERS_SUBSCRIBER, pointsToPay, type OrderPayment, type OrderView } from './order-payments.service.js';
-export { OrderPayments };
+export { OrderPayments, Money, type MoneyDependencies };
 
 @Module({})
 export class PaymentsModule {}
@@ -29,6 +32,25 @@ export function payments(deps: OrderPaymentsDependencies): {
       module: PaymentsModule,
       controllers: [PaymentsController],
       providers: [{ provide: OrderPayments, useValue: orders }],
+    },
+  };
+}
+
+@Module({})
+export class MoneyModule {}
+
+// A store's money (wallet, payouts, statements, payout account) and the daily payout run.
+export function money(deps: MoneyDependencies): { module: DynamicModule; service: Money } {
+  const service = new Money(deps);
+  return {
+    service,
+    module: {
+      module: MoneyModule,
+      controllers: [MoneyController],
+      providers: [
+        { provide: Money, useValue: service },
+        { provide: MONEY_POOL, useValue: deps.pool },
+      ],
     },
   };
 }
