@@ -596,6 +596,18 @@ export class OffersService {
     return priced;
   }
 
+  // Active stores in the cities that list any of the products in stock (campaign matching).
+  async storesStocking(db: Db, productIds: string[], cities: string[]): Promise<{ id: string; city: string; area: string }[]> {
+    const found = await db.query<{ id: string; city: string; area_name: string }>(
+      `SELECT DISTINCT s.id, s.city, s.area_name FROM offers.stores s
+       JOIN offers.offers o ON o.store_id = s.id
+       WHERE s.status = 'active' AND s.city = ANY($2::text[]) AND o.product_id = ANY($1::uuid[]) AND o.listed AND o.stock_qty > 0
+       ORDER BY s.id`,
+      [productIds.filter((id) => UUID.test(id)), cities],
+    );
+    return found.rows.map((r) => ({ id: r.id, city: r.city, area: r.area_name }));
+  }
+
   // What a shopper can order from a store: each listed offer for the products, with its price
   // and the units in stock. A product the store does not list is left out.
   async orderable(

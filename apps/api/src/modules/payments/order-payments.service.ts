@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { POINT_VALUE_KOBO } from '../../../../../packages/config/params.js';
 import type { Caller } from '../../gateway.js';
 import { publishEvent, type EventRecord, type Subscriber } from '../../events.js';
-import type { PaymentPartner } from './partners.js';
+import type { PaymentPartner, TransferNotice } from './partners.js';
 
 type Db = Pool | PoolClient;
 type AccountRef = {
@@ -28,6 +28,8 @@ export interface OrderPaymentsDependencies {
   orders: { get(db: Db, caller: Caller, orderId: string): Promise<OrderView> };
   // Refuses unless the shopper approved with the PIN or fingerprint (Identity).
   approve: (db: Db, userId: string, approval: unknown) => Promise<void>;
+  // Transfers that fund a brand's campaign wallet, by their 'wallet:' reference (Campaigns).
+  walletFunding?: (client: PoolClient, notice: TransferNotice & { partner: string }) => Promise<{ recorded: boolean }>;
   // Postings, points and the merchant fee with its cap (Ledger).
   ledger: {
     post(
@@ -202,6 +204,10 @@ export class OrderPayments {
     if (partner !== this.deps.partner.name) throw failure(404, 'not_found', 'No such partner');
     const notice = this.deps.partner.readTransferNotice(headers, body);
     if (!notice) throw failure(401, 'bad_signature', 'The callback signature does not match');
+    if (notice.reference.startsWith('wallet:')) {
+      if (!this.deps.walletFunding) throw failure(404, 'not_found', 'No such wallet');
+      return this.deps.walletFunding(client, { ...notice, partner: this.deps.partner.name });
+    }
     const found = await client.query<CheckoutRow>(`SELECT ${COLUMNS} FROM payments.checkouts WHERE id::text = $1 FOR UPDATE`, [
       notice.reference,
     ]);

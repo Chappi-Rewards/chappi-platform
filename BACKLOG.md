@@ -94,3 +94,8 @@ Shopper app: show the scanned sale's shop and amount before the shopper chooses 
 Payments: the Payrep adapter (one-time order accounts, transfer callbacks and their signature scheme, refunds) once Payrep's API documentation and keys arrive; the fake runs until then.
 Verification: paying a sale with points at the till (claimSale with payWithPoints) still answers points_payment_unavailable; it needs the redemption flow (docs/spec/flows/redemption.md).
 Bills: the live aggregator adapter, the float alert threshold in params.ts, and the merchant's commission for bills sold at the till once the aggregator's rates are known.
+Campaigns: the live Sterling wallet account and its callbacks (the fake partner opens wallet accounts until then).
+Campaigns: rewards for a sale Fraud flagged and later cleared by a case (flagged sales earn no campaign rewards today).
+Campaigns: take back unspent brand points when a sale is reversed (held bonuses come back today; points stay with the shopper).
+Campaigns: listSupplierCampaigns, the other campaign types, and the results CSV export.
+Campaigns: notify the shopper of brand points earned (the store-points receipt covers store points only).

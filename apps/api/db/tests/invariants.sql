@@ -619,6 +619,26 @@ select test_helpers.expect_error(
 select test_helpers.expect_error(
   $$insert into platform.event_trace_context (source_schema, event_id, traceparent) values ('', '00000000-0000-7000-8000-000000000002', 'trace')$$,
   '23514', 'trace context: empty schema is refused');
+-- 0034 pilot campaigns
+insert into campaigns.campaigns (id, brand_id, name, type, starts_at, ends_at, budget_kobo, shopper_points_per_unit, merchant_bonus_kobo_per_unit, created_by)
+  values ('00000000-0000-7000-8000-0000000c0034', platform.uuid_v7(), 'Invariant 0034', 'points_on_purchase', now(), now() + interval '7 days', 100000, 1, 8000, platform.uuid_v7());
+select test_helpers.expect_error(
+  $$update campaigns.campaigns set spent_kobo = 100001 where id = '00000000-0000-7000-8000-0000000c0034'$$,
+  '23514', 'campaigns: spend never passes the budget');
+select test_helpers.expect_error(
+  $$update campaigns.campaigns set status = 'exhausted', refunded_kobo = 5 where id = '00000000-0000-7000-8000-0000000c0034'$$,
+  '23514', 'campaigns: what is released is the unspent budget');
+select test_helpers.expect_error(
+  $$update campaigns.campaigns set cities = array['lagos'] where id = '00000000-0000-7000-8000-0000000c0034'$$,
+  '23514', 'campaigns: only Chappi cities');
+insert into campaigns.holdouts (campaign_id, store_id) values ('00000000-0000-7000-8000-0000000c0034', '00000000-0000-7000-8000-0000000c5034');
+select test_helpers.expect_error(
+  $$insert into campaigns.campaign_stores (campaign_id, store_id, opted_in_at) values ('00000000-0000-7000-8000-0000000c0034', '00000000-0000-7000-8000-0000000c5034', now())$$,
+  '23514', 'campaigns: a held-out store cannot join');
+select test_helpers.expect_error(
+  $$insert into campaigns.brand_wallets (brand_id, partner, bank_name, account_number, account_name) values (platform.uuid_v7(), 'fake', 'Bank', '12345', 'X')$$,
+  '23514', 'campaigns: a wallet account number has ten digits');
+
 select test_helpers.ok(
   (select count(*) from information_schema.tables where table_name = 'outbox') = 13,
   'every publishing schema has an outbox');

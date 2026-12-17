@@ -67,21 +67,25 @@ export class Accounts {
     const cached = this.known.get(key(ref));
     if (cached) return cached;
     const values = [ref.ownerType, ref.ownerId ?? null, ref.purpose, ref.revenueLine ?? null];
-    await db.query(
+    const inserted = await db.query<{ id: string }>(
       `INSERT INTO ledger.accounts (owner_type, owner_id, purpose, revenue_line, normal_side)
        VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (owner_type, coalesce(owner_id, '00000000-0000-0000-0000-000000000000'::uuid), purpose, coalesce(revenue_line, ''))
-       DO NOTHING`,
+       DO NOTHING RETURNING id`,
       [...values, DEBIT_NORMAL.has(ref.purpose) ? 'debit' : 'credit'],
     );
-    const found = await db.query<{ id: string }>(
-      `SELECT id FROM ledger.accounts
+    // An account opened in this transaction may still roll back with it, so only one that was
+    // already committed is remembered.
+    if (inserted.rows[0]) return inserted.rows[0].id;
+    const found = await db.query<{ id: string; mine: boolean }>(
+      `SELECT id, coalesce(xmin::text = (pg_current_xact_id_if_assigned()::text::bigint % 4294967296)::text, false) AS mine
+       FROM ledger.accounts
        WHERE owner_type = $1 AND owner_id IS NOT DISTINCT FROM $2 AND purpose = $3
          AND revenue_line IS NOT DISTINCT FROM $4`,
       values,
     );
     const id = found.rows[0].id;
-    this.known.set(key(ref), id);
+    if (!found.rows[0].mine) this.known.set(key(ref), id);
     return id;
   }
 }

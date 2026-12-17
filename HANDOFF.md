@@ -14,6 +14,9 @@
   electricity tokens, fake aggregator; migration 0032.
 - Support tickets: open, reply, my tickets, ops inbox and detail, resolve into the audit log
   (shared `recordAudit`); migration 0033.
+- T22 campaigns: set-up, certificate, brand wallet funding by transfer, launch with setup fee
+  and holdout, store joins, shopper offers, rewards on cleared sales, bonus hold, results;
+  migration 0034. Ledger fix: account IDs opened in a rolled-back transaction are not cached.
 
 ## Gate
 - T10 staging flow and sign-off still open (needs Nobus, T01-2). Work continues past it on the
@@ -24,4 +27,4 @@
 - 93 contract routes had no API before T19; the build order is in DECISIONS.md and BACKLOG.md.
 
 ## Next task
-- Offers and campaigns, data requests, paying a sale with points, then merchant money.
+- Data requests, paying a sale with points, then merchant money.
