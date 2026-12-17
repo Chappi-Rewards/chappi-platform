@@ -27,7 +27,7 @@ import {
 import * as params from '../../config/params.js';
 import contract from '../openapi.json' with { type: 'json' };
 import { problems, type Schema } from './check.js';
-import { apiMode, createApi } from './client.js';
+import { apiMode, createApi, reachOrGiveUp, UNREACHABLE } from './client.js';
 import {
   SAMPLE_PHONE_CODE,
   SAMPLE_SHOPPER_PIN,
@@ -4793,5 +4793,40 @@ describe('field photos', () => {
       body: { contentType: 'image/jpeg', dataBase64: '/9j/4AAQSkZJRg==' },
     });
     expect(refused.response.status).toBe(403);
+  });
+});
+
+describe('reachOrGiveUp', () => {
+  const request = () =>
+    new Request('https://api.chappi.test/v1/auth/codes', { method: 'POST' });
+
+  it('passes a normal answer through', async () => {
+    const response = await reachOrGiveUp(
+      request(),
+      async () => new Response('{}', { status: 202 }),
+    );
+    expect(response.status).toBe(202);
+  });
+
+  it('turns a lost connection into a 503 answer', async () => {
+    const response = await reachOrGiveUp(request(), async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).toBe(UNREACHABLE);
+  });
+
+  it('gives up on a call past the time limit and cancels it', async () => {
+    let aborted = false;
+    const response = await reachOrGiveUp(
+      request(),
+      (_, init) =>
+        new Promise<Response>(() => {
+          init?.signal?.addEventListener('abort', () => (aborted = true));
+        }),
+      20,
+    );
+    expect(response.status).toBe(503);
+    expect(aborted).toBe(true);
   });
 });

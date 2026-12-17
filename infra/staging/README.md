@@ -35,3 +35,7 @@ staging address and copy the output into the website repo under `public/`:
 | Distributor portal | /distributor | same, with `NEXT_PUBLIC_BASE_PATH=/distributor` |
 
 `WEB_APP_ORIGINS` on the server must list https://chappi.store for the browser calls to pass.
+
+The free plan sleeps after 15 idle minutes. The "Keep staging awake" workflow calls /health
+every 10 minutes so testers rarely meet a cold start; the apps give up on any call after
+APP_REQUEST_TIMEOUT_SECONDS and show that Chappi is unreachable.
