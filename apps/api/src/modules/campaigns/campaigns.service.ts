@@ -415,6 +415,11 @@ export class Campaigns {
   }
 
   // Wallet: one standing account per brand at the partner bank, opened on first use.
+  // Opens the brand's funding account if it has none (staging demo; the API opens it on first view).
+  async openWallet(db: Db, brandId: string): Promise<{ accountNumber: string }> {
+    return { accountNumber: (await this.walletRow(db, brandId)).account_number };
+  }
+
   private async walletRow(db: Db, brandId: string): Promise<{ bank_name: string; account_number: string; account_name: string }> {
     const found = await db.query<{ bank_name: string; account_number: string; account_name: string }>(
       'SELECT bank_name, account_number, account_name FROM campaigns.brand_wallets WHERE brand_id = $1',
