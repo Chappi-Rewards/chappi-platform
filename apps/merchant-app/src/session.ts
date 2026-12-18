@@ -3,7 +3,11 @@ import type { components } from '../../../packages/contracts/src/schema.js';
 import { toInternational } from './phone.js';
 
 type Me = components['schemas']['Me'];
-export type SignInProblem = 'invalid_phone' | 'not_registered' | 'wrong_code' | 'error';
+export type SignInProblem =
+  | 'invalid_phone'
+  | 'not_registered'
+  | 'wrong_code'
+  | 'error';
 
 // Who is signed in on this phone and which shop they are working in. The token lives only
 // in memory for now; keeping it across restarts is in BACKLOG.md.

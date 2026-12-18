@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
-import { formatCount, formatNaira } from '../../../../packages/i18n/src/format.mjs';
-import { Button, Field, useT } from '../../../../packages/mobile-core/src/index.js';
+import {
+  formatCount,
+  formatNaira,
+} from '../../../../packages/i18n/src/format.mjs';
+import {
+  Button,
+  Field,
+  useT,
+} from '../../../../packages/mobile-core/src/index.js';
 import { QrCode } from '../QrCode.js';
 import type { Till } from '../till.js';
 import { Body, Screen, TextLink } from '../ui.js';
@@ -43,15 +50,28 @@ export function SaleQr({
       title={t('merchant.qr.title')}
       footer={
         <>
-          <Button label={t('merchant.qr.noApp')} onPress={onUsePhone} kind="secondary" fullWidth />
+          <Button
+            label={t('merchant.qr.noApp')}
+            onPress={onUsePhone}
+            kind="secondary"
+            fullWidth
+          />
           <TextLink label={t('merchant.qr.finish')} onPress={onFinish} />
         </>
       }
     >
-      <Body>{t('merchant.qr.body', { points: formatCount(sale.pointsEarned) })}</Body>
+      <Body>
+        {t('merchant.qr.body', { points: formatCount(sale.pointsEarned) })}
+      </Body>
       {sale.qr && left > 0 ? (
         <>
-          <QrCode value={sale.qr.token} size={260} label={t('merchant.qr.label', { amount: formatNaira(sale.totalKobo) })} />
+          <QrCode
+            value={sale.qr.token}
+            size={260}
+            label={t('merchant.qr.label', {
+              amount: formatNaira(sale.totalKobo),
+            })}
+          />
           <Body muted>{t('merchant.qr.closes', { time })}</Body>
         </>
       ) : (
@@ -61,12 +81,20 @@ export function SaleQr({
   );
 }
 
-export function CustomerPhone({ till, onVerified }: { till: Till; onVerified: () => void }) {
+export function CustomerPhone({
+  till,
+  onVerified,
+}: {
+  till: Till;
+  onVerified: () => void;
+}) {
   const t = useT();
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
-  const [problem, setProblem] = useState<'invalid_phone' | 'wrong_code' | 'error' | null>(null);
+  const [problem, setProblem] = useState<
+    'invalid_phone' | 'wrong_code' | 'error' | null
+  >(null);
   const [busy, setBusy] = useState(false);
   const send = async () => {
     setBusy(true);

@@ -86,6 +86,20 @@ export class OrderDesk {
     return data ?? null;
   }
 
+  // The accepted order leaves for the shop; the shop is told it is on the way.
+  async dispatch(id: string): Promise<RestockOrder | null> {
+    const { data } = await this.api.POST(
+      '/v1/restock-orders/{restockOrderId}/dispatch',
+      {
+        params: {
+          path: { restockOrderId: id },
+          header: { 'Idempotency-Key': this.newId() },
+        },
+      },
+    );
+    return data ?? null;
+  }
+
   // The shop sees the reason.
   async decline(
     id: string,

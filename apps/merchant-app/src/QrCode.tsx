@@ -4,7 +4,15 @@ import { color } from '../../../packages/mobile-core/src/index.js';
 
 // Draws a QR code from plain views, so no native drawing module is needed. Error correction
 // M survives a scratched or dim phone screen at the till.
-export function QrCode({ value, size, label }: { value: string; size: number; label: string }) {
+export function QrCode({
+  value,
+  size,
+  label,
+}: {
+  value: string;
+  size: number;
+  label: string;
+}) {
   const code = qrcode(0, 'M');
   code.addData(value);
   code.make();
@@ -17,7 +25,11 @@ export function QrCode({ value, size, label }: { value: string; size: number; la
       accessible
       accessibilityRole="image"
       accessibilityLabel={label}
-      style={{ padding: cell * quiet, backgroundColor: color.white, alignSelf: 'center' }}
+      style={{
+        padding: cell * quiet,
+        backgroundColor: color.white,
+        alignSelf: 'center',
+      }}
     >
       {rows.map((r) => (
         <View key={r} style={{ flexDirection: 'row' }}>

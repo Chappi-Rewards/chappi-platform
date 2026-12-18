@@ -62,6 +62,11 @@ export function RestockScreen({
           from: formatDate(o.deliveryWindow!.from, language, 'dateTime'),
           to: formatDate(o.deliveryWindow!.to, language, 'time'),
         });
+      case 'dispatched':
+        return t('merchant.restock.status.dispatched', {
+          from: formatDate(o.deliveryWindow!.from, language, 'dateTime'),
+          to: formatDate(o.deliveryWindow!.to, language, 'time'),
+        });
       case 'declined':
         return t('merchant.restock.status.declined', {
           reason: o.declineReason ?? '',
@@ -116,7 +121,7 @@ export function RestockScreen({
                   : 'merchant.restock.payOnDelivery',
               )}
             </Body>
-            {o.status === 'accepted' ? (
+            {o.status === 'accepted' || o.status === 'dispatched' ? (
               <Button
                 label={t('merchant.delivery.confirm')}
                 onPress={() => onConfirm(o)}

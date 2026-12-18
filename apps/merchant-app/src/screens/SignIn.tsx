@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { Button, Field, useT } from '../../../../packages/mobile-core/src/index.js';
+import {
+  Button,
+  Field,
+  useT,
+} from '../../../../packages/mobile-core/src/index.js';
 import type { Session, SignInProblem } from '../session.js';
 import { Body, Screen } from '../ui.js';
 
@@ -10,7 +14,13 @@ const PROBLEM = {
   error: 'state.error',
 } as const;
 
-export function SignIn({ session, onSent }: { session: Session; onSent: () => void }) {
+export function SignIn({
+  session,
+  onSent,
+}: {
+  session: Session;
+  onSent: () => void;
+}) {
   const t = useT();
   const [phone, setPhone] = useState('');
   const [problem, setProblem] = useState<SignInProblem | null>(null);
@@ -25,7 +35,14 @@ export function SignIn({ session, onSent }: { session: Session; onSent: () => vo
   return (
     <Screen
       title={t('merchant.signIn.title')}
-      footer={<Button label={t('merchant.signIn.send')} onPress={send} status={busy ? 'loading' : 'ready'} fullWidth />}
+      footer={
+        <Button
+          label={t('merchant.signIn.send')}
+          onPress={send}
+          status={busy ? 'loading' : 'ready'}
+          fullWidth
+        />
+      }
     >
       <Body>{t('merchant.signIn.body')}</Body>
       <Field
@@ -40,7 +57,15 @@ export function SignIn({ session, onSent }: { session: Session; onSent: () => vo
   );
 }
 
-export function EnterCode({ session, onSignedIn, onBack }: { session: Session; onSignedIn: () => void; onBack: () => void }) {
+export function EnterCode({
+  session,
+  onSignedIn,
+  onBack,
+}: {
+  session: Session;
+  onSignedIn: () => void;
+  onBack: () => void;
+}) {
   const t = useT();
   const [code, setCode] = useState('');
   const [problem, setProblem] = useState<SignInProblem | null>(null);
@@ -57,8 +82,18 @@ export function EnterCode({ session, onSignedIn, onBack }: { session: Session; o
       title={t('merchant.code.title')}
       footer={
         <>
-          <Button label={t('action.continue')} onPress={go} status={busy ? 'loading' : 'ready'} fullWidth />
-          <Button label={t('merchant.code.changeNumber')} onPress={onBack} kind="quiet" fullWidth />
+          <Button
+            label={t('action.continue')}
+            onPress={go}
+            status={busy ? 'loading' : 'ready'}
+            fullWidth
+          />
+          <Button
+            label={t('merchant.code.changeNumber')}
+            onPress={onBack}
+            kind="quiet"
+            fullWidth
+          />
         </>
       }
     >

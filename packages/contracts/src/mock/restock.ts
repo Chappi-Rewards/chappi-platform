@@ -42,12 +42,13 @@ function findOrder(ctx: Context): RestockOrder | null {
 function distributorAction(
   ctx: Context,
   act: (order: RestockOrder) => Reply | null,
+  from: RestockOrder['status'] = 'placed',
 ): Reply {
   const order = findOrder(ctx);
   if (!order) return error(404, 'not_found', 'No such restock order');
   if (ctx.user !== 'distributor')
     return error(403, 'forbidden', 'Only the distributor can do this');
-  if (order.status !== 'placed')
+  if (order.status !== from)
     return error(
       409,
       `restock_${order.status}`,
@@ -255,12 +256,22 @@ export const restockHandlers: Record<string, Handler> = {
       return null;
     }),
 
+  dispatchRestockOrder: (ctx) =>
+    distributorAction(
+      ctx,
+      (order) => {
+        order.status = 'dispatched';
+        return null;
+      },
+      'accepted',
+    ),
+
   confirmRestockDelivery: (ctx) => {
     const order = findOrder(ctx);
     if (!order) return error(404, 'not_found', 'No such restock order');
     if (ctx.user !== 'merchant')
       return error(403, 'forbidden', 'Only the store confirms delivery');
-    if (order.status !== 'accepted')
+    if (order.status !== 'accepted' && order.status !== 'dispatched')
       return error(
         409,
         `restock_${order.status}`,

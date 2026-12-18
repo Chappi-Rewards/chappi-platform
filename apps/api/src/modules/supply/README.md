@@ -21,6 +21,7 @@ distributor portal's figures.
 | GET /v1/stores/{storeId}/restock-orders, GET /v1/suppliers/{id}/restock-orders | each side | Newest first, by `status`. |
 | GET /v1/restock-orders/{id} | either side | |
 | POST .../accept, .../decline | the distributor | A future delivery window; a reason. |
+| POST .../dispatch | the distributor | An accepted order leaves for the shop; the store still confirms delivery. |
 | POST .../confirm-delivery | the store | Every line's received quantity; stock goes up; short is `disputed`; the 1% routing fee is posted to the distributor's `supplier_payable` on the value received; stock credit is drawn on that value. |
 | GET /v1/suppliers/{id}/profile, stores, settlements, campaigns, reps | the distributor | Fill rate, sell-through, settlements (paid next day), campaigns on its products, reps and shop activation bonuses. |
 
@@ -28,4 +29,4 @@ distributor portal's figures.
 
 Migrations 0010 and 0036: suppliers (cities, categories), reps, linked stores, offers,
 restock orders and lines. Events on `supply.outbox`: `supplier_offer.set`, `restock.placed`,
-`accepted`, `declined`, `delivered`, `disputed`.
+`accepted`, `declined`, `dispatched`, `delivered`, `disputed`.

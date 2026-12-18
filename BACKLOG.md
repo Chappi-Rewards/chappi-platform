@@ -103,3 +103,8 @@ Staging: move from the temporary Render host to Nobus staging once Nobus is live
 Credit: the live Sterling lending adapter (decisions, paying distributors); Partner Store approval by ops before growth credit (stores meeting every rule are treated as Partner Stores today).
 Field: ops screens to add field people, hubs and planned shops (staging uses the demo); object storage for photos in production; a bank identity check (BVN or NIN) at onboarding; fraud-requested and display-check audits raised from cases and campaigns.
 Brand Hub: sell-out reports, the supply chain view, invoices, team invites and company (Keycloak) sign-in, and the other seven campaign types, each with its API routes (T26 remainder).
+Supplier portal: available stock per product on the price list (design DPriceEdit) needs a stock field on supplier offers.
+Supplier portal: download the monthly statement as PDF (design DStatement) needs a statement document route; rep bonuses and delivery jobs on it need their own figures by month.
+Supplier portal: team and access (designs DTeam, DTeamAdd) and company sign-in through Keycloak need Identity routes for distributor staff and roles.
+Supplier portal: dispute handling (designs DDisputes, DDispute, DAdjust) needs routes to answer a short delivery; disputed orders are listed read-only today.
+Supplier portal: products the distributor sells that are not yet in the catalogue (design DPrices "Needs matching") need a matching request route.
