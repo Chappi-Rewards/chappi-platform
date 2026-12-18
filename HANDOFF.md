@@ -1,10 +1,11 @@
 # Handoff
 
-## What changed (T22 to T26, staging, web builds)
+## What changed (T22 to T27, staging, web builds)
 - T22 campaigns: brand wallets funded through the payments callback, holdouts, pilot rules.
 - T11b store money: wallet, statements, payout account, payout runs with two approvals.
 - T15 restock routing (supply module), T16 credit rail (fake Sterling partner), T17 field, T18 ops.
 - T26 Brand Hub, pilot scope: overview, campaigns, 4-step builder, wallet, catalogue claims.
+- T27 Supplier portal: Orders, Deliveries (new dispatch route), Money, Shops with demand, More.
 - All 154 contract routes now have an API.
 - Staging on Render (blueprint chappi-staging, free plans): API, Postgres, Redis, demo data.
 - Every app builds as a static page against staging; the website serves them at
@@ -20,7 +21,7 @@
 - Live adapters: Payrep, Sterling (SeaBaas), SMS (Termii or Africa's Talking).
 - Move staging to Nobus when the account is live; free Render sleeps when idle.
 - Expo store builds wait on EXPO_TOKEN, the project ID and the keystore upload.
-- Brand Hub remainder and the other D* distributor screens are in BACKLOG.md.
+- Brand Hub remainder and the distributor team, disputes and statement PDF are in BACKLOG.md.
 
 ## Next task
-- End-to-end walk on staging, shopper to merchant to brand, then the Nobus move.
+- T23 Pilot readiness (Gate 1), then the Nobus move.

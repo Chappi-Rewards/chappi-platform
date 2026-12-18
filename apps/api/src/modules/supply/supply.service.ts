@@ -212,7 +212,7 @@ export class Supply {
       lines: viewLines,
       totalKobo: Number(row.total_kobo),
       payment: row.payment,
-      status: row.status === 'dispatched' ? 'accepted' : row.status === 'cancelled' ? 'declined' : row.status,
+      status: row.status === 'cancelled' ? 'declined' : row.status,
       deliveryWindow: row.window_from && row.window_to ? { from: row.window_from.toISOString(), to: row.window_to.toISOString() } : null,
       declineReason: row.decline_reason,
       deliveredKobo: delivered,
@@ -325,14 +325,14 @@ export class Supply {
     return this.orderView(db, await this.visible(db, caller, await this.order(db, id)));
   }
 
-  private async distributorAction(client: PoolClient, caller: Caller, id: string): Promise<OrderRow> {
+  private async distributorAction(client: PoolClient, caller: Caller, id: string, from: Status = 'placed'): Promise<OrderRow> {
     const row = await this.order(client, id, true);
     if (!row) throw failure(404, 'not_found', 'No such restock order');
     if (!(await this.deps.suppliersOf(caller)).includes(row.supplier_id)) {
       await this.visible(client, caller, row);
       throw failure(403, 'forbidden', 'Only the distributor can do this');
     }
-    if (row.status !== 'placed') throw failure(409, `restock_${row.status}`, `The order is ${row.status}`);
+    if (row.status !== from) throw failure(409, `restock_${row.status}`, `The order is ${row.status}`);
     return row;
   }
 
@@ -362,6 +362,14 @@ export class Supply {
     return this.orderView(client, (await this.order(client, row.id))!);
   }
 
+  // The order leaves the warehouse; the store can still confirm delivery as before.
+  async dispatch(client: PoolClient, caller: Caller, id: string) {
+    const row = await this.distributorAction(client, caller, id, 'accepted');
+    await client.query(`UPDATE supply.restock_orders SET status = 'dispatched' WHERE id = $1`, [row.id]);
+    await this.event(client, row, 'restock.dispatched');
+    return this.orderView(client, (await this.order(client, row.id))!);
+  }
+
   // The store confirms every line; received goods go into its stock and the routing fee is
   // charged to the distributor on their value. Bought on stock credit, the value is drawn from
   // the store's credit line and paid to the distributor by the finance partner.
@@ -371,7 +379,7 @@ export class Supply {
       if (row && (await this.deps.suppliersOf(caller)).includes(row.supplier_id)) throw failure(403, 'forbidden', 'Only the store confirms delivery');
       throw failure(404, 'not_found', 'No such restock order');
     }
-    if (row.status !== 'accepted') throw failure(409, `restock_${row.status}`, `The order is ${row.status}`);
+    if (row.status !== 'accepted' && row.status !== 'dispatched') throw failure(409, `restock_${row.status}`, `The order is ${row.status}`);
     const lines = await client.query<{ id: string; product_id: string; quantity: number; unit_price_kobo: string }>(
       'SELECT id, product_id, quantity, unit_price_kobo FROM supply.restock_lines WHERE restock_id = $1 ORDER BY id',
       [row.id],

@@ -43,7 +43,7 @@ export class Alerts {
     return [
       ...orders.data.items.map((order): Alert => ({ kind: 'order', order })),
       ...restock.data.items
-        .filter((r) => r.status === 'accepted')
+        .filter((r) => r.status === 'accepted' || r.status === 'dispatched')
         .map((r): Alert => ({ kind: 'delivery', restock: r })),
       ...(pending.length > 0
         ? [{ kind: 'offline', pending: pending.length } as Alert]

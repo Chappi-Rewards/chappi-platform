@@ -407,6 +407,11 @@ const EXAMPLES: Record<
     token: DISTRIBUTOR,
     setup: placeRestock,
   },
+  dispatchRestockOrder: {
+    path: '/v1/restock-orders/restock-1/dispatch',
+    token: DISTRIBUTOR,
+    setup: acceptedRestock,
+  },
   confirmRestockDelivery: {
     path: '/v1/restock-orders/restock-1/confirm-delivery',
     body: {

@@ -81,6 +81,13 @@ export class SupplyController {
     return this.supply.decline(currentTransaction(), request.caller, id, body ?? {});
   }
 
+  @Post('restock-orders/:restockOrderId/dispatch')
+  @Roles('distributor')
+  @HttpCode(200)
+  dispatchRestockOrder(@Req() request: Signed, @Param('restockOrderId') id: string) {
+    return this.supply.dispatch(currentTransaction(), request.caller, id);
+  }
+
   @Post('restock-orders/:restockOrderId/confirm-delivery')
   @Roles(...BOTH)
   @HttpCode(200)

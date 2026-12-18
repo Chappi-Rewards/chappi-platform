@@ -576,6 +576,27 @@
         }
       }
     },
+    "/v1/restock-orders/{restockOrderId}/dispatch": {
+      "post": {
+        "tags": ["Supply routing"],
+        "operationId": "dispatchRestockOrder",
+        "summary": "The distributor sends an accepted order out for delivery; the store is told it is on the way",
+        "parameters": [
+          {"name": "restockOrderId", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/RestockOrder"}}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorised"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/Conflict"}
+        }
+      }
+    },
     "/v1/restock-orders/{restockOrderId}/confirm-delivery": {
       "post": {
         "tags": ["Supply routing"],
@@ -3477,7 +3498,7 @@
         "required": ["items"],
         "properties": {"items": {"type": "array", "items": {"$ref": "#/components/schemas/SupplierOffer"}}}
       },
-      "RestockStatus": {"type": "string", "enum": ["placed", "accepted", "declined", "delivered", "disputed"]},
+      "RestockStatus": {"type": "string", "enum": ["placed", "accepted", "declined", "dispatched", "delivered", "disputed"]},
       "NewRestockOrder": {
         "type": "object",
         "required": ["clientOrderId", "supplierId", "lines", "payment"],

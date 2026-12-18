@@ -187,6 +187,10 @@ describe.skipIf(!enabled)('restock routing', () => {
     const accepted = await call('POST', `/v1/restock-orders/${id}/accept`, w.distributor, window());
     expect(accepted.body).toMatchObject({ status: 'accepted', deliveryWindow: { from: expect.any(String) } });
     expect((await call('POST', `/v1/restock-orders/${id}/decline`, w.distributor, { reason: 'Out of stock' })).body.error).toBe('restock_accepted');
+    expect((await call('POST', `/v1/restock-orders/${id}/dispatch`, w.owner)).status).toBe(403);
+    const dispatched = await call('POST', `/v1/restock-orders/${id}/dispatch`, w.distributor);
+    expect(dispatched.body).toMatchObject({ status: 'dispatched' });
+    expect((await call('POST', `/v1/restock-orders/${id}/dispatch`, w.distributor)).body.error).toBe('restock_dispatched');
     expect((await call('POST', `/v1/restock-orders/${id}/confirm-delivery`, w.distributor, { lines: [] })).status).toBe(403);
     expect((await call('POST', `/v1/restock-orders/${id}/confirm-delivery`, w.owner, { lines: [{ productId: w.malt, receivedQuantity: 12 }] })).body.error).toBe('invalid_confirmation');
     expect(

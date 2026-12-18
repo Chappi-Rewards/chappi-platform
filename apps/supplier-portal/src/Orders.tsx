@@ -19,17 +19,31 @@ import {
   type RestockStatus,
   type Window,
 } from './orders.js';
+import type { MessageKey } from '../../../packages/i18n/src/index.mjs';
 import { usePortal } from './portal.js';
 import { page } from './styles.js';
 
 const LANES: {
   status: RestockStatus;
-  key: 'dist.orders.new' | 'dist.orders.confirmed' | 'dist.orders.disputes';
+  key:
+    | 'dist.orders.new'
+    | 'dist.orders.confirmed'
+    | 'dist.orders.disputes'
+    | 'dist.orders.delivered';
 }[] = [
   { status: 'placed', key: 'dist.orders.new' },
   { status: 'accepted', key: 'dist.orders.confirmed' },
   { status: 'disputed', key: 'dist.orders.disputes' },
+  { status: 'delivered', key: 'dist.orders.delivered' },
 ];
+const STATUS: Record<RestockStatus, MessageKey> = {
+  placed: 'dist.orders.new',
+  accepted: 'dist.orders.confirmed',
+  dispatched: 'dist.orders.onTheWay',
+  delivered: 'dist.orders.delivered',
+  disputed: 'dist.orders.disputes',
+  declined: 'dist.orders.declined',
+};
 const PAYMENT = {
   pay_on_delivery: 'dist.orders.payOnDelivery',
   stock_credit: 'dist.orders.stockCredit',
@@ -121,6 +135,12 @@ export function OrderView({ orderId }: { orderId: string }) {
     setOrder(done);
     setProblem(null);
   };
+  const dispatch = async () => {
+    const done = await orders.dispatch(o.id);
+    if (!done) return setProblem(t('state.error'));
+    setOrder(done);
+    setProblem(null);
+  };
   const decline = async () => {
     const done = await orders.decline(o.id, reason);
     if (done === 'too_short') return setProblem(t('ops.ticket.tooShort'));
@@ -137,12 +157,7 @@ export function OrderView({ orderId }: { orderId: string }) {
     <>
       <div style={page.spread}>
         <h1 style={page.title}>{t('dist.order.title', { id: o.id })}</h1>
-        <Pill
-          label={t(
-            LANES.find((l) => l.status === o.status)?.key ?? 'dist.orders.new',
-          )}
-          tone="sky"
-        />
+        <Pill label={t(STATUS[o.status])} tone="sky" />
       </div>
       <p style={page.body}>{o.storeName}</p>
       <Card>
@@ -226,6 +241,14 @@ export function OrderView({ orderId }: { orderId: string }) {
         <p style={page.body}>
           {t('dist.order.booked', { window: slot(o.deliveryWindow) })}
         </p>
+      ) : null}
+      {o.status === 'accepted' ? (
+        <Button
+          label={t('dist.deliveries.send')}
+          kind="secondary"
+          onPress={dispatch}
+          fullWidth
+        />
       ) : null}
       {problem ? <p style={page.body}>{problem}</p> : null}
     </>

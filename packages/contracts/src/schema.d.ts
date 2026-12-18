@@ -457,6 +457,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/restock-orders/{restockOrderId}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The distributor sends an accepted order out for delivery; the store is told it is on the way */
+        post: operations["dispatchRestockOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/restock-orders/{restockOrderId}/confirm-delivery": {
         parameters: {
             query?: never;
@@ -2732,7 +2749,7 @@ export interface components {
             items: components["schemas"]["SupplierOffer"][];
         };
         /** @enum {string} */
-        RestockStatus: "placed" | "accepted" | "declined" | "delivered" | "disputed";
+        RestockStatus: "placed" | "accepted" | "declined" | "dispatched" | "delivered" | "disputed";
         NewRestockOrder: {
             clientOrderId: string;
             supplierId: components["schemas"]["Id"];
@@ -5016,6 +5033,35 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorised"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    dispatchRestockOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A unique key per intended change; repeating it returns the first result. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                restockOrderId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestockOrder"];
+                };
+            };
             401: components["responses"]["Unauthorised"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

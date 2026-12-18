@@ -7,8 +7,14 @@ import { usePortal } from './portal.js';
 import type { SignInProblem } from './session.js';
 import { page } from './styles.js';
 
-// Tabs arrive as they are built; the design's Deliveries, Money, Shops and More follow in U05.
-export const TABS = [{ href: '/orders', key: 'dist.tab.orders' }] as const;
+// The design's five tabs; Price list, Brand offers, Reps and What brands see sit under More.
+export const TABS = [
+  { href: '/orders', key: 'dist.tab.orders' },
+  { href: '/deliveries', key: 'dist.tab.deliveries' },
+  { href: '/money', key: 'dist.tab.money' },
+  { href: '/shops', key: 'dist.tab.shops' },
+  { href: '/more', key: 'dist.tab.more' },
+] as const;
 
 const PROBLEM = {
   invalid_phone: 'ops.signIn.invalidPhone',

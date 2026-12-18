@@ -9,6 +9,7 @@ import {
 import { apiMode, createApi } from '../../../packages/contracts/src/client.js';
 import { Translator } from '../../../packages/i18n/src/index.mjs';
 import { I18nProvider } from '../../../packages/ui/src/index.js';
+import { DistributorDesk } from './desk.js';
 import { OrderDesk } from './orders.js';
 import { Session } from './session.js';
 
@@ -29,6 +30,7 @@ export const BROWSER_CONFIG: PortalConfig = {
 interface Portal {
   session: Session;
   orders: OrderDesk;
+  desk: DistributorDesk;
   signedIn: boolean;
   changed: () => void;
 }
@@ -57,6 +59,11 @@ export function PortalProvider({
     return {
       session,
       orders: new OrderDesk(api, () => session.supplierId ?? '', config.newId),
+      desk: new DistributorDesk(
+        api,
+        () => session.supplierId ?? '',
+        config.newId,
+      ),
     };
   }, [config]);
   const value = useMemo(
